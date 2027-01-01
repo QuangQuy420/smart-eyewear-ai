@@ -4,7 +4,7 @@
 //   node infra/scripts/start-sepay.mjs --check   only report what is missing
 // It is the normal shop (`docker compose up -d --build` in infra/) plus the webhook listener.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,16 +13,16 @@ const rootDir = join(infraDir, '..');
 const checkOnly = process.argv.includes('--check');
 
 const REQUIRED = {
-  SEPAY_WEBHOOK_SECRET: 'mã bí mật của webhook (HMAC-SHA256)',
-  SEPAY_BANK: 'tên ngân hàng, ví dụ VietinBank',
-  SEPAY_ACCOUNT_NUMBER: 'số tài khoản nhận tiền trong Test mode',
-  SEPAY_ACCOUNT_HOLDER: 'tên chủ tài khoản',
+  SEPAY_WEBHOOK_SECRET: 'secret of the webhook (HMAC-SHA256)',
+  SEPAY_BANK: 'bank name, for example VietinBank',
+  SEPAY_ACCOUNT_NUMBER: 'receiving account number in Test mode',
+  SEPAY_ACCOUNT_HOLDER: 'name of the account holder',
 };
 
 function fail(lines) {
-  console.error('\nChưa chạy được, còn thiếu:');
+  console.error('\nCannot start yet. Missing:');
   for (const line of lines) console.error(`  - ${line}`);
-  console.error('\nLàm xong thì chạy lại đúng lệnh này.');
+  console.error('\nFix these, then run the same command again.');
   process.exit(1);
 }
 
@@ -44,32 +44,27 @@ function sepay(args, options = {}) {
   return spawnSync(['sepay', ...args].join(' '), { encoding: 'utf8', shell: true, ...options });
 }
 
-function createMissingEnvFiles() {
+function missingEnvFiles() {
   const folders = [
     'infra', 'api-gateway', 'user-service', 'product-service', 'order-service',
     'payment-service', 'web', 'face-processing-service', 'recommendation-service',
   ];
-  for (const folder of folders) {
-    const target = join(rootDir, folder, '.env');
-    if (existsSync(target)) continue;
-    copyFileSync(join(rootDir, folder, '.env.example'), target);
-    console.log(`Đã tạo ${folder}/.env từ file mẫu.`);
-  }
+  return folders.map((folder) => `${folder}/.env`).filter((file) => !existsSync(join(rootDir, file)));
 }
 
 /** Finds the webhook to listen to, or pushes what is missing to `problems`. */
 function findWebhook(env, problems) {
   if (sepay(['--version']).status !== 0) {
-    problems.push('SePay CLI. Cài bằng: npm install -g sepay-cli   rồi đăng nhập: sepay.cmd login (Mac/Linux: sepay login)');
+    problems.push('SePay CLI. Install it: npm install -g sepay-cli   then log in: sepay login (Windows: sepay.cmd login)');
     return null;
   }
   const result = sepay(['webhook', 'list', '--active', '1', '--per-page', '100', '--env', 'sandbox', '--json', '--no-input']);
   if (result.status === 4) {
-    problems.push('Đăng nhập SePay: sepay.cmd login (Mac/Linux: sepay login)');
+    problems.push('SePay login: sepay login (Windows: sepay.cmd login)');
     return null;
   }
   if (result.status !== 0) {
-    problems.push(`SePay CLI báo lỗi khi đọc webhook: ${(result.stderr || result.stdout || '').trim()}`);
+    problems.push(`SePay CLI failed to read the webhooks: ${(result.stderr || result.stdout || '').trim()}`);
     return null;
   }
   const hooks = JSON.parse(result.stdout || '[]').filter(
@@ -77,36 +72,40 @@ function findWebhook(env, problems) {
   );
   if (env.SEPAY_WEBHOOK_ID) {
     const chosen = hooks.find((hook) => hook.id === env.SEPAY_WEBHOOK_ID);
-    if (!chosen) problems.push('SEPAY_WEBHOOK_ID trong payment-service/.env không khớp webhook nào đang bật (loại "Nhận qua SePay CLI", HMAC-SHA256) của tài khoản SePay đang đăng nhập');
+    if (!chosen) problems.push('SEPAY_WEBHOOK_ID in payment-service/.env matches no active webhook (type "Nhận qua SePay CLI", HMAC-SHA256) of the logged-in SePay account');
     return chosen ?? null;
   }
   if (hooks.length === 0) {
-    problems.push('Webhook trên my.sepay.vn (Test mode): tạo một cái loại "Nhận qua SePay CLI", xác thực HMAC-SHA256');
+    problems.push('A webhook on my.sepay.vn (Test mode): create one of type "Nhận qua SePay CLI" with HMAC-SHA256');
     return null;
   }
   if (hooks.length > 1) {
-    problems.push(`Có ${hooks.length} webhook phù hợp, ghi mã cái cần dùng vào dòng SEPAY_WEBHOOK_ID trong payment-service/.env: ${hooks.map((hook) => `${hook.name} = ${hook.id}`).join('; ')}`);
+    problems.push(`${hooks.length} webhooks match. Set SEPAY_WEBHOOK_ID in payment-service/.env to the one to use: ${hooks.map((hook) => `${hook.name} = ${hook.id}`).join('; ')}`);
     return null;
   }
   return hooks[0];
 }
 
+const missing = missingEnvFiles();
+if (missing.length > 0) {
+  fail([`${missing.join(', ')}. Create the .env files with infra/scripts/setup-env.sh`]);
+}
+
 const problems = [];
 const dockerInfo = docker(['info', '--format', '{{.ServerVersion}}']);
-if (dockerInfo.error) problems.push('Docker Desktop: chưa cài');
-else if (dockerInfo.status !== 0) problems.push('Docker Desktop: chưa bật, mở lên và đợi nó chạy xong');
+if (dockerInfo.error) problems.push('Docker: not installed');
+else if (dockerInfo.status !== 0) problems.push('Docker: not running. Start it and wait until it is ready');
 
-createMissingEnvFiles();
 const paymentEnv = readEnv(join(rootDir, 'payment-service', '.env'));
 for (const [key, meaning] of Object.entries(REQUIRED)) {
-  if (!paymentEnv[key]) problems.push(`Dòng ${key} trong payment-service/.env: ${meaning}`);
+  if (!paymentEnv[key]) problems.push(`${key} in payment-service/.env: ${meaning}`);
 }
 const webhook = findWebhook(paymentEnv, problems);
 if (problems.length > 0) fail(problems);
 // The id comes from SePay's API: check it before it reaches a shell.
-if (!/^[\w-]+$/.test(webhook.id)) throw new Error('Mã webhook không hợp lệ.');
+if (!/^[\w-]+$/.test(webhook.id)) throw new Error('Invalid webhook id.');
 
-console.log(`Đủ cấu hình. Webhook: ${webhook.name}`);
+console.log(`Configuration is complete. Webhook: ${webhook.name}`);
 if (checkOnly) process.exit(0);
 
 // Same precedence as Docker Compose: the shell wins over infra/.env.
@@ -114,22 +113,22 @@ const infraEnv = { ...readEnv(join(infraDir, '.env')), ...process.env };
 const gatewayPort = Number(infraEnv.API_GATEWAY_PORT || 8080);
 const webPort = Number(infraEnv.WEB_PORT || 3000);
 
-console.log('Đang bật shop (lần đầu mất vài phút để build)...');
+console.log('Starting the shop (the first build takes a few minutes)...');
 const up = docker(['compose', 'up', '-d', '--build', '--wait', '--wait-timeout', '600'], { stdio: 'inherit' });
 if (up.status !== 0) {
-  console.error('\nShop chưa bật được, xem dòng báo lỗi ở trên.');
+  console.error('\nThe shop did not start. See the error above.');
   process.exit(1);
 }
 
 const products = await fetch(`http://localhost:${gatewayPort}/api/products?limit=1`);
 if (products.ok && (await products.json()).data.length === 0) {
-  console.log('Shop chưa có sản phẩm, đang nạp dữ liệu mẫu...');
+  console.log('The shop has no products yet. Loading the seed data...');
   docker(['compose', 'exec', '-T', 'product-service', 'node', 'dist/seed.js'], { stdio: 'inherit' });
 }
 
 console.log(`
 Shop: http://localhost:${webPort}
-Đang nghe SePay. Để yên cửa sổ này khi thử thanh toán, bấm Ctrl+C để ngừng nghe (shop vẫn chạy).
+Listening to SePay. Keep this window open while you test payments. Ctrl+C stops listening (the shop keeps running).
 `);
 const listen = sepay(
   ['webhook', 'listen', '--env', 'sandbox', '--webhook', webhook.id,

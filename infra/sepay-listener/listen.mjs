@@ -28,14 +28,14 @@ function sepay(args, options = {}) {
 /** Returns the webhook to listen to, or the reason there is none yet. */
 function findWebhook() {
   if (!process.env.SEPAY_WEBHOOK_SECRET) {
-    return { problem: 'SePay đang tắt (SEPAY_WEBHOOK_SECRET trong payment-service/.env để trống), không nghe webhook.' };
+    return { problem: 'SePay is off (SEPAY_WEBHOOK_SECRET in payment-service/.env is empty). Not listening.' };
   }
   const result = sepay(['webhook', 'list', '--active', '1', '--per-page', '100', '--env', 'sandbox', '--json', '--no-input']);
   if (result.status === 4) {
-    return { problem: 'Chưa đăng nhập SePay. Chạy trong thư mục infra/: docker compose exec sepay-listener sepay login --insecure-storage' };
+    return { problem: 'Not logged in to SePay. Run in infra/: docker compose exec sepay-listener sepay login --insecure-storage' };
   }
   if (result.status !== 0) {
-    return { problem: `SePay CLI báo lỗi khi đọc webhook: ${(result.stderr || result.stdout || '').trim()}` };
+    return { problem: `SePay CLI failed to read the webhooks: ${(result.stderr || result.stdout || '').trim()}` };
   }
   const hooks = JSON.parse(result.stdout || '[]').filter(
     (hook) => hook.delivery_mode === 'listen' && hook.authen_type === 'HMAC_SHA256',
@@ -44,13 +44,13 @@ function findWebhook() {
   if (wantedId) {
     const chosen = hooks.find((hook) => hook.id === wantedId);
     if (chosen) return { webhook: chosen };
-    return { problem: 'SEPAY_WEBHOOK_ID trong payment-service/.env không khớp webhook nào đang bật (loại "Nhận qua SePay CLI", HMAC-SHA256) của tài khoản SePay đang đăng nhập.' };
+    return { problem: 'SEPAY_WEBHOOK_ID in payment-service/.env matches no active webhook (type "Nhận qua SePay CLI", HMAC-SHA256) of the logged-in SePay account.' };
   }
   if (hooks.length === 0) {
-    return { problem: 'Chưa có webhook trên my.sepay.vn (Test mode): tạo một cái loại "Nhận qua SePay CLI", xác thực HMAC-SHA256.' };
+    return { problem: 'No webhook on my.sepay.vn (Test mode): create one of type "Nhận qua SePay CLI" with HMAC-SHA256.' };
   }
   if (hooks.length > 1) {
-    return { problem: `Có ${hooks.length} webhook phù hợp, ghi mã cái cần dùng vào dòng SEPAY_WEBHOOK_ID trong payment-service/.env rồi tạo lại container: ${hooks.map((hook) => `${hook.name} = ${hook.id}`).join('; ')}` };
+    return { problem: `${hooks.length} webhooks match. Set SEPAY_WEBHOOK_ID in payment-service/.env to the one to use, then recreate the container: ${hooks.map((hook) => `${hook.name} = ${hook.id}`).join('; ')}` };
   }
   return { webhook: hooks[0] };
 }
@@ -60,12 +60,12 @@ for (;;) {
   if (problem) {
     say(problem);
   } else {
-    say(`Đang nghe SePay. Webhook: ${webhook.name}`);
+    say(`Listening to SePay. Webhook: ${webhook.name}`);
     const listen = sepay(
       ['webhook', 'listen', '--env', 'sandbox', '--webhook', webhook.id, '--forward', FORWARD],
       { stdio: 'inherit' },
     );
-    say(`SePay CLI ngừng nghe (mã ${listen.status}), sẽ thử lại.`);
+    say(`SePay CLI stopped listening (exit code ${listen.status}). Trying again soon.`);
   }
   await sleep(RETRY_MS);
 }

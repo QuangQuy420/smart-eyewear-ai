@@ -15,12 +15,12 @@ setup("register and log in a new customer", async ({ page }) => {
   await page.locator("#register-email").fill(`e2e+${stamp}@example.com`);
   await page.locator("#register-password").fill(password);
   await page.locator("#register-confirm-password").fill(password);
-  await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
   await page.waitForURL("**/login", { timeout: 30_000 });
 
   await page.locator("#login-identifier").fill(username);
   await page.locator("#login-password").fill(password);
-  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000 });
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("accessToken")))

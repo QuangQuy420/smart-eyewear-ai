@@ -9,9 +9,9 @@ MinIO are the ones from `infra/docker-compose.yml`.
 | Project | Spec | What it checks |
 |---|---|---|
 | `setup` | `tests/auth.setup.ts` | Registers a new customer and logs in through the UI; saves the session to `.auth/customer.json`. |
-| `chromium` | `tests/purchase-flow.spec.ts` | Product page → add to cart → cart → checkout → the saga confirms the order ("Đã xác nhận", fails at once on "Đã hủy") → 5-star review → home page shows "Dành cho bạn". |
+| `chromium` | `tests/purchase-flow.spec.ts` | Product page → add to cart → cart → checkout → the saga confirms the order ("Confirmed", fails at once on "Cancelled") → the order page switches to Vietnamese and back → 5-star review → home page shows "For you". |
 | `chromium` | `tests/face-and-tryon.spec.ts` | Upload `fixtures/face.png` → face shape + confidence → recommended frames → try-on with `?debug=1`. Passes only when the web sends a real `POST /api/events` with `"TRY_ON"` (sent after 3 s of face tracking) and the debug panel shows a positive FPS. |
-| `chromium` | `tests/admin.spec.ts` | Admin login → `/admin/ai-models` (exactly 2 model cards, each with a "Phiên bản" stat tile; the cards also hold the versions tables) → `/admin/analytics` (charts or the empty-state text, no error). |
+| `chromium` | `tests/admin.spec.ts` | Admin login → `/admin/ai-models` (exactly 2 model cards, each with a "Version" stat tile; the cards also hold the versions tables) → `/admin/analytics` (charts or the empty-state text, no error). |
 | `resilience` | `tests/resilience.spec.ts` | (a) Two concurrent checkouts with the same `Idempotency-Key` return the same `orderId`; a third one has `Idempotent-Replayed: true`. (b) `docker compose stop rabbitmq` → checkout still returns 201 and the order stays `PENDING` → `start rabbitmq` → the order becomes `CONFIRMED` within 180 s (the time is printed). |
 
 ## Run
@@ -63,7 +63,7 @@ origin and the camera permission depend on it.
 ## Notes
 
 - **Face photo:** `fixtures/face.png` is a synthetic face of a fictional person, made with
-  `tool-generate-image/` (class OVAL, `oval-001`), resized to 384×384 PNG, no EXIF.
+  an image generator (class OVAL), resized to 384×384 PNG, no EXIF.
 - **ffmpeg** is needed once: `prepare.sh` turns `fixtures/face.png` into `fixtures/face.y4m`
   (640×480, 15 fps, 5 s, padded, not stretched; about 35 MB, git-ignored). Chromium plays it as the
   webcam (`--use-file-for-fake-video-capture`). Delete the `.y4m` to rebuild it.
@@ -74,7 +74,7 @@ origin and the camera permission depend on it.
 - **Admin precondition:** the `admin` / `Admin@123` account exists, and recommendation-service
   serves a model: a version chosen on `/admin/ai-models` (saved in its database) or, when none was
   chosen, `PREFERENCE_MODEL_VERSION` in `recommendation-service/.env`. In popularity mode the
-  PreferenceScore card shows no "Phiên bản" tile and `admin.spec.ts` fails.
+  PreferenceScore card shows no "Version" tile and `admin.spec.ts` fails.
 - **Mock payment** succeeds only when the order total is at least 1,000,000 VND, so the specs buy
   products with `minPrice=1000000` (the purchase flow takes the cheapest one, the resilience tests the
   2nd and 3rd).

@@ -3,9 +3,9 @@ import { expect, test } from "@playwright/test";
 
 const FACE_IMAGE = path.join(__dirname, "..", "fixtures", "face.png");
 const TRY_ON_ERRORS = [
-  "Trình duyệt này không hỗ trợ truy cập camera.",
-  "Không thể truy cập camera. Vui lòng cho phép quyền camera để thử kính AR.",
-  "Không thể tải mô hình nhận diện khuôn mặt. Vui lòng thử lại.",
+  "This browser does not support camera access.",
+  "Cannot access the camera. Please allow camera access to use AR try-on.",
+  "Cannot load the face detection model. Please try again.",
 ];
 
 // AI flow: upload a face photo → face shape → recommended frames → live try-on with a fake
@@ -13,20 +13,20 @@ const TRY_ON_ERRORS = [
 test("face analysis leads to recommendations and a working virtual try-on", async ({ page }) => {
   await test.step("analyze a face photo", async () => {
     await page.goto("/face-analysis");
-    await page.getByLabel("Tải lên ảnh khuôn mặt").setInputFiles(FACE_IMAGE);
+    await page.getByLabel("Upload a face photo").setInputFiles(FACE_IMAGE);
     // The upload starts the analysis by itself (no submit button).
     const card = page.locator(".face-analysis__result-card");
-    await expect(card.getByText("Dáng khuôn mặt")).toBeVisible({ timeout: 60_000 });
-    await expect(card.getByText("Độ tin cậy")).toBeVisible();
+    await expect(card.getByText("Face shape")).toBeVisible({ timeout: 60_000 });
+    await expect(card.getByText("Confidence")).toBeVisible();
     await expect(page.locator("p[role=alert].error-state")).toHaveCount(0);
   });
 
   let tryOnHref = "";
   await test.step("open the frames recommended for this face shape", async () => {
-    await page.getByRole("link", { name: "Xem tất cả gọng kính phù hợp" }).click();
+    await page.getByRole("link", { name: "View all matching frames" }).click();
     await page.waitForURL(/\/recommendations\?faceShape=/);
     await expect(page.locator(".product-card").first()).toBeVisible({ timeout: 30_000 });
-    const href = await page.getByRole("link", { name: "Thử kính AR" }).first().getAttribute("href");
+    const href = await page.getByRole("link", { name: "AR try-on" }).first().getAttribute("href");
     expect(href).toBeTruthy();
     tryOnHref = href as string;
   });
@@ -42,7 +42,7 @@ test("face analysis leads to recommendations and a working virtual try-on", asyn
       { timeout: 90_000 },
     );
     await page.goto(`${tryOnHref}${tryOnHref.includes("?") ? "&" : "?"}debug=1`);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Thử kính");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Try on");
     await tryOnEvent;
 
     for (const message of TRY_ON_ERRORS) {

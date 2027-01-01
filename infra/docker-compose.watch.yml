@@ -14,9 +14,9 @@
 # container restart, since a synced file can't add packages to an already-built
 # `node_modules`/site-packages.
 #
-# order-service, user-service and recommendation-service have no dev target, so any source change
-# triggers a full image rebuild + restart (slower: ~1-2 min for the Maven builds). Without these
-# rules `watch` would keep running their stale images, since it never rebuilds an existing image.
+# order-service, user-service and recommendation-service have no dev target, so a source change
+# rebuilds the image and restarts the container. Without these rules `watch` would keep running
+# their stale images, since it never rebuilds an existing image.
 # ============================================================================
 
 services:
@@ -95,17 +95,25 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ../order-service/src
+          path: ../order-service/app
         - action: rebuild
-          path: ../order-service/pom.xml
+          path: ../order-service/requirements.txt
+        - action: rebuild
+          path: ../order-service/alembic
+        - action: rebuild
+          path: ../order-service/entrypoint.sh
 
   user-service:
     develop:
       watch:
         - action: rebuild
-          path: ../user-service/src
+          path: ../user-service/app
         - action: rebuild
-          path: ../user-service/pom.xml
+          path: ../user-service/requirements.txt
+        - action: rebuild
+          path: ../user-service/alembic
+        - action: rebuild
+          path: ../user-service/entrypoint.sh
 
   recommendation-service:
     develop:
