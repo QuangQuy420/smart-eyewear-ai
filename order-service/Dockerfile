@@ -1,18 +1,19 @@
-# Dockerfile — order-service
-# ============================================================================
-# Spring Boot (JDK 25, Maven) — layered app described in ./README.md
-# (routes -> services -> repositories -> db, under src/main/java/com/tttn/orderservice).
-# ============================================================================
-FROM eclipse-temurin:25-jdk AS build
-WORKDIR /app
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
-COPY src ./src
-RUN ./mvnw -B package -DskipTests
+# Dockerfile — order-service (Python + FastAPI)
+FROM python:3.11-slim
 
-FROM eclipse-temurin:25-jre
+# curl: the Compose healthcheck calls GET /health with it.
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
-EXPOSE 8083
-ENTRYPOINT ["java", "-jar", "app.jar"]
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+RUN chmod +x entrypoint.sh
+EXPOSE 3003
+
+# Applies pending Alembic migrations before the app starts (see entrypoint.sh).
+ENTRYPOINT ["./entrypoint.sh"]
+# One worker, because it also runs the consumers and the jobs. Open requests get 2 s at shutdown, so
+# that these can finish too before Docker kills the container (10 s).
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-3003} --timeout-graceful-shutdown 2"]

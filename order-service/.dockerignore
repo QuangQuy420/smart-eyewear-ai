@@ -1,9 +1,5 @@
 .git
 .gitignore
-node_modules
-.next
-dist
-build
 __pycache__
 .venv
 venv
@@ -13,3 +9,4 @@ venv
 coverage
 .pytest_cache
 README.md
+tests
