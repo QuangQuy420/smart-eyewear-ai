@@ -1,18 +1,17 @@
-# Dockerfile — user-service
-# ============================================================================
-# Spring Boot (JDK 25, Maven) — layered app described in ./README.md
-# (routes -> services -> repositories -> db, under src/main/java/com/tttn/userservice).
-# ============================================================================
-FROM eclipse-temurin:25-jdk AS build
-WORKDIR /app
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
-COPY src ./src
-RUN ./mvnw -B package -DskipTests
+# Dockerfile — user-service (Python + FastAPI)
+FROM python:3.11-slim
 
-FROM eclipse-temurin:25-jre
+# curl: the Compose healthcheck calls GET /health with it.
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
-EXPOSE 8081
-ENTRYPOINT ["java", "-jar", "app.jar"]
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+RUN chmod +x entrypoint.sh
+EXPOSE 3001
+
+# Applies pending Alembic migrations before the app starts (see entrypoint.sh).
+ENTRYPOINT ["./entrypoint.sh"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-3001}"]
