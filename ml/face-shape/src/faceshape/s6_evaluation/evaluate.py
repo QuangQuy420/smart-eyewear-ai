@@ -1,12 +1,12 @@
-"""Step `make evaluate`: the single test-set pass for every final method (AC5, AC6, AC7).
+"""Step `make evaluate`: the single test-set pass for every final method.
 
 Methods: Rule v0 (production), Rule v1 (literature / fitted on train), and the calibrated models
 from `make train`. Each method predicts the test rows exactly once. All metrics use
 `labels = config classes` and `zero_division=0`. Writes per method `<out-dir>/metrics_<algo>.json`,
 `classification_report_<algo>.txt` and `confusion_<algo>.png` (counts + row-normalized), plus the
-cross-method table `<out-dir>/summary.md`. The best model is chosen by CV macro-F1 (Q1,
-`training.selection`), never by these test numbers. With `--v1-dir` (the archived v1 run, e.g.
-`reports/runs/v1-full-real-20260930`), the summary adds a v1 -> v2 comparison (plan 2026-10-05).
+cross-method table `<out-dir>/summary.md`. The best model is chosen by CV macro-F1
+(`training.selection`), never by these test numbers. With `--v1-dir` (the archived v1 run, e.g.
+`reports/runs/v1-full-real-20260930`), the summary adds a v1 -> v2 comparison.
 
 `--summary-only` rebuilds `summary.md` from the saved `metrics_<algo>.json` + `tuning.json` +
 `calibration.json` without loading any model or predicting on test again.

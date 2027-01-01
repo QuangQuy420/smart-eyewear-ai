@@ -1,6 +1,6 @@
 """Step `make features`: 20 geometric features per image -> `processed/features.parquet`.
 
-Uses the shared face-processing-service module (train/serve parity, AC10):
+Uses the shared face-processing-service module (train/serve parity):
 `compute_features(normalize(to_pixels(landmarks, width, height), align_roll=...))`.
 Columns: `image_id, person_id, label, source, <FEATURE_NAMES>, feature_schema_version`.
 """

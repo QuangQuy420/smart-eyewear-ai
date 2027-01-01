@@ -1,4 +1,4 @@
-"""Step `make export`: copy the calibrated best model into the service (AC11, AC12).
+"""Step `make export`: copy the calibrated best model into the service.
 
 Writes `<export-dir>/<version>/model.joblib` (the `CalibratedClassifierCV` of the best algorithm by
 `training.selection` - only sklearn/xgboost objects) and `model_card.json`. Version = `<run-name>-<algo>`
@@ -6,7 +6,7 @@ Writes `<export-dir>/<version>/model.joblib` (the `CalibratedClassifierCV` of th
 Metrics come from `metrics_<algo>.json` written by `make evaluate` (the test set is not re-run).
 Fails when `model.joblib` is larger than `training.max_model_mb`. `--export-dir` overrides
 `training.export_dir` (the sample run writes to `data/runs/sample/export`).
-Plan 2026-11-30: refuses an existing version folder (an exported model is never overwritten), writes
+Refuses an existing version folder (an exported model is never overwritten), writes
 `trained_at` (= `created_at` of the run's tuning.json, when present) into the card, and copies the run's
 report into `<version>/report/` (see export_report.py); any failure removes the new version folder.
 """

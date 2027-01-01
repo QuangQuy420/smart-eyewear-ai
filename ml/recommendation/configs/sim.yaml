@@ -1,9 +1,9 @@
-# Behavior simulator config (plan 09). CLI flags --users / --days / --seed override the top keys.
+# Behavior simulator config. CLI flags --users / --days / --seed override the top keys.
 # Defaults are tuned so `make all` (2000 users, 90 days) gives ~15-25 events per user.
 seed: 42
 users: 2000
 days: 90
-# Timestamps count from this fixed instant (never now()), so a seeded run is reproducible (AC5).
+# Timestamps count from this fixed instant (never now()), so a seeded run is reproducible.
 start_date: "2026-06-01T00:00:00+00:00"
 
 catalog:

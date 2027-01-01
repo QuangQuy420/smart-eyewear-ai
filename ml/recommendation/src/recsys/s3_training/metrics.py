@@ -1,4 +1,4 @@
-"""Top-K ranking metrics for the PreferenceScore model (plan 10, T2).
+"""Top-K ranking metrics for the PreferenceScore model.
 
 One ranking group = one user's candidate rows (`group_id`). Inside a group, rows are ranked by
 score descending, ties broken by `product_id` ascending. `R_u` = rows with a graded label >=

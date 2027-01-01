@@ -1,4 +1,4 @@
-"""`faceshape.s6_evaluation.compare` (plan 2026-10-18), main flow only."""
+"""`faceshape.s6_evaluation.compare`, main flow only."""
 import json
 import sys
 from pathlib import Path
@@ -41,7 +41,7 @@ def _write_run(tmp_path: Path, name: str, macro_f1: float, synthetic: int) -> tu
 
 
 def test_compare_writes_report_with_all_runs_and_chart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """AC9, AC10, AC13: compare.md lists the macro-F1 of all 4 runs + origin counts, and compare_f1.png exists."""
+    """Compare.md lists the macro-F1 of all 4 runs + origin counts, and compare_f1.png exists."""
     runs = (
         ("v2-full-real-20261005", *_write_run(tmp_path, "current", 0.611, 0)),
         ("v3-curated-real-20261018", *_write_run(tmp_path, "real", 0.622, 0)),

@@ -1,8 +1,8 @@
-"""Plan 2026-09-29-10 (PreferenceScore training): train -> evaluate -> export on the tiny `smoke_run`.
+"""Train -> evaluate -> export on the tiny `smoke_run`.
 
 Everything goes under pytest's tmp dir (never `data/`, `reports/` or `recommendation-service/models/`).
 The default grid runs as is (~45 s on the 100 users / 30 days dataset): the CLIs have no grid flag.
-AC11 (same seed twice -> same numbers) is not covered: it would double that time.
+That the same seed gives the same numbers is not covered: it would double that time.
 """
 import json
 import os
@@ -57,21 +57,21 @@ def trained(smoke_run, tmp_path_factory: pytest.TempPathFactory) -> SimpleNamesp
     )
 
 
-def test_results_compare_baselines_and_ml_models_with_ci_ac1_ac2_ac5_ac6(trained):
-    """AC1 + AC2 + AC5 + AC6: all-users table, P/R/HR/NDCG @5/@10, each with a bootstrap CI."""
+def test_results_compare_baselines_and_ml_models_with_ci(trained):
+    """All-users table, P/R/HR/NDCG @5/@10, each with a bootstrap CI."""
     table = trained.results["all_users"]
     assert BASELINES | ML_MODELS <= set(table)
     for name in BASELINES | ML_MODELS:
         for metric in METRICS:
             cell = table[name][metric]
             assert cell["ci_low"] <= cell["mean"] <= cell["ci_high"], (name, metric)
-    # AC4 / AC5: every test user counts (one held-out product each).
+    # Every test user counts (one held-out product each).
     test_users = pd.read_parquet(trained.dataset / "test.parquet", columns=["user_id"])["user_id"].nunique()
     assert table["lr"]["n_users"]["mean"] == test_users
 
 
-def test_best_model_and_calibration_come_from_val_ac3_ac7(trained):
-    """AC3 + AC7: best = highest val NDCG@10 among the primary models; sigmoid fitted on val."""
+def test_best_model_and_calibration_come_from_val(trained):
+    """Best = highest val NDCG@10 among the primary models; sigmoid fitted on val."""
     models = trained.val_results["models"]
     primary = {name: entry for name, entry in models.items() if entry["primary"]}
     assert ML_MODELS <= set(primary)
@@ -82,8 +82,8 @@ def test_best_model_and_calibration_come_from_val_ac3_ac7(trained):
     assert (trained.reports / "figures" / "reliability.png").is_file()
 
 
-def test_report_has_feature_importance_and_side_tables_ac8_ac12(trained):
-    """AC8 + AC12: importance rows for the best model, try-on+ table and label ablation (>=1, >=3)."""
+def test_report_has_feature_importance_and_side_tables(trained):
+    """Importance rows for the best model, try-on+ table and label ablation (>=1, >=3)."""
     assert trained.results["feature_importance"]["model"] == trained.val_results["best"]
     assert trained.results["feature_importance"]["rows"]
     assert BASELINES | ML_MODELS <= set(trained.results["tryon_plus"])
@@ -92,8 +92,8 @@ def test_report_has_feature_importance_and_side_tables_ac8_ac12(trained):
     assert set(trained.results["ablation"]) == {f"{family}_ge1", family, f"{family}_ge3"}
 
 
-def test_export_writes_two_files_with_a_face_free_card_that_scores_ac9_ac10(trained):
-    """AC9 + AC10: model file + model_card.json (+ the `report/` bundle, plan 2026-11-30 AC24),
+def test_export_writes_two_files_with_a_face_free_card_that_scores(trained):
+    """Model file + model_card.json (+ the `report/` bundle),
     < 5 MB, reloaded export scores in (0, 1)."""
     best = trained.val_results["best"]
     target = trained.export / f"{RUN_NAME}-{best}"
@@ -141,8 +141,8 @@ def test_export_refuses_a_bad_run_name(trained, tmp_path):
     assert not (tmp_path / "out").exists()
 
 
-def test_export_refuses_an_oversized_report_file_and_drops_the_version_ac24(trained, tmp_path):
-    """Plan 2026-11-30 AC24 error case: a report file > 1 MB fails the bundle guard; no version folder is left."""
+def test_export_refuses_an_oversized_report_file_and_drops_the_version(trained, tmp_path):
+    """A report file > 1 MB fails the bundle guard; no version folder is left."""
     reports = tmp_path / "reports"
     shutil.copytree(trained.reports, reports)
     (reports / "figures" / "big.png").write_bytes(b"\0" * (1024**2 + 1))
@@ -158,8 +158,8 @@ def test_export_refuses_an_oversized_report_file_and_drops_the_version_ac24(trai
 
 
 @pytest.mark.parametrize("hybrid_created_at", ["2026-11-10T10:10:37+00:00", "2026-11-01T00:00:00+00:00"], ids=["same-model", "stale"])
-def test_export_report_copies_hybrid_files_only_for_the_same_model_ac24(tmp_path, hybrid_created_at):
-    """Plan 2026-11-30 AC24: `export-report` adds the hybrid files when `results.json` belongs to this
+def test_export_report_copies_hybrid_files_only_for_the_same_model(tmp_path, hybrid_created_at):
+    """`export-report` adds the hybrid files when `results.json` belongs to this
     version, and skips them (with a notice) when the stale check fails; model files are untouched."""
     version = "v1-sim-20261110-xgbrank"
     test_metrics = {"ndcg@10": {"mean": 0.24, "ci_low": 0.23, "ci_high": 0.25}}

@@ -1,4 +1,4 @@
-"""Step `make test-probabilities`: save one calibrated model's test probability vectors (plan 2026-09-29-12, AC14).
+"""Step `make test-probabilities`: save one calibrated model's test probability vectors.
 
 A read-only second pass over the test split with the frozen model of a run: it loads
 `<models-dir>/<algo>_calibrated.joblib`, predicts the test rows and writes only

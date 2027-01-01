@@ -1,4 +1,4 @@
-"""Step `make export-report`: copy a run's report into an exported version folder (plan 2026-11-30).
+"""Step `make export-report`: copy a run's report into an exported version folder.
 
 `copy_report` (also called by `make export`) copies whichever report files of a run exist -
 `confusion_*.png`, `calibration_*.png`, `metrics_*.json`, `classification_report_*.txt`, `summary.md` -

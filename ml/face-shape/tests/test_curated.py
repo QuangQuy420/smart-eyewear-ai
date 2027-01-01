@@ -1,4 +1,4 @@
-"""`faceshape.experiments.curated`: synth-sources + build (plan 2026-10-18), main flow only."""
+"""`faceshape.experiments.curated`: synth-sources + build, main flow only."""
 import csv
 from argparse import Namespace
 from pathlib import Path
@@ -103,7 +103,7 @@ def _build(roots: Namespace, with_synthetic: bool, all_real_train: bool = False)
 
 
 def test_build_real_only_keeps_curated_train_and_old_val_test(roots: Namespace) -> None:
-    """AC3, AC4, AC6: train = curated old-train rows only; val/test = the old rows unchanged."""
+    """Train = curated old-train rows only; val/test = the old rows unchanged."""
     paths = _build(roots, with_synthetic=False)
 
     splits = pd.read_csv(paths.splits_csv, dtype=str)
@@ -120,7 +120,7 @@ def test_build_real_only_keeps_curated_train_and_old_val_test(roots: Namespace) 
 
 
 def test_build_with_synthetic_adds_synthetic_rows_to_train_only(roots: Namespace) -> None:
-    """AC2, AC5: synthetic rows join train with a `syn-` person_id; the npz covers every row."""
+    """Synthetic rows join train with a `syn-` person_id; the npz covers every row."""
     paths = _build(roots, with_synthetic=True)
 
     splits = pd.read_csv(paths.splits_csv, dtype=str)
@@ -137,7 +137,7 @@ def test_build_with_synthetic_adds_synthetic_rows_to_train_only(roots: Namespace
 
 
 def test_build_all_real_train_keeps_every_old_train_row_plus_synthetic(roots: Namespace) -> None:
-    """AC13: model C train = every old-train real row (curated or not) + synthetic; val/test unchanged."""
+    """Model C train = every old-train real row (curated or not) + synthetic; val/test unchanged."""
     paths = _build(roots, with_synthetic=True, all_real_train=True)
 
     splits = pd.read_csv(paths.splits_csv, dtype=str)
@@ -161,7 +161,7 @@ def test_build_fails_when_curated_real_image_is_not_in_base_features(roots: Name
 
 
 def test_synth_sources_writes_synthetic_rows_and_all_kept_dedup(tmp_path: Path) -> None:
-    """AC1, AC1b: only synthetic manifest rows -> sources.csv (SOURCES_COLUMNS) + every dedup row kept."""
+    """Only synthetic manifest rows -> sources.csv (SOURCES_COLUMNS) + every dedup row kept."""
     curated_dir = tmp_path / "curated"
     (curated_dir / "DIAMOND").mkdir(parents=True)
     # Two near-identical grey images: near-duplicate dedup would merge them, synth-sources must keep both.

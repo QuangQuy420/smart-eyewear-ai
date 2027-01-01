@@ -1,11 +1,11 @@
-"""Shared training helpers for plan 07 (used by tune / calibrate / evaluate / ablation / export).
+"""Shared training helpers (used by tune / calibrate / evaluate / ablation / export).
 
-Models (AC3, AC10):
+Models:
 - `svm`: `Pipeline(StandardScaler, SVC(rbf, class_weight="balanced"))` - probability stays at its
   default False (sklearn 1.9 deprecates passing `probability`); calibrate.py calibrates instead;
 - `rf`: `RandomForestClassifier(class_weight="balanced_subsample")`;
 - `xgb`: `XGBClassifier(multi:softprob)` on label-encoded targets with balanced `sample_weight`,
-  only when `import xgboost` works (otherwise reported as "chưa làm / not installed").
+  only when `import xgboost` works (otherwise reported as "not done - xgboost not installed").
 
 X = the 20 `FEATURE_NAMES` columns of `processed/features.parquet` (in that order), y = `label`,
 rows selected by `processed/splits.csv` (joined on `image_id`). Only the requested splits are read
@@ -32,7 +32,7 @@ ALGO_NAMES = {
     "rf": "Random Forest",
     "xgb": "XGBoost",
 }
-XGB_NOT_INSTALLED = "chưa làm - xgboost not installed"
+XGB_NOT_INSTALLED = "not done - xgboost not installed"
 
 
 def xgboost_available() -> bool:
@@ -153,9 +153,9 @@ def load_calibration(out_dir: Path) -> dict[str, Any]:
 
 
 def best_algo(tuning: dict[str, Any], calibration: dict[str, Any] | None = None, selection: str = "tuning_cv") -> str:
-    """Q1: the final model is the trained algorithm with the highest CV macro-F1 (never test).
+    """The final model is the trained algorithm with the highest CV macro-F1 (never test).
 
-    `selection == "calibrated_cv"` (plan 2026-10-05) uses the grouped CV macro-F1 of "fit + calibrate"
+    `selection == "calibrated_cv"` uses the grouped CV macro-F1 of "fit + calibrate"
     from calibration.json; `tuning_cv` uses the uncalibrated tuning CV score (v1)."""
     trained = [algo for algo, res in tuning["algos"].items() if res.get("status") == "trained"]
     if selection == "calibrated_cv":

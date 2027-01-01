@@ -1,7 +1,7 @@
 """Step `make identity`: pseudo person ids from face embeddings -> `interim/identity.csv`.
 
 Embeds the largest face of every kept (deduplicated) image with InsightFace `buffalo_l` (ArcFace,
-512-d) or, as the Q1 fallback, `face_recognition` (dlib, 128-d); embeddings are L2-normalized and
+512-d) or, as the fallback, `face_recognition` (dlib, 128-d); embeddings are L2-normalized and
 clustered with agglomerative clustering (cosine distance, average linkage,
 `identity.distance_threshold[backend]`). Images without a detectable face get their own singleton
 person id so the identity-aware split still covers them (they are usually rejected later by

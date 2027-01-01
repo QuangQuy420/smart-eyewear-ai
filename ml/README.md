@@ -1,12 +1,12 @@
 # ml/
 
-Offline machine-learning work for the Smart Eyewear thesis. Not a service: nothing here runs in
+Offline machine-learning work for Smart Eyewear. Not a service: nothing here runs in
 Docker Compose.
 
-- `face-shape/` - face-shape dataset pipeline (plan 06): download -> manifest + relabel -> dedup ->
+- `face-shape/` - face-shape dataset pipeline: download -> manifest + relabel -> dedup ->
   pseudo-identities -> MediaPipe landmarks -> geometric features -> identity-aware split -> dataset card.
-- `recommendation/` - behavior simulator + ranking dataset (plan 09) and the PreferenceScore
-  train / evaluate / export steps (plan 10) for the personalized ranker,
+- `recommendation/` - behavior simulator + ranking dataset and the PreferenceScore
+  train / evaluate / export steps for the personalized ranker,
   see the `recommendation/` section at the end.
 
 The feature code is **not** in this folder: the scripts import
@@ -84,7 +84,7 @@ The first `make identity` also downloads the InsightFace `buffalo_l` weights (~3
 images. Run `make sample` first: it shows a setup problem in minutes instead of after the long run.
 
 After `make all`, read `reports/dataset/dataset_card.md` and check the per-class counts, the DIAMOND
-shortfall and the rejection reasons (see Q3 in the plan if `yaw_exceeded` rejects > 15%).
+shortfall and the rejection reasons (if `yaw_exceeded` rejects > 15%, relax `landmarks.max_yaw_deg` in `config.yaml`).
 
 ## Data sources (`config.yaml` -> `sources`)
 
@@ -100,7 +100,7 @@ shortfall and the rejection reasons (see Q3 in the plan if `yaw_exceeded` reject
 - Roboflow `plant-id/shape-face-oumca` is **excluded**: every version is stretched to 640x640,
   which distorts the length/width geometry the features measure.
 - No public source has ~1,000 clean Diamond images, so DIAMOND stays the minority class
-  (~170 before landmark filtering, below the plan's 200 minimum - the dataset card states it).
+  (~170 before landmark filtering, below the 200 target (`card.diamond_min`) - the dataset card states it).
 - When adding a Roboflow source, pick a version exported **without augmentations** (flip, rotate,
   ...): augmented copies inflate class counts. Dedup removes mirrored copies, not every augmentation.
 
@@ -170,12 +170,12 @@ Helpers that are not a stage: `common.py` (config, paths, CLI), `s1_sources/samp
 - Manual label fixes: open `data/datasets/full-real/interim/review/<CLASS>.html`, write
   `data/datasets/full-real/interim/review/relabels.csv` (`image_id,new_label|DROP`) and re-run from `make manifest`.
 
-`data/` layout (plan 2026-10-19):
+`data/` layout:
 
 ```
 data/
   inputs/raw/         downloaded images (make download)
-  inputs/curated/     filtered real + generated images (plan 2026-10-18, see its README.md)
+  inputs/curated/     filtered real + generated images (see its README.md)
   datasets/<name>/    one dataset = interim/ + processed/ (full-real, synth, curated-real,
                       curated-real-synth, full-real-synth, sample)
   runs/<run>/models/  calibrated models of one training run (same name as reports/runs/<run>/);
@@ -189,7 +189,7 @@ training run; `make train evaluate ablation export` need `RUN_NAME=v<N>-<data>-<
 models in `data/runs/<RUN_NAME>/models/`).
 Thresholds, class map and seeds are in `face-shape/config.yaml`.
 
-### Export + report bundle (plan 2026-11-30)
+### Export + report bundle
 
 `make export DATA=<dataset> RUN_NAME=<run>` writes `face-processing-service/models/face_shape/<run>-<algo>/`
 with `model.joblib`, `model_card.json` and a `report/` folder, which the admin page "Model AI" shows:
@@ -214,7 +214,7 @@ The five committed versions: `v1-full-real-20260930-svm`, `v2-full-real-20261005
 
 ## recommendation/
 
-Behavior simulator + dataset builder (plan 09) and PreferenceScore training (plan 10) for AI 2.
+Behavior simulator + dataset builder and PreferenceScore training for AI 2.
 Same conventions as `face-shape/`: its own Python 3.11 venv in `ml/recommendation/.venv/`, `python -m recsys.<step folder>.<module>` modules, Makefile with
 `PYTHONPATH=../../recommendation-service:src` - the features come from
 `recommendation-service/app/ml/features.py` (train/serve parity).

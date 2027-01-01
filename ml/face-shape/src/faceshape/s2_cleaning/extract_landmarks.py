@@ -136,7 +136,7 @@ def main() -> None:
     yaw_share = reasons.get("yaw_exceeded", 0) / max(len(df), 1)
     if yaw_share > float(cfg["yaw_warn_fraction"]):
         print(
-            f"WARNING: {yaw_share:.1%} of images exceed |yaw| > {max_yaw} deg (Q3). Consider "
+            f"WARNING: {yaw_share:.1%} of images exceed |yaw| > {max_yaw} deg. Consider "
             "landmarks.max_yaw_deg: 25 in config.yaml and note the change in the dataset card."
         )
 

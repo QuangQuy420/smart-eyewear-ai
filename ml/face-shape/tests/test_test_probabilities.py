@@ -1,4 +1,4 @@
-"""`make test-probabilities` (plan 2026-09-29-12, AC14): frozen-model test probabilities CSV. Main flow only."""
+"""`make test-probabilities`: frozen-model test probabilities CSV. Main flow only."""
 import json
 import sys
 from pathlib import Path
@@ -83,7 +83,7 @@ def _main(monkeypatch: pytest.MonkeyPatch, run: SimpleNamespace) -> None:
 
 
 def test_writes_probabilities_in_config_class_order_by_name(run: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
-    """AC14: one row per test image, `true_label, p_<CLASS>` in config order, mapped by class name; only the CSV is written."""
+    """One row per test image, `true_label, p_<CLASS>` in config order, mapped by class name; only the CSV is written."""
     _write_metrics(run, _confusion([("OVAL", "OVAL"), ("ROUND", "ROUND"), ("DIAMOND", "HEART")]))
     before = (run.reports / "metrics_svm.json").read_text(encoding="utf-8")
 
@@ -99,7 +99,7 @@ def test_writes_probabilities_in_config_class_order_by_name(run: SimpleNamespace
 
 
 def test_confusion_mismatch_fails_and_writes_nothing(run: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
-    """AC14: argmax confusion differs from the saved metrics_svm.json -> exit 1, no CSV."""
+    """Argmax confusion differs from the saved metrics_svm.json -> exit 1, no CSV."""
     _write_metrics(run, _confusion([("OVAL", "OVAL"), ("ROUND", "ROUND"), ("DIAMOND", "DIAMOND")]))
 
     with pytest.raises(SystemExit) as exc:

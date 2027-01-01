@@ -46,7 +46,7 @@ Column sums of each method's test confusion matrix (`metrics_<method>.json`).
 | Random Forest | 156 | 150 | 116 | 149 | 3 | 127 |
 | XGBoost | 137 | 156 | 119 | 154 | 6 | 129 |
 
-- **SVM (RBF) (calibrated) never predicts DIAMOND on test.** Sigmoid calibration is fitted on val with its real class frequencies, which cancels the `class_weight` balancing of the model; the model was chosen by uncalibrated CV macro-F1, but the deployed decision is the argmax of the calibrated probabilities. The decision rule (e.g. prior correction) is deferred to plan 08.
+- **SVM (RBF) (calibrated) never predicts DIAMOND on test.** Sigmoid calibration is fitted on val with its real class frequencies, which cancels the `class_weight` balancing of the model; the model was chosen by uncalibrated CV macro-F1, but the deployed decision is the argmax of the calibrated probabilities. The decision rule (e.g. prior correction) is not part of this run.
 - Rule v1 (literature) predicts DIAMOND for 701 of 701 test images, because the literature prototype scales (e.g. forehead_cheek ~0.92) do not match our features (~0.72).
 
 ## Rule v1 prototypes

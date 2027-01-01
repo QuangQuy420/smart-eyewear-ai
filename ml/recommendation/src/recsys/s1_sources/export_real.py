@@ -1,6 +1,6 @@
-"""Step `make export-real`: export real interactions from `recommendation_db` (plan 09, T5 / AC6).
+"""Step `make export-real`: export real interactions from `recommendation_db`.
 
-Reads `interactions` (plan 04) with sync SQLAlchemy + psycopg and writes the simulator's parquet
+Reads `interactions` with sync SQLAlchemy + psycopg and writes the simulator's parquet
 schema (`recsys.common.INTERACTIONS_SCHEMA`: UUIDs as strings, `occurred_at` UTC, `context` as a
 key-sorted JSON string), rows sorted by (occurred_at, event_id). Default output
 `data/real/interactions.parquet` - its own folder, never beside a simulator `run_meta.json` /

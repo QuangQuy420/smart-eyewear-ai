@@ -1,9 +1,9 @@
-# Recommendation dataset pipeline (plan 09). Run from ml/recommendation/ inside the Python 3.11 venv.
+# Recommendation dataset pipeline. Run from ml/recommendation/ inside the Python 3.11 venv.
 # `make all` = the offline steps only: simulate -> dataset (which ends by writing the dataset card).
 # `publish` / `export-real` need the running stack (docker compose in infra/), see README.md.
-# Plan 10: `make train evaluate` (models in data/models/, results in reports/), then
+# `make train evaluate` (models in data/models/, results in reports/), then
 #   make export RUN_NAME=v1-sim-YYYYMMDD   -> recommendation-service/models/preference/<run>-<algo>/
-# Plan 12: `make experiment-hybrid` -> reports/hybrid/ (PreferenceScore vs + FaceFit, alpha/beta on val;
+# `make experiment-hybrid` -> reports/hybrid/ (PreferenceScore vs + FaceFit, alpha/beta on val;
 #   needs the exported model PREF_MODEL_DIR and the AI-1 test probabilities FACE_PROBS of ml/face-shape).
 # Then `make export-report VERSION=<run>-<algo>` -> copies the evaluate + hybrid report into
 #   recommendation-service/models/preference/<version>/report/ (model files untouched).
@@ -26,7 +26,7 @@ USERS ?=
 DAYS ?=
 # export-real: e.g. EXCLUDE_SOURCE=simulator keeps only real events.
 EXCLUDE_SOURCE ?=
-# Plan 10 (train / evaluate / export). Real data: DATASET_DIR=data/real/dataset SOURCE=real.
+# Train / evaluate / export. Real data: DATASET_DIR=data/real/dataset SOURCE=real.
 DATASET_DIR ?= $(SIM_DIR)/dataset
 MODELS_DIR ?= data/models
 # Seed of every estimator / sampler in train + the bootstrap (separate from the dataset SEED).
@@ -34,11 +34,11 @@ TRAIN_SEED ?= 42
 # v<N>-<data>-<YYYYMMDD>, e.g. v1-sim-20261110 (required by `make export`).
 RUN_NAME ?=
 SOURCE ?= simulated
-# Plan 12 (experiment-hybrid): frozen PreferenceScore model + AI-1 (SVM) test probabilities.
+# experiment-hybrid: frozen PreferenceScore model + AI-1 (SVM) test probabilities.
 PREF_MODEL_DIR ?= ../../recommendation-service/models/preference/v1-sim-20261110-xgbrank
 FACE_PROBS ?= ../face-shape/reports/runs/v2-full-real-20261005/test_probabilities_svm.csv
 HYBRID_DIR ?= reports/hybrid
-# Service default reported next to the val-selected config (product decision, plan 12 Q5).
+# Service default reported next to the val-selected config (product decision).
 SERVICE_NORM ?= rank
 SERVICE_ALPHA ?= 0.6
 # Exported version folder for `make export-report`, e.g. v1-sim-20261110-xgbrank.

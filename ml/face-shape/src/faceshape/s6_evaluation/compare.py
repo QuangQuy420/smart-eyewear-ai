@@ -1,6 +1,6 @@
 """Step `make curated-compare`: deployed v2 vs curated runs v3 / v4 / v5 -> `compare.md` + `compare_f1.png`.
 
-Plan 2026-10-18. Read-only: it loads each run's saved `metrics_<algo>.json` of its best model
+Read-only: it loads each run's saved `metrics_<algo>.json` of its best model
 (`select_best`, i.e. `training.selection`, never test numbers) and makes no new prediction. Runs:
 v2-full-real-20261005 = dataset `data/datasets/full-real` (the deployed model's run), v3-curated-real-20261018 = curated real
 images only, v4-curated-real-synth-20261018 = curated real + synthetic images,
@@ -111,7 +111,7 @@ def _report(results: dict[str, dict[str, Any]], classes: list[str]) -> str:
     for name, run in results.items():
         counts += [f"### {name}", "", _counts_table(run["splits"], classes), ""]
     lines = [
-        "# Face-shape classifiers - curated dataset comparison (plan 2026-10-18)",
+        "# Face-shape classifiers - curated dataset comparison",
         "",
         f"Generated {date.today().isoformat()} by `make curated-compare` from the saved `metrics_<algo>.json` "
         "of each run (no new test prediction). Do not edit by hand.",

@@ -1,4 +1,4 @@
-# Face-shape classifiers - curated dataset comparison (plan 2026-10-18)
+# Face-shape classifiers - curated dataset comparison
 
 Generated 2026-10-19 by `make curated-compare` from the saved `metrics_<algo>.json` of each run (no new test prediction). Do not edit by hand.
 

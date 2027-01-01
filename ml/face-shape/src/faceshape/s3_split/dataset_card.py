@@ -211,7 +211,7 @@ def main() -> None:
     lines += [
         "## Limitations",
         "",
-        "- Gender bias: niten19 contains only female celebrities; the DIAMOND images from Roboflow/Kaggle extras may include men (Q2).",
+        "- Gender bias: niten19 contains only female celebrities; the DIAMOND images from Roboflow/Kaggle extras may include men.",
         "- Label noise: niten19 labels come from web sources (\"celebrity X has a Y face\"); expect Oval/Oblong "
         "and Round/Oval confusions.",
         "- Person ids are pseudo-identities from face-embedding clustering, not ground truth.",

@@ -7,11 +7,11 @@ pyarrow>=14.0
 opencv-python-headless>=4.8
 pillow>=10.0
 imagehash>=4.3
-# Q1: identity clustering. Fallback if insightface fails to install: `pip install face_recognition`
+# Identity clustering. Fallback if insightface fails to install: `pip install face_recognition`
 # and set identity.backend: face_recognition in config.yaml.
 insightface>=0.7.3
 onnxruntime>=1.16
-# Plan 07: pinned to the SAME versions as face-processing-service/requirements.txt - an exported
+# Pinned to the SAME versions as face-processing-service/requirements.txt - an exported
 # model.joblib only loads with the exact scikit-learn/joblib (and xgboost) it was saved with.
 scikit-learn==1.9.1
 joblib==1.6.0
@@ -22,7 +22,7 @@ roboflow>=1.1
 requests>=2.31
 tqdm>=4.66
 pyyaml>=6.0
-# Plan 07: the Rule v0 baseline imports face-processing-service's face_shape_service, which imports
+# The Rule v0 baseline imports face-processing-service's face_shape_service, which imports
 # app.db (SQLAlchemy async) and app.schemas (pydantic). Import only - no database is needed.
 sqlalchemy[asyncio]>=2.0
 pydantic>=2

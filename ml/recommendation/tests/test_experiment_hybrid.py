@@ -1,4 +1,4 @@
-"""Plan 2026-09-29-12 (FaceFit hybrid): pure helpers of `recsys.experiments.experiment_hybrid` on a tiny
+"""Pure helpers of `recsys.experiments.experiment_hybrid` on a tiny
 in-memory fixture (3 users x 5 items) - no dataset, no exported model, no full run."""
 import numpy as np
 import pandas as pd
@@ -33,8 +33,8 @@ def _ranking(scores: np.ndarray) -> list[list[int]]:
     return [top[top["group_id"] == g].sort_values("rank")["product_id"].tolist() for g in range(3)]
 
 
-def test_alpha_grid_coarse_for_both_norms_and_fine_grid_for_none_ac1():
-    """AC1/AC11: alpha 0..1 step 0.1 for both norms; `none` adds 0.90..1.00 step 0.01 + 0.995, 0.999."""
+def test_alpha_grid_coarse_for_both_norms_and_fine_grid_for_none():
+    """Alpha 0..1 step 0.1 for both norms; `none` adds 0.90..1.00 step 0.01 + 0.995, 0.999."""
     coarse = [round(i / 10, 1) for i in range(11)]
     fine = [round(0.9 + i / 100, 2) for i in range(11)] + [0.995, 0.999]
 
@@ -45,8 +45,8 @@ def test_alpha_grid_coarse_for_both_norms_and_fine_grid_for_none_ac1():
     assert len(none) == len(set(none))
 
 
-def test_fit_table_of_one_hot_rows_equals_the_service_one_hot_table_ac6():
-    """AC6: soft FaceFit of one-hot probabilities == hard FaceFit (service `face_fit` / `one_hot`)."""
+def test_fit_table_of_one_hot_rows_equals_the_service_one_hot_table():
+    """Soft FaceFit of one-hot probabilities == hard FaceFit (service `face_fit` / `one_hot`)."""
     table = eh.one_hot_fit_table()
 
     assert table.shape == (6, 8)
@@ -54,8 +54,8 @@ def test_fit_table_of_one_hot_rows_equals_the_service_one_hot_table_ac6():
 
 
 @pytest.mark.parametrize("norm", ["none", "rank"])
-def test_alpha_one_is_pref_only_and_alpha_zero_is_facefit_only_ranking_ac1(norm):
-    """AC1/AC11: final(alpha=1) ranks like preference alone, final(alpha=0) like FaceFit alone."""
+def test_alpha_one_is_pref_only_and_alpha_zero_is_facefit_only_ranking(norm):
+    """Final(alpha=1) ranks like preference alone, final(alpha=0) like FaceFit alone."""
     pref = eh.normalize_per_group(PREF, GROUP_POS, norm)
     fit = _fit()
     assert _ranking(pref) != _ranking(fit)  # the fixture can tell the two apart
@@ -65,8 +65,8 @@ def test_alpha_one_is_pref_only_and_alpha_zero_is_facefit_only_ranking_ac1(norm)
     np.testing.assert_allclose(eh.final_scores(pref, fit, 0.6), 0.6 * pref + 0.4 * fit)
 
 
-def test_normalize_per_group_rank_scales_each_group_and_none_is_identity_ac11():
-    """AC11: `rank` = rank in [0, 1] inside every group (top = 1.0, order kept); `none` unchanged."""
+def test_normalize_per_group_rank_scales_each_group_and_none_is_identity():
+    """`rank` = rank in [0, 1] inside every group (top = 1.0, order kept); `none` unchanged."""
     ranked = eh.normalize_per_group(PREF, GROUP_POS, "rank")
 
     np.testing.assert_array_equal(eh.normalize_per_group(PREF, GROUP_POS, "none"), PREF)
@@ -76,8 +76,8 @@ def test_normalize_per_group_rank_scales_each_group_and_none_is_identity_ac11():
         np.testing.assert_array_equal(np.argsort(ranked[rows]), np.argsort(PREF[rows]))
 
 
-def test_facefit_filter_puts_suitable_frames_strictly_first_ac15():
-    """AC15: rows with FaceFit >= 0.5 come before all others; preference order inside each block."""
+def test_facefit_filter_puts_suitable_frames_strictly_first():
+    """Rows with FaceFit >= 0.5 come before all others; preference order inside each block."""
     fit = _fit()
     assert (fit >= 0.5).any() and (fit < 0.5).any()
 
@@ -92,15 +92,15 @@ def test_facefit_filter_puts_suitable_frames_strictly_first_ac15():
             assert list(PREF[block]) == sorted(PREF[block], reverse=True)
 
 
-def test_select_config_argmax_then_larger_alpha_then_none_ac8():
-    """AC8: argmax of the val curve; ties -> larger alpha, then norm `none`."""
+def test_select_config_argmax_then_larger_alpha_then_none():
+    """Argmax of the val curve; ties -> larger alpha, then norm `none`."""
     assert eh.select_config({("none", 0.5): 0.30, ("rank", 0.6): 0.40, ("rank", 0.7): 0.35}) == ("rank", 0.6)
     assert eh.select_config({("none", 0.5): 0.40, ("rank", 0.7): 0.40, ("none", 0.2): 0.40}) == ("rank", 0.7)
     assert eh.select_config({("rank", 0.7): 0.40, ("none", 0.7): 0.40, ("rank", 0.1): 0.30}) == ("none", 0.7)
 
 
-def test_select_config_fallback_excludes_pref_only_when_alpha_star_is_one_ac7_ac8():
-    """AC7/AC8: alpha* = 1 -> the comparison config is the best alpha < 1 (same tie rule)."""
+def test_select_config_fallback_excludes_pref_only_when_alpha_star_is_one():
+    """Alpha* = 1 -> the comparison config is the best alpha < 1 (same tie rule)."""
     val_curve = {("none", 1.0): 0.50, ("rank", 1.0): 0.50, ("none", 0.99): 0.45, ("rank", 0.6): 0.45, ("rank", 0.2): 0.10}
 
     assert eh.select_config(val_curve) == ("none", 1.0)
@@ -111,8 +111,8 @@ def _result(ndcg: list[float]) -> eh.Result:
     return eh.Result(per_user=pd.DataFrame({eh.SELECTION_METRIC: ndcg}), coverage={})
 
 
-def test_paired_compares_config_to_pref_only_of_the_same_norm_on_masked_users_ac7():
-    """AC7: per-user NDCG@10 of final(norm, alpha) minus pref_only(norm), restricted to the mask."""
+def test_paired_compares_config_to_pref_only_of_the_same_norm_on_masked_users():
+    """Per-user NDCG@10 of final(norm, alpha) minus pref_only(norm), restricted to the mask."""
     results = {
         eh.final_key("noisy_soft", "rank", 0.6): _result([0.6, 0.8, 0.1]),
         eh.final_key("noisy_soft", "rank", 1.0): _result([0.5, 0.4, 0.9]),

@@ -1,4 +1,4 @@
-"""Step `make publish`: publish simulated events to RabbitMQ (plan 09, T4 / AC7).
+"""Step `make publish`: publish simulated events to RabbitMQ.
 
 Each row of `--interactions` becomes one `behavior-events` message (contract
 `infra/contracts/behavior-events.md`): routing key `behavior.<eventType lowercase>`, camelCase JSON

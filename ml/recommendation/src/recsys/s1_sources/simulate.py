@@ -1,4 +1,4 @@
-"""Step `make simulate`: RecSim-style behavior simulator (plan 09, T3).
+"""Step `make simulate`: RecSim-style behavior simulator.
 
 Synthetic users with a hidden persona browse the catalog for `days` days:
 - persona: gender, face shape, price center/tolerance, Dirichlet tastes over frame shape /
@@ -9,21 +9,22 @@ Synthetic users with a hidden persona browse the catalog for `days` days:
   +/- gender + Gumbel noise`, with `M = FACE_SHAPE_TO_FRAME_SHAPES / 10` (recommendation-service);
 - Poisson sessions, each exposing `k` items (browse: softmax(U/T); homepage: popularity/random),
   views chosen ~ softmax(U/T) from the slate, then a strict funnel chain
-  VIEW -> TRY_ON -> LIKE -> ADD_TO_CART -> PURCHASE with `P(step) = sigmoid(a + b*U)` (AC4);
+  VIEW -> TRY_ON -> LIKE -> ADD_TO_CART -> PURCHASE with `P(step) = sigmoid(a + b*U)`;
 - 5% of LIKEs that did not reach ADD_TO_CART are UNLIKEd later; <= 3 purchases per user, never
   the same product twice; taste drift for 20% of users at `days/2`; daily popularity feedback.
 
-Outputs in `--out-dir` (default `data/sim/`): `interactions.parquet` (AC1), `personas.parquet`
-(hidden truth, AC2 - never a feature input; `theta_shape_*` are the values before drift) and
+Outputs in `--out-dir` (default `data/sim/`): `interactions.parquet`, `personas.parquet`
+(hidden truth, never a feature input; `theta_shape_*` are the values before drift) and
 `run_meta.json`. One `numpy.random.default_rng(seed)` drives everything and timestamps count from
-the config `start_date`, so the same seed gives byte-identical parquet files (AC5).
-The persona's face shape only generates behavior; `context` never carries `faceShape` (AC12).
+the config `start_date`, so the same seed gives byte-identical parquet files.
+The persona's face shape only generates behavior; `context` never carries `faceShape`.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import uuid
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -76,6 +77,36 @@ def _probs(table: dict[str, float], names: list[str], what: str) -> np.ndarray:
     return probs / probs.sum()
 
 
+# The color tastes are drawn in this order, so the same seed gives the published numbers whatever the
+# colors are called. Append new colors at the end, or leave them out (they come last, sorted).
+COLOR_ORDER = (
+    "Silver",
+    "Magenta",
+    "Nude Pink",
+    "Metallic Brown",
+    "Clear",
+    "Clear Grey",
+    "Gold",
+    "Rose Gold",
+    "Navy",
+    "Smoke Grey",
+    "Black",
+    "Gloss Black",
+    "Red",
+    "Wine Red",
+    "Tortoise",
+    "Burnt Orange Tortoise",
+    "Dark Brown Tortoise",
+    "Amber Tortoise",
+)
+
+
+def color_vocabulary(colors_per_item: Iterable[Iterable[str]]) -> list[str]:
+    """Distinct colors of the catalog: the known ones in `COLOR_ORDER`, then the others sorted."""
+    found = {color for colors in colors_per_item for color in colors}
+    return [color for color in COLOR_ORDER if color in found] + sorted(found - set(COLOR_ORDER))
+
+
 class Simulator:
     """One seeded simulation run over a normalized catalog (see `recsys.s1_sources.catalog`)."""
 
@@ -93,15 +124,15 @@ class Simulator:
         self.face_shapes = [face.value for face in FaceShape]
         self.genders = ["MALE", "FEMALE"]
 
-        # Face -> frame compatibility lookup, 6 x 8, scaled to 0..1 (roadmap C5).
+        # Face -> frame compatibility lookup, 6 x 8, scaled to 0..1.
         self.face_fit = np.zeros((len(self.face_shapes), len(self.frame_shapes)))
         for face, pairs in FACE_SHAPE_TO_FRAME_SHAPES.items():
             for frame, score in pairs:
                 self.face_fit[self.face_shapes.index(face.value), self.frame_shapes.index(frame.value)] = score / 10.0
 
-        # Item attributes; vocabularies in sorted order (never set order).
+        # Item attributes; vocabularies in a fixed order (never set order).
         self.brands = sorted(set(catalog["brand"]))
-        self.colors = sorted({color for colors in catalog["colors"] for color in colors})
+        self.colors = color_vocabulary(catalog["colors"])
         self.item_shape = np.array([self.frame_shapes.index(s) for s in catalog["frame_shape"]])
         self.item_material = np.array(
             [MATERIAL_TYPES.index(m) if isinstance(m, str) else -1 for m in catalog["material_type"]]

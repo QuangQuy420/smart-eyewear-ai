@@ -1,4 +1,4 @@
-"""Plan 2026-09-29-10 (PreferenceScore training): ranking metrics + baselines on hand-made rows."""
+"""Ranking metrics + baselines on hand-made rows."""
 import math
 
 import numpy as np
@@ -18,8 +18,8 @@ def _toy_per_user() -> pd.DataFrame:
     return metrics.per_user_metrics(groups, labels, scores, products, ks=(1, 3))
 
 
-def test_precision_recall_hitrate_ndcg_match_hand_computed_values_ac5():
-    """AC5: P/R/HR/NDCG@K on toy rankings; users with an empty R_u are skipped."""
+def test_precision_recall_hitrate_ndcg_match_hand_computed_values():
+    """P/R/HR/NDCG@K on toy rankings; users with an empty R_u are skipped."""
     per_user = _toy_per_user()
 
     assert list(per_user.index) == ["u1", "u3"]
@@ -40,8 +40,8 @@ def test_precision_recall_hitrate_ndcg_match_hand_computed_values_ac5():
     assert u3["ndcg@3"] == pytest.approx(1.0)
 
 
-def test_bootstrap_ci_is_seeded_and_contains_the_mean_ac6():
-    """AC6: user bootstrap, same seed -> same interval, interval holds the point mean."""
+def test_bootstrap_ci_is_seeded_and_contains_the_mean():
+    """User bootstrap, same seed -> same interval, interval holds the point mean."""
     rng = np.random.default_rng(0)
     per_user = pd.DataFrame({"hitrate@10": rng.integers(0, 2, 200).astype(float), "ndcg@10": rng.random(200)})
 
@@ -61,8 +61,8 @@ def test_bootstrap_ci_without_users_gives_nan():
     assert all(math.isnan(value) for value in cell.values())
 
 
-def test_baselines_score_with_the_fixed_formulas_ac1():
-    """AC1: popularity = p_log_pop; content = mean(4 affinities, 1 - min(|z|, 3) / 3)."""
+def test_baselines_score_with_the_fixed_formulas():
+    """Popularity = p_log_pop; content = mean(4 affinities, 1 - min(|z|, 3) / 3)."""
     frame = pd.DataFrame(
         {
             "p_log_pop": [2.5, 0.0],
@@ -80,8 +80,8 @@ def test_baselines_score_with_the_fixed_formulas_ac1():
     np.testing.assert_allclose(baselines.BASELINES["content"](frame), [0.6, 0.1])
 
 
-def test_paired_bootstrap_identical_inputs_give_zero_delta_and_p_one_ac7():
-    """AC7 (plan 12): same per-user values -> delta 0, CI [0, 0], p = 1."""
+def test_paired_bootstrap_identical_inputs_give_zero_delta_and_p_one():
+    """Same per-user values -> delta 0, CI [0, 0], p = 1."""
     values = np.array([0.2, 0.5, 0.9, 0.0, 1.0])
 
     out = metrics.paired_bootstrap(values, values.copy(), n_resamples=200, seed=7)
@@ -89,8 +89,8 @@ def test_paired_bootstrap_identical_inputs_give_zero_delta_and_p_one_ac7():
     assert out == {"delta": 0.0, "ci_low": 0.0, "ci_high": 0.0, "p_value": 1.0}
 
 
-def test_paired_bootstrap_clearly_better_input_has_ci_above_zero_and_is_seeded_ac7():
-    """AC7 (plan 12): a beats b for every user -> delta > 0, CI above 0, small p; same seed, same CI."""
+def test_paired_bootstrap_clearly_better_input_has_ci_above_zero_and_is_seeded():
+    """A beats b for every user -> delta > 0, CI above 0, small p; same seed, same CI."""
     rng = np.random.default_rng(0)
     b = rng.uniform(0.0, 0.5, size=50)
     a = b + rng.uniform(0.1, 0.3, size=50)

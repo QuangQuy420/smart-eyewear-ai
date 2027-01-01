@@ -1,4 +1,4 @@
-"""Plan 2026-09-29-12 (FaceFit hybrid): noisy face shapes from AI-1 test probabilities (T5)."""
+"""Noisy face shapes from AI-1 test probabilities."""
 import numpy as np
 import pandas as pd
 
@@ -13,8 +13,8 @@ def _one_hot_probabilities(labels: list[str]) -> face_noise.FaceProbabilities:
     return face_noise.FaceProbabilities(labels=np.array(labels), probs=probs)
 
 
-def test_probabilities_one_hot_on_the_true_class_give_hard_labels_equal_to_true_labels_ac6(tmp_path):
-    """AC6: a CSV whose rows are one-hot on the true class (columns in another order, mapped by name)
+def test_probabilities_one_hot_on_the_true_class_give_hard_labels_equal_to_true_labels(tmp_path):
+    """A CSV whose rows are one-hot on the true class (columns in another order, mapped by name)
     -> soft == hard and argmax(hard) == true label."""
     labels = ["OVAL", "ROUND", "SQUARE", "HEART", "DIAMOND", "OBLONG", "HEART"]
     expected = _one_hot_probabilities(labels)
@@ -35,8 +35,8 @@ def test_probabilities_one_hot_on_the_true_class_give_hard_labels_equal_to_true_
     assert [SHAPES[i] for i in np.argmax(hard, axis=1)] == labels
 
 
-def test_draws_are_seeded_keyed_by_user_and_match_the_true_shape_ac5():
-    """AC5: every drawn image has the user's true shape; same seed -> same draws (common random numbers)."""
+def test_draws_are_seeded_keyed_by_user_and_match_the_true_shape():
+    """Every drawn image has the user's true shape; same seed -> same draws (common random numbers)."""
     image_labels = np.array(["OVAL", "ROUND", "OVAL", "HEART", "ROUND", "OVAL", "HEART"])
     true_shapes = {"u3": "HEART", "u1": "OVAL", "u2": "ROUND"}
 

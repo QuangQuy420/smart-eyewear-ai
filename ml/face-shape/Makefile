@@ -1,20 +1,20 @@
-# Face-shape dataset pipeline (plan 06). Run from ml/face-shape/ inside the Python 3.11 venv.
-# data/ layout (plan 2026-10-19): inputs/ (raw + curated images), datasets/<name>/ (interim/ + processed/),
+# Face-shape dataset pipeline. Run from ml/face-shape/ inside the Python 3.11 venv.
+# data/ layout: inputs/ (raw + curated images), datasets/<name>/ (interim/ + processed/),
 # runs/<run>/models/ (models of one run) and logs/.
 # `make all` runs every step on data/datasets/full-real/ (raw images from data/inputs/raw/); `make sample` runs
 # them on a 100-image subset in data/datasets/sample/.
-# Plan 07 (training): `make train evaluate ablation export RUN_NAME=v<N>-<data>-<YYYYMMDD>` writes the reports to
+# Training: `make train evaluate ablation export RUN_NAME=v<N>-<data>-<YYYYMMDD>` writes the reports to
 # reports/runs/<RUN_NAME>/ and the models to data/runs/<RUN_NAME>/models/, and exports the model as
 # <RUN_NAME>-<algo> (see reports/README.md). Smoke run on the sample (scratch outputs in data/runs/sample/) with
 # `make train evaluate ablation export DATA=data/datasets/sample RUN_NAME=v0-sample-<YYYYMMDD> REPORTS=data/runs/sample/reports MODELS=data/runs/sample/models EXPORT_DIR=data/runs/sample/export CV_FOLDS=2`.
 # `make card` writes the dataset card to CARD_DIR (default reports/dataset; `make sample` uses data/runs/sample/reports).
-# Plan 2026-10-18 (curated dataset): `make curated` builds the datasets data/datasets/{curated-real,curated-real-synth,
+# Curated dataset: `make curated` builds the datasets data/datasets/{curated-real,curated-real-synth,
 # full-real-synth}/, trains runs v3 (curated real), v4 (+ synthetic) and v5 (all old-train real + synthetic) into
 # data/runs/<run>/models/ + reports/runs/<run>/ and writes reports/comparisons/20261019-curated-vs-current/compare.md;
 # data/datasets/full-real/ and the v1/v2 reports stay untouched.
-# Plan 2026-09-29-12 (AI 1): `make test-probabilities RUN_NAME=<run> [ALGO=svm]` writes reports/runs/<RUN_NAME>/
+# `make test-probabilities RUN_NAME=<run> [ALGO=svm]` writes reports/runs/<RUN_NAME>/
 # test_probabilities_<algo>.csv with the frozen model (read-only second test pass, no metric changes).
-# Plan 2026-11-30 (admin AI models): `make export` also copies the run's report into <version>/report/;
+# `make export` also copies the run's report into <version>/report/;
 # `make export-report RUN_NAME=<run> VERSION=<run>-<algo>` copies it into an already exported version folder.
 
 # Uses the local venv when it exists, so `make` works without activating it.
@@ -101,7 +101,7 @@ sample: model download manifest
 	$(RUN).s1_sources.sample --config $(CONFIG) --source-dir $(DATA) --data-dir $(SAMPLE_DATA)
 	$(MAKE) review dedup identity landmarks features split card DATA=$(SAMPLE_DATA) CARD_DIR=$(SAMPLE_RUN)/reports
 
-# Plan 07: tune (grouped CV on train+val) + calibrate (fit on train, calibrate on val).
+# Tune (grouped CV on train+val) + calibrate (fit on train, calibrate on val).
 train:
 	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).s5_training.tune $(TRAIN_ARGS) $(CV_ARG)
 	$(RUN).s5_training.calibrate $(TRAIN_ARGS) --models-dir $(MODELS) $(CV_ARG)
@@ -129,7 +129,7 @@ export:
 export-report:
 	$(NEED_REPORTS)$(NEED_RUN_NAME)$(NEED_VERSION)$(RUN).s7_export.export_report --config $(CONFIG) --out-dir $(REPORTS) --run-name $(RUN_NAME) --version $(VERSION) $(if $(EXPORT_DIR),--export-dir $(EXPORT_DIR))
 
-# Plan 2026-10-18: curated dataset (data/inputs/curated) -> runs v3 (curated real), v4 (curated real + synthetic)
+# Curated dataset (data/inputs/curated) -> runs v3 (curated real), v4 (curated real + synthetic)
 # and v5 (every old-train real image + synthetic). Synthetic features live in data/datasets/synth; each run trains
 # on its own dataset (D3/D4/D5) and keeps its models in data/runs/<run>/models.
 # Synthetic images skip `dedup` (synth-sources writes an all-kept dedup.csv). One step per recipe

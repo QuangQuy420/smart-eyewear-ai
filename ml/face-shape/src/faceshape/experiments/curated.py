@@ -1,4 +1,4 @@
-"""Steps `make curated-synth` / `make curated-data`: train sets from `data/inputs/curated` (plan 2026-10-18).
+"""Steps `make curated-synth` / `make curated-data`: train sets from `data/inputs/curated`.
 
 Two subcommands; the shared `--config` / `--data-dir` go before the subcommand:
 

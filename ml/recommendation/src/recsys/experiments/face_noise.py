@@ -1,4 +1,4 @@
-"""Noisy face shapes for the hybrid experiment (plan 12, T5).
+"""Noisy face shapes for the hybrid experiment.
 
 The face-shape classifier (AI 1, SVM of run `v2-full-real-20261005`) wrote one probability vector
 per test image to `test_probabilities_svm.csv` (`true_label, p_<FaceShape>...`). A simulated user

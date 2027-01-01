@@ -6,7 +6,7 @@
     Each `kaggle_extra` dataset -> `<raw-dir>/<dir>/` the same way.
 (b) Each Roboflow project in the config -> `<raw-dir>/roboflow/<slug>/`: via the `roboflow` package when
     `ROBOFLOW_API_KEY` is set, else a manual "Folder Structure" export already placed there (a zip
-    is extracted), else print instructions and skip (plan Q5).
+    is extracted), else print instructions and skip.
 Sources that already hold images are skipped, so re-running is cheap.
 """
 import os

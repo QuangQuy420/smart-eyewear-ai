@@ -1,4 +1,4 @@
-# Face-shape dataset pipeline config (plan 06). Paths are relative to ml/face-shape/.
+# Face-shape dataset pipeline config. Paths are relative to ml/face-shape/.
 # Dataset files live under the --data-dir root (default: data/datasets/full-real/, `make sample`: data/datasets/sample/);
 # raw images under data/inputs/raw/ (--raw-dir).
 
@@ -28,9 +28,8 @@ sources:
       keep_classes: [DIAMOND]
 
   # Roboflow Universe classification projects (CC BY 4.0), downloaded in "folder" format into
-  # data/inputs/raw/roboflow/<slug>/. TODO(confirm): the workspace/project slugs below come from the
-  # Universe URLs in the plan, but the version numbers have NOT been checked. Open each URL, check
-  # the class names + the latest version, and set `version` (an integer). While `version` is null
+  # data/inputs/raw/roboflow/<slug>/. To add one, open its Universe URL, check the class names +
+  # the latest version, and set `version` (an integer). While `version` is null
   # the API download is skipped; a manual "Folder Structure" export (zip or extracted) placed in
   # data/inputs/raw/roboflow/<slug>/ is still used.
   # Pick a version exported WITHOUT augmentations (flip/rotate/etc.): augmented copies are the same
@@ -70,7 +69,7 @@ dedup:
   max_hamming: 8
 
 identity:
-  # Q1: insightface (buffalo_l, ArcFace 512-d) by default; switch to face_recognition (dlib, 128-d)
+  # insightface (buffalo_l, ArcFace 512-d) by default; switch to face_recognition (dlib, 128-d)
   # if insightface does not install on WSL (`pip install face_recognition`).
   backend: insightface
   det_size: 640
@@ -87,7 +86,7 @@ identity:
 landmarks:
   min_detection_confidence: 0.5
   min_cheek_px: 80  # reject `small_face` below this cheekbone width (px)
-  max_yaw_deg: 20  # Q3: relax to 25 (and note it in the dataset card) if > 15% of images are rejected
+  max_yaw_deg: 20  # relax to 25 (and note it in the dataset card) if > 15% of images are rejected
   yaw_warn_fraction: 0.15
 
 features:
@@ -108,21 +107,21 @@ sample:
 card:
   diamond_min: 200
 
-# Plan 07: model training + evaluation (`make train evaluate ablation export RUN_NAME=v<N>-<data>-<YYYYMMDD>`).
+# Model training + evaluation (`make train evaluate ablation export RUN_NAME=v<N>-<data>-<YYYYMMDD>`).
 training:
   seed: 42
   # StratifiedGroupKFold folds (groups = person_id) on train+val for tuning + ablation.
   # `make ... CV_FOLDS=2` overrides it (the sample has too few DIAMOND persons for 5 folds).
   cv_folds: 5
-  calibration: sigmoid  # Q3: sigmoid (Platt) rather than isotonic - small data
-  # Plan 2026-10-05: sample weights of the sigmoid fit on val. Sigmoid fitted on val's real class
+  calibration: sigmoid  # sigmoid (Platt) rather than isotonic - small data
+  # Sample weights of the sigmoid fit on val. Sigmoid fitted on val's real class
   # frequencies (DIAMOND ~3%) cancels the model's class_weight balancing, so the calibrated SVM never
   # predicted DIAMOND. `balanced` = weight n / (k * n_c) per class; `null` reproduces v1 (v1-full-real-20260930-svm).
   calibration_weight: balanced
   # Final-model selection: `calibrated_cv` = person-grouped CV macro-F1 of the whole "fit + calibrate"
   # pipeline (calibration.json, what is deployed); `tuning_cv` = v1 rule (uncalibrated tuning CV).
   selection: calibrated_cv
-  max_model_mb: 5  # roadmap C1: export fails above this
+  max_model_mb: 5  # export fails above this
   # Where `make export` writes <run-name>-<algo>/model.joblib + model_card.json (`EXPORT_DIR=` overrides it).
   export_dir: ../../face-processing-service/models/face_shape
   # GridSearchCV grids (scoring f1_macro). SVM params are prefixed by the pipeline step name `clf`.

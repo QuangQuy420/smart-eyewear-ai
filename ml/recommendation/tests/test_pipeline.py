@@ -1,6 +1,6 @@
-"""Plan 2026-09-29-09 (behavior simulator + dataset builder): main flow on one tiny seeded run.
+"""Behavior simulator + dataset builder: main flow on one tiny seeded run.
 
-AC6 (`export_real`) and real publishing (AC7 end to end) need Postgres / RabbitMQ: not covered here.
+`export_real` and real publishing need Postgres / RabbitMQ: not covered here.
 """
 import hashlib
 import json
@@ -39,7 +39,7 @@ def _sha256(path) -> str:
 
 
 def test_interactions_have_the_c3_columns_and_simulator_source(smoke_run):
-    """AC1 (+ AC12: simulated context never carries faceShape)."""
+    """The simulated context never carries faceShape."""
     df = _interactions(smoke_run)
     assert list(df.columns) == ["event_id", "user_id", "product_id", "event_type", "occurred_at", "source", "context"]
     assert len(df) > 0
@@ -50,7 +50,6 @@ def test_interactions_have_the_c3_columns_and_simulator_source(smoke_run):
 
 
 def test_personas_hold_the_hidden_truth_columns(smoke_run):
-    """AC2."""
     personas = pq.read_table(smoke_run.sim / "personas.parquet").to_pandas()
     expected = ["user_id", "gender", "face_shape", "price_center", "price_tol"]
     expected += [f"theta_shape_{shape.value}" for shape in FrameShape]
@@ -61,20 +60,25 @@ def test_personas_hold_the_hidden_truth_columns(smoke_run):
 
 
 def test_same_seed_gives_identical_files(smoke_run):
-    """AC5."""
     for name in ("interactions.parquet", "personas.parquet", "run_meta.json"):
         assert _sha256(smoke_run.sim / name) == _sha256(smoke_run.sim_again / name), name
 
 
+def test_color_vocabulary_keeps_the_fixed_order_and_appends_unknown_colors():
+    from recsys.s1_sources.simulate import color_vocabulary
+
+    assert color_vocabulary([["Zebra", "Black"], ["Aqua", "Silver", "Black"]]) == ["Silver", "Black", "Aqua", "Zebra"]
+
+
 def test_funnel_counts_strictly_decrease(smoke_run):
-    """AC4 (100 users / 30 days, see conftest)."""
+    """On 100 users / 30 days, see conftest."""
     counts = _interactions(smoke_run)["event_type"].value_counts()
     funnel = [int(counts.get(t, 0)) for t in FUNNEL]
     assert all(a > b for a, b in zip(funnel, funnel[1:])), dict(zip(FUNNEL, funnel))
 
 
 def test_labels_follow_c4_and_unlike_cancels_like():
-    """AC8: builder's label step on a hand-made log (VIEW=1, TRY_ON/LIKE=2, ADD_TO_CART=3, PURCHASE=4)."""
+    """Builder's label step on a hand-made log (VIEW=1, TRY_ON/LIKE=2, ADD_TO_CART=3, PURCHASE=4)."""
     t0 = datetime(2026, 6, 1, tzinfo=timezone.utc)
 
     def ev(product: str, event_type: str, minutes: int) -> F.Event:
@@ -99,7 +103,6 @@ def test_labels_follow_c4_and_unlike_cancels_like():
 
 
 def test_each_group_has_one_positive_and_untouched_negatives(smoke_run):
-    """AC9."""
     rows = _all_rows(smoke_run)
     n_catalog = json.loads((smoke_run.dataset / "dataset_meta.json").read_text())["n_catalog_products"]
     history = _interactions(smoke_run).groupby("user_id")["product_id"].apply(set).to_dict()
@@ -115,7 +118,6 @@ def test_each_group_has_one_positive_and_untouched_negatives(smoke_run):
 
 
 def test_temporal_leave_last_out_split(smoke_run):
-    """AC10."""
     positives = _all_rows(smoke_run).query("label > 0")
     assert positives.groupby(["user_id", "product_id"]).size().max() == 1
     checked = 0
@@ -132,7 +134,7 @@ def test_temporal_leave_last_out_split(smoke_run):
 
 
 def test_stored_features_use_only_events_before_ts(smoke_run):
-    """AC11: recompute a few groups' features by brute force from events with occurred_at < ts."""
+    """Recompute a few groups' features by brute force from events with occurred_at < ts."""
     df = _interactions(smoke_run)
     events = [
         F.Event(user_id=u, product_id=p, event_type=t, occurred_at=ts.to_pydatetime())
@@ -167,7 +169,6 @@ def test_stored_features_use_only_events_before_ts(smoke_run):
 
 
 def test_feature_columns_match_schema_without_face(smoke_run):
-    """AC12."""
     names = F.feature_names()
     assert len(names) == 63
     for name in (*SPLITS, "eval_candidates"):
@@ -178,7 +179,7 @@ def test_feature_columns_match_schema_without_face(smoke_run):
 
 
 def test_dataset_card_reports_the_required_stats(smoke_run):
-    """AC13 + AC3 (gamma shares) + AC4 (funnel ratios in the card)."""
+    """Including the gamma shares and the funnel ratios."""
     card = json.loads((smoke_run.card / "dataset_card.json").read_text())
     assert (smoke_run.card / "dataset_card.md").is_file()
     df = _interactions(smoke_run)
@@ -202,7 +203,7 @@ def test_dataset_card_reports_the_required_stats(smoke_run):
 
 
 def test_publish_refuses_a_seed_catalog_run(smoke_run, monkeypatch, capsys):
-    """AC7 (offline part): seed product ids are uuid5(sku), so publishing must stop before any broker call."""
+    """Seed product ids are uuid5(sku), so publishing must stop before any broker call."""
     import pika
 
     from recsys.s1_sources.publish import publish_file

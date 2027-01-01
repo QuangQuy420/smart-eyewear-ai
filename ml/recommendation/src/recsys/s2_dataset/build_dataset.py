@@ -1,18 +1,18 @@
-"""Step `make dataset`: interactions -> ranking dataset (plan 09, T6).
+"""Step `make dataset`: interactions -> ranking dataset.
 
 1. Catalog: when `run_meta.json` sits beside `--interactions`, its `catalog_source` is used (a
    different non-`auto` `--catalog-source` stops; `api` never falls back to the seed). Events on
    products outside the catalog are dropped (> 5% -> fail).
-2. Labels (roadmap C4, AC8): UNLIKE cancellation over the whole log, then one positive per
+2. Labels: UNLIKE cancellation over the whole log, then one positive per
    (user, product): `ts` = the pair's first remaining event, label = max graded label. A pair left
    with no event (a cancelled LIKE) gets no row but still counts as touched.
-3. Split (AC10): per user, positives ordered by (ts, product_id); users with >= 3 positives ->
+3. Split: per user, positives ordered by (ts, product_id); users with >= 3 positives ->
    last = test, second-last = val, rest = train; others -> train only.
-4. Negatives (AC9): per positive, `min(20, untouched)` products the user never touched in the
+4. Negatives: per positive, `min(20, untouched)` products the user never touched in the
    whole log - 10 uniform + 10 popularity-weighted (`decayed_popularity + 1e-6` at `ts`), no
    duplicates, one half topped up from the other; label 0, same `ts`; `group_id` = the positive
    + its negatives. Seeded (`--seed`).
-5. Features (AC11, AC12): only `app.ml.features` (single source, train/serve parity), from events
+5. Features: only `app.ml.features` (single source, train/serve parity), from events
    strictly before the group's `ts`: the user's events for the profile, one time-ordered sweep of
    `ProductStats` (snapshot before the events at `ts` are added). No feature is face-derived.
 6. Outputs in `--out-dir` (default `<interactions folder>/dataset/`): `train/val/test.parquet`

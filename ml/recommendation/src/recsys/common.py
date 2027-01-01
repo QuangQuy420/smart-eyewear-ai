@@ -1,4 +1,4 @@
-"""Shared I/O helpers for the recommendation dataset pipeline (plan 09).
+"""Shared I/O helpers for the recommendation dataset pipeline.
 
 Every step is run as `python -m recsys.<step folder>.<module>` from `ml/recommendation/` with
 `PYTHONPATH=../../recommendation-service:src` (see the Makefile), so `app.ml.features` - the

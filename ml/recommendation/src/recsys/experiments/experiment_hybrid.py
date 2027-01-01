@@ -1,4 +1,4 @@
-"""Step `make experiment-hybrid`: PreferenceScore alone vs PreferenceScore + FaceFit (plan 12).
+"""Step `make experiment-hybrid`: PreferenceScore alone vs PreferenceScore + FaceFit.
 
 Nothing is trained or tuned on test here. Scores every (user, candidate) row of the val groups
 (1 positive + 20 sampled negatives, selection only) and of the full-ranking test
@@ -14,7 +14,7 @@ Nothing is trained or tuned on test here. Scores every (user, candidate) row of 
   (alpha = 1 is `pref_only`, alpha = 0 is `facefit_only`; norm `none` also gets a fine grid near
   1), `facefit_filter` = `pref + 2 * [fit >= 0.5]` and one `popularity` reference row.
 
-Metrics (plan 10, ties by `product_id`): P/R/HR/NDCG @5 and @10 with 95% user-bootstrap CI,
+Metrics (ties by `product_id`): P/R/HR/NDCG @5 and @10 with 95% user-bootstrap CI,
 `mean_facefit@10` (FaceFit of the top 10 with the TRUE shape), `diversity@10` (1 - sum of squared
 frame-shape shares in the top 10) and `coverage@10`; segments = all users, gamma low / mid / high,
 true face shape. `(norm*, alpha*)` = argmax of the val NDCG@10 (all users, `noisy_soft`); the
@@ -55,7 +55,7 @@ SELECTION_SCENARIO = "noisy_soft"
 SELECTION_METRIC = f"ndcg@{TOP_K}"
 COARSE_ALPHAS: tuple[float, ...] = tuple(round(i / 10, 3) for i in range(11))
 FINE_ALPHAS: tuple[float, ...] = tuple(round(0.9 + i / 100, 3) for i in range(11)) + (0.995, 0.999)
-# The service default before this plan (plan 11): raw preference, alpha 0.6 / beta 0.4.
+# The service default before this experiment: raw preference, alpha 0.6 / beta 0.4.
 SERVICE_BEFORE = ("none", 0.6)
 EXTRA_METRICS: tuple[str, ...] = (f"mean_facefit@{TOP_K}", f"diversity@{TOP_K}")
 SERVICE_METRICS: tuple[str, ...] = (SELECTION_METRIC, f"hitrate@{TOP_K}", f"mean_facefit@{TOP_K}")
@@ -86,7 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--reports-dir", type=Path, default=Path("reports/hybrid"))
     parser.add_argument("--seed", type=int, default=42, help="noise draws + bootstrap seed")
-    # Product decision (plan 12, Q5): the service default is reported next to the val-selected config.
+    # Product decision: the service default is reported next to the val-selected config.
     parser.add_argument("--service-norm", choices=hybrid.PREFERENCE_NORMS, default="rank", help="service PREFERENCE_NORM")
     parser.add_argument("--service-alpha", type=float, default=0.6, help="service RANK_ALPHA (RANK_BETA = 1 - alpha)")
     return parser
@@ -234,7 +234,7 @@ class Result:
 
 
 def evaluate_scores(split: Split, scores: np.ndarray, n_catalog: int, segments: Mapping[str, np.ndarray]) -> Result:
-    """Plan-10 metrics + FaceFit/diversity/coverage of a (n_draws, n_rows) score matrix; draws are
+    """Ranking metrics + FaceFit/diversity/coverage of a (n_draws, n_rows) score matrix; draws are
     ranked in one batch (group id = draw * G + group) and averaged per user."""
     scores = np.atleast_2d(scores)
     n_draws, n_rows = scores.shape
@@ -380,7 +380,7 @@ def service_default_block(
     selected: tuple[str, float],
     seed: int,
 ) -> dict[str, Any]:
-    """The product-chosen service config (plan 12, Q5) per scenario: val/test NDCG@10, HR@10,
+    """The product-chosen service config per scenario: val/test NDCG@10, HR@10,
     mean FaceFit@10, paired test vs `pref_only` and vs the val-selected config, gamma deltas."""
     norm, alpha = service
     gamma_segments = ("gamma_low", "gamma_mid", "gamma_high")
@@ -508,15 +508,16 @@ def _significant(sig: Mapping[str, Any]) -> bool:
     return sig["ci_low"] > 0 or sig["ci_high"] < 0
 
 
-def _vi_delta(sig: Mapping[str, Any]) -> str:
-    """Vietnamese wording of a paired difference, driven by its sign and CI."""
+def _delta_text(sig: Mapping[str, Any]) -> str:
+    """Wording of a paired difference, driven by its sign and CI."""
+    ci = f"95% CI [{sig['ci_low']:+.4f}, {sig['ci_high']:+.4f}]"
     if _significant(sig):
-        direction = "tăng" if sig["delta"] > 0 else "giảm"
-        return f"{direction} {abs(sig['delta']):.4f} (CI 95% [{sig['ci_low']:+.4f}, {sig['ci_high']:+.4f}], p = {_p(sig['p_value'])}, có ý nghĩa)"
-    return f"thay đổi {sig['delta']:+.4f} (CI 95% [{sig['ci_low']:+.4f}, {sig['ci_high']:+.4f}] chứa 0, p = {_p(sig['p_value'])}, không có ý nghĩa thống kê)"
+        direction = "increases" if sig["delta"] > 0 else "decreases"
+        return f"{direction} by {abs(sig['delta']):.4f} ({ci}, p = {_p(sig['p_value'])}, significant)"
+    return f"changes by {sig['delta']:+.4f} ({ci} contains 0, p = {_p(sig['p_value'])}, not statistically significant)"
 
 
-def findings_vi(report: dict[str, Any]) -> list[str]:
+def findings_section(report: dict[str, Any]) -> list[str]:
     sel = report["selection"]
     comp = report["comparison"]
     sig = report["significance"]
@@ -525,61 +526,59 @@ def findings_vi(report: dict[str, Any]) -> list[str]:
 
     if sel["fallback"]:
         first = (
-            f"Trên validation (kịch bản dáng mặt nhiễu, xác suất mềm), cấu hình tốt nhất là chỉ dùng PreferenceScore "
-            f"(α* = 1, NDCG@10 val = {sel['val_ndcg@10']:.4f}): ghép FaceFit không cải thiện trên validation, nên service giữ α = 1, β = 0. "
-            f"Để vẫn đo tác động của FaceFit, kiểm định so sánh cấu hình tốt nhất có α < 1 (norm = {comp['norm']}, α = {comp['alpha']:g}, "
-            f"NDCG@10 val = {comp['val_ndcg@10']:.4f}) với chỉ Preference."
+            f"On validation (noisy face shape, soft probabilities), the best configuration uses PreferenceScore only "
+            f"(α* = 1, val NDCG@10 = {sel['val_ndcg@10']:.4f}): adding FaceFit does not help on validation, so the service keeps α = 1, β = 0. "
+            f"To still measure the effect of FaceFit, the test compares the best configuration with α < 1 (norm = {comp['norm']}, α = {comp['alpha']:g}, "
+            f"val NDCG@10 = {comp['val_ndcg@10']:.4f}) with Preference only."
         )
     else:
         first = (
-            f"Trên validation (kịch bản dáng mặt nhiễu, xác suất mềm), cấu hình tốt nhất là norm = {sel['norm']}, α* = {sel['alpha']:g}, "
-            f"β* = {sel['beta']:g} (NDCG@10 val = {sel['val_ndcg@10']:.4f}, so với {report['val_pref_only']:.4f} khi chỉ dùng Preference)."
+            f"On validation (noisy face shape, soft probabilities), the best configuration is norm = {sel['norm']}, α* = {sel['alpha']:g}, "
+            f"β* = {sel['beta']:g} (val NDCG@10 = {sel['val_ndcg@10']:.4f}, against {report['val_pref_only']:.4f} with Preference only)."
         )
     paragraphs.append(first)
 
-    lines = ["Trên tập test (xếp hạng toàn bộ), so với chỉ Preference, NDCG@10 của cấu hình được so sánh:"]
-    for scenario in SCENARIOS:
-        lines.append(f"với dáng mặt {SCENARIO_VI[scenario]} {_vi_delta(sig[scenario])}")
-    paragraphs.append(lines[0] + " " + "; ".join(lines[1:]) + ".")
+    changes = [f"with the {SCENARIO_TEXT[scenario]} it {_delta_text(sig[scenario])}" for scenario in SCENARIOS]
+    paragraphs.append("On the test set (full ranking), NDCG@10 of the compared configuration against Preference only: " + "; ".join(changes) + ".")
 
     best = report["val_best_per_norm"]
     paragraphs.append(
-        f"So sánh hai kiểu thang điểm Preference trên validation: giữ nguyên đạt tốt nhất {best['none']['val_ndcg@10']:.4f} "
-        f"(α = {best['none']['alpha']:g}), chuẩn hóa theo hạng đạt tốt nhất {best['rank']['val_ndcg@10']:.4f} (α = {best['rank']['alpha']:g}); "
-        f"kiểu được chọn là `{sel['norm']}`."
+        f"The two Preference scales on validation: the raw score reaches at best {best['none']['val_ndcg@10']:.4f} "
+        f"(α = {best['none']['alpha']:g}), the rank-normalized score at best {best['rank']['val_ndcg@10']:.4f} (α = {best['rank']['alpha']:g}); "
+        f"the selected scale is `{sel['norm']}`."
     )
 
     d_true, d_soft, d_hard = (sig[s]["delta"] for s in SCENARIOS)
     any_significant = any(_significant(sig[s]) for s in SCENARIOS)
     noise = (
-        f"Theo kịch bản dáng mặt, chênh lệch NDCG@10 là {d_true:+.4f} (dáng mặt đúng), {d_soft:+.4f} (nhiễu, xác suất mềm) "
-        f"và {d_hard:+.4f} (nhiễu, nhãn cứng)"
+        f"By face-shape scenario, the NDCG@10 difference is {d_true:+.4f} (true face shape), {d_soft:+.4f} (noisy, soft probabilities) "
+        f"and {d_hard:+.4f} (noisy, hard label)"
     )
     if not any_significant:
         noise += (
-            "; cả ba khoảng tin cậy đều chứa 0 nên không kết luận được lợi ích giảm theo nhiễu hay xác suất mềm tốt hơn nhãn cứng ở mức toàn bộ người dùng."
+            "; all three confidence intervals contain 0, so over all users we cannot conclude that the gain shrinks with noise, "
+            "or that soft probabilities are better than hard labels."
         )
     else:
-        noise += "; " + ("lợi ích giảm khi dáng mặt bị đoán sai" if d_soft < d_true else "lợi ích không giảm khi dáng mặt bị đoán sai")
-        noise += ", và xác suất mềm " + ("giữ được nhiều lợi ích hơn nhãn cứng." if d_soft > d_hard else "không tốt hơn nhãn cứng.")
+        noise += "; " + ("the gain shrinks when the face shape is predicted wrong" if d_soft < d_true else "the gain does not shrink when the face shape is predicted wrong")
+        noise += ", and soft probabilities " + ("keep more of the gain than hard labels." if d_soft > d_hard else "are not better than hard labels.")
     paragraphs.append(noise)
 
-    labels = {"gamma_low": "γ thấp", "gamma_mid": "γ vừa", "gamma_high": "γ cao"}
     for scenario in (SELECTION_SCENARIO, "true"):
-        parts = [f"{labels[segment]} (n = {seg[scenario][segment]['n_users']}): {_vi_delta(seg[scenario][segment])}" for segment in labels]
-        text = f"Theo nhóm γ (test, dáng mặt {SCENARIO_VI[scenario]}): " + "; ".join(parts) + ". "
-        significant = [labels[segment] for segment in labels if _significant(seg[scenario][segment])]
-        deltas = {segment: seg[scenario][segment]["delta"] for segment in labels}
+        parts = [f"{GAMMA_TEXT[segment]} (n = {seg[scenario][segment]['n_users']}) {_delta_text(seg[scenario][segment])}" for segment in GAMMA_TEXT]
+        text = f"By γ group (test, {SCENARIO_TEXT[scenario]}), NDCG@10: " + "; ".join(parts) + ". "
+        significant = [GAMMA_TEXT[segment] for segment in GAMMA_TEXT if _significant(seg[scenario][segment])]
+        deltas = {segment: seg[scenario][segment]["delta"] for segment in GAMMA_TEXT}
         largest = max(deltas, key=deltas.get)
         if significant:
-            text += f"Nhóm có thay đổi có ý nghĩa: {', '.join(significant)}. "
+            text += f"Groups with a significant change: {', '.join(significant)}. "
         else:
-            text += "Không nhóm nào có thay đổi có ý nghĩa thống kê. "
-        text += f"Chênh lệch lớn nhất ở nhóm {labels[largest]} ({deltas[largest]:+.4f})"
+            text += "No group has a statistically significant change. "
+        text += f"The largest difference is in the {GAMMA_TEXT[largest]} group ({deltas[largest]:+.4f})"
         text += (
-            ", cùng chiều với giả thuyết FaceFit giúp người quan tâm nhiều đến dáng mặt."
+            ", in line with the hypothesis that FaceFit helps users who care a lot about face shape."
             if largest == "gamma_high" and deltas["gamma_high"] > 0
-            else ", không khớp với giả thuyết FaceFit giúp chủ yếu nhóm γ cao."
+            else ", which does not match the hypothesis that FaceFit mainly helps the high γ group."
         )
         paragraphs.append(text)
 
@@ -589,57 +588,55 @@ def findings_vi(report: dict[str, Any]) -> list[str]:
         if segment.startswith("face_") and _significant(seg[SELECTION_SCENARIO][segment])
     ]
     paragraphs.append(
-        "Theo dáng mặt thật (test, xác suất mềm), nhóm có thay đổi có ý nghĩa: " + ", ".join(face_significant) + "."
+        "By true face shape (test, soft probabilities), groups with a significant change: " + ", ".join(face_significant) + "."
         if face_significant
-        else "Theo dáng mặt thật (test, xác suất mềm), không nhóm nào có thay đổi có ý nghĩa thống kê."
+        else "By true face shape (test, soft probabilities), no group has a statistically significant change."
     )
 
     before = report["service_before"]
     scale = (
-        f"Với thang điểm Preference giữ nguyên (trung vị PreferenceScore trên test = {before['test_pref_median']:.4f}), mặc định cũ của service "
-        f"(α = {before['alpha']:g}, β = {round(1 - before['alpha'], 3):g}) cho NDCG@10 test "
-        f"{before['test_ndcg@10']:.4f}, so với {before['test_pref_only']:.4f} của chỉ Preference và {before['test_facefit_only']:.4f} của chỉ FaceFit"
+        f"With the raw Preference scale (median PreferenceScore on test = {before['test_pref_median']:.4f}), the old service default "
+        f"(α = {before['alpha']:g}, β = {round(1 - before['alpha'], 3):g}) gives a test NDCG@10 of "
+        f"{before['test_ndcg@10']:.4f}, against {before['test_pref_only']:.4f} for Preference only and {before['test_facefit_only']:.4f} for FaceFit only"
     )
     gap_pref = abs(before["test_ndcg@10"] - before["test_pref_only"])
     gap_fit = abs(before["test_ndcg@10"] - before["test_facefit_only"])
     scale += (
-        ": kết quả gần với chỉ FaceFit hơn, tức FaceFit lấn át Preference ở thang này."
+        ": the result is closer to FaceFit only, so FaceFit dominates Preference on this scale."
         if gap_fit < gap_pref
-        else ": kết quả gần với chỉ Preference hơn chỉ FaceFit."
+        else ": the result is closer to Preference only than to FaceFit only."
     )
     paragraphs.append(scale)
 
     fit = report["facefit_top10"]
     paragraphs.append(
-        f"FaceFit trung bình của top-10 (theo dáng mặt thật, test, xác suất mềm) đi từ {fit['pref_only']:.3f} (chỉ Preference) "
-        f"lên {fit['config']:.3f} với cấu hình được so sánh; độ đa dạng dáng gọng@10 từ {fit['div_pref_only']:.3f} thành {fit['div_config']:.3f}."
-        if fit["config"] >= fit["pref_only"]
-        else f"FaceFit trung bình của top-10 (theo dáng mặt thật, test, xác suất mềm) giảm từ {fit['pref_only']:.3f} xuống {fit['config']:.3f}; "
-        f"độ đa dạng dáng gọng@10 từ {fit['div_pref_only']:.3f} thành {fit['div_config']:.3f}."
+        f"The mean FaceFit of the top 10 (true face shape, test, soft probabilities) goes {'up' if fit['config'] >= fit['pref_only'] else 'down'} "
+        f"from {fit['pref_only']:.3f} (Preference only) to {fit['config']:.3f} with the compared configuration; "
+        f"frame-shape diversity@10 goes from {fit['div_pref_only']:.3f} to {fit['div_config']:.3f}."
     )
 
     test_best = report["test_curve_best"]
     if test_best["norm"] == sel["norm"] and test_best["alpha"] == sel["alpha"]:
-        paragraphs.append("Điểm tốt nhất trên đường cong α của test trùng với cấu hình chọn trên validation.")
+        paragraphs.append("The best point of the test α curve is the configuration selected on validation.")
     else:
         paragraphs.append(
-            f"Lưu ý: trên test, điểm cao nhất của đường cong α là norm = {test_best['norm']}, α = {test_best['alpha']:g} "
-            f"(NDCG@10 = {test_best['ndcg@10']:.4f}), khác với cấu hình chọn trên validation; cấu hình không được chọn lại theo test."
+            f"Note: on test, the highest point of the α curve is norm = {test_best['norm']}, α = {test_best['alpha']:g} "
+            f"(NDCG@10 = {test_best['ndcg@10']:.4f}), not the configuration selected on validation; the configuration is not re-selected on test."
         )
     return paragraphs
 
 
-def service_default_vi(report: dict[str, Any]) -> list[str]:
-    """Vietnamese section on the product-chosen service default, wording driven by the numbers."""
+def service_default_section(report: dict[str, Any]) -> list[str]:
+    """Section on the product-chosen service default, wording driven by the numbers."""
     sel = report["selection"]
     svc = report["service_default"]
     before = report["service_before"]
     lines = [
-        f"Thí nghiệm chọn trên validation: norm = `{sel['norm']}`, α = {sel['alpha']:g}, β = {sel['beta']:g}. "
-        f"Service dùng **`PREFERENCE_NORM={svc['norm']}`, `RANK_ALPHA={svc['alpha']:g}`, `RANK_BETA={svc['beta']:g}`** theo **lựa chọn sản phẩm**, "
-        "không phải cấu hình thí nghiệm chọn. Lý do: với β rất nhỏ, dáng mặt gần như không còn tác dụng với khách chưa đăng nhập "
-        "(PreferenceScore của họ là popularity đã chuẩn hóa theo hạng), trong khi thí nghiệm này chỉ đo người dùng đã có lịch sử. "
-        "Bảng dưới là cái giá (hoặc lợi ích) đo được của lựa chọn đó trên người dùng có lịch sử.",
+        f"The experiment selects on validation: norm = `{sel['norm']}`, α = {sel['alpha']:g}, β = {sel['beta']:g}. "
+        f"The service uses **`PREFERENCE_NORM={svc['norm']}`, `RANK_ALPHA={svc['alpha']:g}`, `RANK_BETA={svc['beta']:g}`** as a **product choice**, "
+        "not the configuration the experiment selects. Reason: with a very small β, the face shape has almost no effect for guests "
+        "(their PreferenceScore is the rank-normalized popularity), while this experiment only measures users with a history. "
+        "The table below is the measured cost (or gain) of that choice for users with a history.",
         "",
         "| scenario | val NDCG@10 | test NDCG@10 | test HR@10 | test mean FaceFit@10 | Δ vs pref_only [95% CI], p | Δ vs selected [95% CI], p |",
         "|---|---|---|---|---|---|---|",
@@ -652,7 +649,7 @@ def service_default_vi(report: dict[str, Any]) -> list[str]:
             f"{_delta(cell['vs_selected'])}, {_p(cell['vs_selected']['p_value'])} |"
         )
     lines += ["", "| γ segment | scenario | n | Δ vs pref_only [95% CI] | p |", "|---|---|---|---|---|"]
-    for segment in ("gamma_low", "gamma_mid", "gamma_high"):
+    for segment in GAMMA_TEXT:
         for scenario in SCENARIOS:
             cell = svc["scenarios"][scenario]["gamma_vs_pref_only"][segment]
             lines.append(f"| {segment} | {scenario} | {cell['n_users']} | {_delta(cell)} | {_p(cell['p_value'])} |")
@@ -660,44 +657,49 @@ def service_default_vi(report: dict[str, Any]) -> list[str]:
     main = svc["scenarios"][SELECTION_SCENARIO]
     vs_pref, vs_sel = main["vs_pref_only"], main["vs_selected"]
     text = (
-        f"Với dáng mặt nhiễu (xác suất mềm, sát với thực tế nhất), mặc định của service đạt NDCG@10 test {main['test'][SELECTION_METRIC]:.4f}: "
-        f"so với chỉ Preference {_vi_delta(vs_pref)}; so với cấu hình thí nghiệm chọn {_vi_delta(vs_sel)}."
+        f"With the noisy face shape (soft probabilities, the closest to real use), the service default reaches a test NDCG@10 of {main['test'][SELECTION_METRIC]:.4f}: "
+        f"against Preference only it {_delta_text(vs_pref)}; against the configuration the experiment selects it {_delta_text(vs_sel)}."
     )
-    worse = [SCENARIO_VI[s] for s in SCENARIOS if _significant(svc["scenarios"][s]["vs_pref_only"]) and svc["scenarios"][s]["vs_pref_only"]["delta"] < 0]
-    better = [SCENARIO_VI[s] for s in SCENARIOS if _significant(svc["scenarios"][s]["vs_pref_only"]) and svc["scenarios"][s]["vs_pref_only"]["delta"] > 0]
+    worse = [SCENARIO_TEXT[s] for s in SCENARIOS if _significant(svc["scenarios"][s]["vs_pref_only"]) and svc["scenarios"][s]["vs_pref_only"]["delta"] < 0]
+    better = [SCENARIO_TEXT[s] for s in SCENARIOS if _significant(svc["scenarios"][s]["vs_pref_only"]) and svc["scenarios"][s]["vs_pref_only"]["delta"] > 0]
     if worse:
-        text += f" Mặc định của service **kém hơn chỉ Preference có ý nghĩa thống kê** với dáng mặt {', '.join(worse)}: đây là cái giá về độ chính xác của lựa chọn sản phẩm."
+        text += f" The service default is **significantly worse than Preference only** with the {', '.join(worse)}: this is the accuracy cost of the product choice."
     if better:
-        text += f" Mặc định của service tốt hơn chỉ Preference có ý nghĩa với dáng mặt {', '.join(better)}."
+        text += f" The service default is significantly better than Preference only with the {', '.join(better)}."
     if not worse and not better:
-        text += " Ở cả ba kịch bản, khác biệt so với chỉ Preference không có ý nghĩa thống kê."
+        text += " In all three scenarios, the difference from Preference only is not statistically significant."
     gamma = main["gamma_vs_pref_only"]
     text += (
-        " Theo nhóm γ (xác suất mềm): "
-        + "; ".join(f"{label} {gamma[segment]['delta']:+.4f} (p = {_p(gamma[segment]['p_value'])})" for segment, label in (("gamma_low", "γ thấp"), ("gamma_mid", "γ vừa"), ("gamma_high", "γ cao")))
+        " By γ group (soft probabilities): "
+        + "; ".join(f"{label} {gamma[segment]['delta']:+.4f} (p = {_p(gamma[segment]['p_value'])})" for segment, label in GAMMA_TEXT.items())
         + "."
     )
     fit_gain = main["test"][f"mean_facefit@{TOP_K}"] - report["facefit_top10"]["pref_only"]
-    text += f" Đổi lại, FaceFit trung bình của top-10 (dáng mặt thật) {'tăng' if fit_gain >= 0 else 'giảm'} {abs(fit_gain):.3f} so với chỉ Preference."
+    text += f" In return, the mean FaceFit of the top 10 (true face shape) {'rises' if fit_gain >= 0 else 'falls'} by {abs(fit_gain):.3f} against Preference only."
     text += (
-        f" So với mặc định cũ (`none`, α = {before['alpha']:g}), NDCG@10 test thay đổi {main['test'][SELECTION_METRIC] - before['test_ndcg@10']:+.4f} "
+        f" Against the old default (`none`, α = {before['alpha']:g}), test NDCG@10 changes by {main['test'][SELECTION_METRIC] - before['test_ndcg@10']:+.4f} "
         f"({before['test_ndcg@10']:.4f} → {main['test'][SELECTION_METRIC]:.4f})."
     )
     return lines + ["", text]
 
 
-SCENARIO_VI = {"true": "đúng", "noisy_soft": "nhiễu (xác suất mềm)", "noisy_hard": "nhiễu (nhãn cứng)"}
+SCENARIO_TEXT = {
+    "true": "true face shape",
+    "noisy_soft": "noisy face shape (soft probabilities)",
+    "noisy_hard": "noisy face shape (hard label)",
+}
+GAMMA_TEXT = {"gamma_low": "low γ", "gamma_mid": "mid γ", "gamma_high": "high γ"}
 
-LIMITATIONS_VI = [
-    "Dữ liệu là dữ liệu mô phỏng: hàm sinh hành vi của simulator có thành phần `γ_u·M` (chính bảng tương thích dùng trong FaceFit), "
-    "nên phần lợi ích của FaceFit một phần phản ánh giả định của simulator, không phải bằng chứng trên người dùng thật.",
-    "Không có bảng kết quả trên dữ liệu thật: `data/real` không có persona và bảng `face_analyses` local đang trống, nên không tính được FaceFit (Q1).",
-    "Kịch bản nhiễu rút ảnh từ 701 ảnh test của model AI 1; dáng mặt DIAMOND chỉ có 19 ảnh để rút, nên nhiễu của nhóm này kém đa dạng.",
-    "Xếp hạng offline không có bước re-rank đa dạng và phá hòa theo `product_id` (service phá hòa theo popularity); "
-    "các dòng α = 0 và α nhỏ có nhiều điểm bằng nhau nên phụ thuộc vào thứ tự này.",
-    "Cấu hình được chọn trên các nhóm val lấy mẫu (21 dòng/nhóm), còn test xếp hạng 25–58 ứng viên; model preference cũng đã được "
-    "tune và calibrate trên chính các nhóm val này, nên α chọn trên val có thể khác α tốt nhất trên test.",
-    "Cần kiểm chứng trên lưu lượng thật (A/B test) trong tương lai.",
+LIMITATIONS = [
+    "The data is simulated: the simulator's behavior function has the term `γ_u·M` (the same compatibility table FaceFit uses), "
+    "so part of the FaceFit gain reflects the simulator's assumption and is not evidence from real users.",
+    "There is no result table on real data: `data/real` has no personas and the local `face_analyses` table was empty, so FaceFit could not be computed.",
+    "The noisy scenarios draw from the 701 test images of the AI-1 model; DIAMOND has only 19 images to draw from, so the noise of that group is less varied.",
+    "The offline ranking has no diversity re-rank and breaks ties by `product_id` (the service breaks ties by popularity); "
+    "the rows with α = 0 or a small α have many equal scores, so they depend on this order.",
+    "The configuration is selected on sampled val groups (21 rows per group), while test ranks 25–58 candidates; the preference model was also "
+    "tuned and calibrated on these val groups, so the α selected on val can differ from the best α on test.",
+    "The result still has to be checked on real traffic (A/B test).",
 ]
 
 
@@ -706,7 +708,7 @@ def write_summary(report: dict[str, Any], test_cells: Mapping[tuple[str, ...], d
     comp = report["comparison"]
     svc = report["service_default"]
     lines = [
-        "# Hybrid experiment (plan 12) - PreferenceScore vs PreferenceScore + FaceFit",
+        "# Hybrid experiment - PreferenceScore vs PreferenceScore + FaceFit",
         "",
         f"Generated by `python -m recsys.experiments.experiment_hybrid` (seed {report['settings']['seed']}). **All numbers are on simulated data.** "
         "Do not edit by hand - rerun `make experiment-hybrid`.",
@@ -716,14 +718,14 @@ def write_summary(report: dict[str, Any], test_cells: Mapping[tuple[str, ...], d
         f"- Model: `{report['settings']['model_dir']}` (frozen; nothing is trained here). Dataset `{report['settings']['dataset_dir']}`, "
         f"{report['settings']['n_catalog_products']} catalog products.",
         "- `FinalScore = alpha * pref + beta * FaceFit`, `beta = 1 - alpha`, computed by `app.ml.hybrid.final_score`; FaceFit by "
-        "`app.ml.face_fit.face_fit` (service code, imported). `pref` = calibrated PreferenceScore, either raw (`norm = none`, as the "
-        "service before this plan) or rank-normalized inside each candidate list (`norm = rank`, top = 1).",
+        "`app.ml.face_fit.face_fit` (service code, imported). `pref` = calibrated PreferenceScore, either raw (`norm = none`, the "
+        "old service default) or rank-normalized inside each candidate list (`norm = rank`, top = 1).",
         f"- alpha grid 0.0, 0.1, ..., 1.0 for both norms; norm `none` also 0.90, 0.91, ..., 1.00, 0.995, 0.999. alpha = 1 = `pref_only`, "
         f"alpha = 0 = `facefit_only`. `facefit_filter` = `pref + {FILTER_BONUS:g} * [FaceFit >= {FIT_FILTER_MIN}]`. `popularity` = reference.",
         f"- Face scenarios: `true` = one-hot of the persona's face shape; `noisy_soft` / `noisy_hard` = probabilities / argmax one-hot of a "
         f"real AI-1 (SVM) test image with the same true shape (`{report['settings']['face_probabilities']}`), {N_NOISE_DRAWS} seeded draws "
         "per user, the same draws for every configuration and split; a user's metric = mean over draws.",
-        f"- Metrics as plan 10 (ties by `product_id`), 95% CI = {N_BOOTSTRAP} user-bootstrap resamples. `mean_facefit@{TOP_K}` uses the TRUE "
+        f"- Metrics as in `preference_results.md` (ties by `product_id`), 95% CI = {N_BOOTSTRAP} user-bootstrap resamples. `mean_facefit@{TOP_K}` uses the TRUE "
         f"shape; `diversity@{TOP_K}` = 1 - sum of squared frame-shape shares in the top {TOP_K}; `coverage@{TOP_K}` = catalog share (no CI).",
         f"- Segments: gamma low (< {GAMMA_LOW}), mid, high (> {GAMMA_HIGH}); true face shape. Persona fields are used only for segments and the noise draws.",
         "- **Selection on val only**: argmax of the mean val-group NDCG@10 (sampled 1 + 20 groups, optimistic), all users, `noisy_soft`; "
@@ -803,11 +805,11 @@ def write_summary(report: dict[str, Any], test_cells: Mapping[tuple[str, ...], d
                 f"| {segment} | {scenario} | {cell['n_users']} | {cell['pref_only']:.4f} | {cell['config']:.4f} | {_delta(cell)} | {_p(cell['p_value'])} |"
             )
 
-    lines += ["", "## Mặc định của service", ""] + service_default_vi(report)
-    lines += ["", "## Nhận xét (tự sinh từ số liệu)", ""]
-    for paragraph in findings_vi(report):
+    lines += ["", "## Service default", ""] + service_default_section(report)
+    lines += ["", "## Findings (generated from the numbers)", ""]
+    for paragraph in findings_section(report):
         lines += [paragraph, ""]
-    lines += ["## Giới hạn", ""] + [f"- {item}" for item in LIMITATIONS_VI]
+    lines += ["## Limitations", ""] + [f"- {item}" for item in LIMITATIONS]
     lines += [
         "",
         "## Files",
@@ -831,7 +833,7 @@ def load_model(model_dir: Path) -> tuple[Any, dict[str, Any]]:
 
     card = read_json(model_dir / MODEL_CARD)
     if card is None or not (model_dir / MODEL_FILE).is_file():
-        fail(f"{model_dir} must hold {MODEL_FILE} + {MODEL_CARD} (an exported XGBoost model, plan 10)")
+        fail(f"{model_dir} must hold {MODEL_FILE} + {MODEL_CARD} (an exported XGBoost model)")
     if card.get("feature_names") != features.feature_names():
         fail(f"{model_dir / MODEL_CARD}: feature_names differ from app.ml.features.feature_names()")
     return xgboost.Booster(model_file=str(model_dir / MODEL_FILE)), card

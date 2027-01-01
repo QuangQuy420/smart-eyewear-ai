@@ -1,4 +1,4 @@
-"""Step `make export`: copy the best PreferenceScore model into the service (plan 10, T6, roadmap C1).
+"""Step `make export`: copy the best PreferenceScore model into the service.
 
 Best = `best` of `val_results.json` (highest val NDCG@10 among LR / RF / XGBoost binary / XGBoost
 ranker; baselines, ALS and ablations are never exported). Writes two files to

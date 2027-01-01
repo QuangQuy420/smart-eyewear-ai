@@ -1,4 +1,4 @@
-"""Step `make ablation`: feature/normalization ablations of the best algorithm (AC8).
+"""Step `make ablation`: feature/normalization ablations of the best algorithm.
 
 The best algorithm (`training.selection`, same rule as evaluate/export - `shared.select_best`) keeps its best params; every variant is
 scored with the same person-grouped CV on train+val (macro-F1). The test split is never read.

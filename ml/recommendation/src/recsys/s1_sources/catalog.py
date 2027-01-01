@@ -1,14 +1,14 @@
-"""Product catalog for the simulator and the dataset builder (plan 09, T2).
+"""Product catalog for the simulator and the dataset builder.
 
 Two sources, one normalized dataframe (`CATALOG_COLUMNS`), sorted by `sku` before any use (the
-API order is not stable, AC5):
+API order is not stable):
 - `api`: `GET <catalog-url>?page=&limit=100` through the gateway (public, PUBLISHED products only),
   paged until `meta.totalPages`, de-duplicated by `id`. Real product ids.
 - `seed`: `infra/seed/products.json` (PUBLISHED products). It has no ids, so
   `product_id = uuid5(NAMESPACE_URL, "tttn-product:" + sku)` - offline only, never published.
 - `auto` (default): try the API, fall back to the seed file only on a connection error (warning).
 
-Plan 11 serving must build `features.Product` from the product-service list response the same way
+recommendation-service must build `features.Product` from the product-service list response the same way
 `_from_api_item` + `to_products` do.
 """
 from __future__ import annotations

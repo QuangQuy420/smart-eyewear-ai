@@ -1,4 +1,4 @@
-"""Rule-based baselines for plan 07 (AC1, AC2).
+"""Rule-based baselines.
 
 - `CurrentRuleBaseline` ("Rule v0 (production)"): runs face-processing-service's own
   `_extract_measurements` + `classify_face_shape` (imported, not copied) on the **normalized**

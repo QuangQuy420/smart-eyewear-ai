@@ -1,4 +1,4 @@
-"""Non-learned baselines for the PreferenceScore comparison (plan 10, T3).
+"""Non-learned baselines for the PreferenceScore comparison.
 
 Common interface: `score(frame) -> np.ndarray` (float64, one value per row), where `frame` is a
 dataset parquet read as a DataFrame (`user_id, product_id, ..., <63 feature columns>`).

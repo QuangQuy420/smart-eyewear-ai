@@ -1,4 +1,4 @@
-"""Step `make train`: fit + tune the PreferenceScore models on train, select on val (plan 10, T4).
+"""Step `make train`: fit + tune the PreferenceScore models on train, select on val.
 
 Reads ONLY `train.parquet` and `val.parquet` of `--dataset-dir` (test is for `recsys.s4_evaluation.evaluate`).
 Inputs = the 63 columns of `app.ml.features.feature_names()` as a float32 ndarray (never a
@@ -13,7 +13,7 @@ DataFrame, same as serving).
   `app.ml.preference.raw_score`. Best primary model = highest val NDCG@10.
 - Calibration: sigmoid (Platt) on the val raw score with target `label >= threshold`, stored as
   `{method, a, b, raw_score, fitted_on}` (no calibrator file).
-- Ablation (AC12): the best binary family re-fit with `label >= 1` and `label >= 3` (same
+- Ablation: the best binary family re-fit with `label >= 1` and `label >= 3` (same
   params, own calibration); never eligible for export.
 - Optional ALS baseline when `implicit` is importable (otherwise a printed note).
 

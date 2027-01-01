@@ -1,10 +1,10 @@
 """Same import paths as the Makefile (`PYTHONPATH=../../recommendation-service:src`).
 
-`smoke_run` = one tiny offline pipeline run shared by the whole session (plan 09 Testing notes):
-`simulate --seed 1 --catalog-source seed` twice into two folders (AC5) + `build_dataset` on the
+`smoke_run` = one tiny offline pipeline run shared by the whole session:
+`simulate --seed 1 --catalog-source seed` twice into two folders + `build_dataset` on the
 first, everything under pytest's tmp dir (never `data/` or `reports/`).
 100 users / 30 days instead of 50 / 10: at 50 / 10 the funnel tail is 1-3 events and seed 3 gives
-ADD_TO_CART == PURCHASE, so AC4's strict order is not stable; 100 / 30 kept it strict on seeds 1-10.
+ADD_TO_CART == PURCHASE, so the strict order of the funnel is not stable; 100 / 30 kept it strict on seeds 1-10.
 """
 import os
 import subprocess

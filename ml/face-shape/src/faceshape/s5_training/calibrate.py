@@ -1,4 +1,4 @@
-"""Step `make train` (2/2): refit the best params on train, calibrate on val (AC9).
+"""Step `make train` (2/2): refit the best params on train, calibrate on val.
 
 For each tuned algorithm: fit its best params on **train**, then
 `CalibratedClassifierCV(FrozenEstimator(fitted), method=training.calibration)` fitted on **val**
@@ -8,7 +8,7 @@ multiclass Brier score (mean of the one-vs-rest Brier scores) before/after calib
 The calibrator is fitted on val too, so the val "after" numbers are optimistic; evaluate.py
 reports the test Brier score of the calibrated models.
 
-Plan 2026-10-05: with `training.calibration_weight: balanced` the sigmoid is fitted with balanced
+With `training.calibration_weight: balanced` the sigmoid is fitted with balanced
 sample weights (n / (k * n_c) per class), so it keeps the model's class balancing instead of
 re-learning val's real class frequencies (which made the calibrated SVM never predict DIAMOND).
 `calibration.json` also records, per algorithm, the person-grouped CV macro-F1 of the whole

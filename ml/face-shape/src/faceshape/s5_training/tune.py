@@ -1,4 +1,4 @@
-"""Step `make train` (1/2): grid-search each algorithm with person-grouped CV (AC4).
+"""Step `make train` (1/2): grid-search each algorithm with person-grouped CV.
 
 `GridSearchCV(scoring="f1_macro")` with `StratifiedGroupKFold(shuffle, seed)` over train+val,
 `groups = person_id`. Test rows are never read. Writes `<out-dir>/tuning_<algo>.csv` (every
