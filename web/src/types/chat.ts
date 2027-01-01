@@ -24,7 +24,7 @@ export interface ChatProduct {
   images: ProductImage[];
 }
 
-// `data` of POST /api/chat: the assistant's Vietnamese reply + at most 4 catalog products.
+// `data` of POST /api/chat: the assistant's reply + at most 4 catalog products.
 export interface ChatReply {
   reply: string;
   products: ChatProduct[];

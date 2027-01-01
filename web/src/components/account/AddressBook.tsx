@@ -1,6 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import {
   ApiError,
   createMyAddress,
@@ -11,7 +13,7 @@ import {
 import { getAccessToken } from "@/lib/auth/session";
 import type { Address } from "@/types/user";
 
-// Same rules as user-service's AddressRequest (AC65).
+// Same rules as user-service's AddressRequest.
 const PHONE_PATTERN = /^0\d{9}$/;
 
 interface AddressFormValues {
@@ -34,26 +36,28 @@ interface AddressFormErrors {
   address?: string;
 }
 
-function validateAddressForm(values: AddressFormValues): AddressFormErrors {
+type Translate = ReturnType<typeof useTranslations<"shop.address">>;
+
+function validateAddressForm(t: Translate, values: AddressFormValues): AddressFormErrors {
   const errors: AddressFormErrors = {};
 
   const receiverName = values.receiverName.trim();
   if (!receiverName) {
-    errors.receiverName = "Tên người nhận không được để trống.";
+    errors.receiverName = t("receiverNameRequired");
   } else if (receiverName.length < 2 || receiverName.length > 100) {
-    errors.receiverName = "Tên người nhận phải từ 2 đến 100 ký tự.";
+    errors.receiverName = t("receiverNameLength");
   }
 
   if (!values.receiverPhone.trim()) {
-    errors.receiverPhone = "Số điện thoại không được để trống.";
+    errors.receiverPhone = t("phoneRequired");
   } else if (!PHONE_PATTERN.test(values.receiverPhone.trim())) {
-    errors.receiverPhone = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.";
+    errors.receiverPhone = t("phoneInvalid");
   }
 
   if (!values.address.trim()) {
-    errors.address = "Địa chỉ không được để trống.";
+    errors.address = t("lineRequired");
   } else if (values.address.trim().length > 255) {
-    errors.address = "Địa chỉ không được vượt quá 255 ký tự.";
+    errors.address = t("lineTooLong");
   }
 
   return errors;
@@ -73,10 +77,12 @@ function AddressFormFields({
   errors: AddressFormErrors;
   onChange: (values: AddressFormValues) => void;
 }) {
+  const t = useTranslations("shop.address");
+
   return (
     <>
       <label htmlFor={`${idPrefix}-receiver-name`}>
-        Tên người nhận
+        {t("receiverName")}
         <input
           id={`${idPrefix}-receiver-name`}
           type="text"
@@ -88,7 +94,7 @@ function AddressFormFields({
       </label>
 
       <label htmlFor={`${idPrefix}-receiver-phone`}>
-        Số điện thoại
+        {t("receiverPhone")}
         <input
           id={`${idPrefix}-receiver-phone`}
           type="tel"
@@ -100,7 +106,7 @@ function AddressFormFields({
       </label>
 
       <label htmlFor={`${idPrefix}-line`}>
-        Địa chỉ giao hàng
+        {t("line")}
         <input
           id={`${idPrefix}-line`}
           type="text"
@@ -117,7 +123,7 @@ function AddressFormFields({
           checked={values.isDefault}
           onChange={(event) => onChange({ ...values, isDefault: event.target.checked })}
         />
-        Đặt làm địa chỉ mặc định
+        {t("setDefault")}
       </label>
     </>
   );
@@ -133,8 +139,8 @@ interface AddressBookProps {
   mode: "picker" | "manage";
   selectedAddressId?: string | null;
   onSelectAddress?: (address: Address) => void;
-  // Told whenever an add / edit form opens or closes, so CheckoutPage can block "Đặt hàng"
-  // while an unsaved address is on screen (AC60).
+  // Told whenever an add / edit form opens or closes, so CheckoutPage can block the order
+  // while an unsaved address is on screen.
   onEditingChange?: (isEditing: boolean) => void;
 }
 
@@ -151,16 +157,18 @@ export function AddressBook({
   onSelectAddress,
   onEditingChange,
 }: AddressBookProps) {
+  const t = useTranslations("shop.address");
+  const common = useTranslations("common.actions");
   const isPicker = mode === "picker";
 
   const [isAddingAddress, setIsAddingAddress] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [addressForm, setAddressForm] = useState<AddressFormValues>(BLANK_ADDRESS_FORM);
-  const [addressFormErrors, setAddressFormErrors] = useState<AddressFormErrors>({});
+  const [addressFormErrors, setAddressFormErrors] = useLocalizedState<AddressFormErrors>({});
   const [isSavingAddressForm, setIsSavingAddressForm] = useState(false);
-  const [addressFormError, setAddressFormError] = useState<string | null>(null);
+  const [addressFormError, setAddressFormError] = useLocalizedState<string | null>(null);
   const [deletingAddressId, setDeletingAddressId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useLocalizedState<string | null>(null);
 
   function openAddForm() {
     setEditingAddressId(null);
@@ -191,13 +199,13 @@ export function AddressBook({
   }
 
   async function handleSaveAddressForm() {
-    const errors = validateAddressForm(addressForm);
+    const errors = validateAddressForm(t, addressForm);
     setAddressFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
     const token = getAccessToken();
     if (!token) {
-      setAddressFormError("Bạn cần đăng nhập để lưu địa chỉ.");
+      setAddressFormError(t("logInToSave"));
       return;
     }
 
@@ -218,7 +226,7 @@ export function AddressBook({
       onSelectAddress?.(response.data);
       closeAddressForm();
     } catch (err) {
-      // Server validation errors for a known field go next to that field (AC65).
+      // Server validation errors for a known field go next to that field.
       const fieldErrors = getFieldErrors(err);
       const serverErrors: AddressFormErrors = {
         receiverName: fieldErrors.receiverName,
@@ -226,20 +234,20 @@ export function AddressBook({
         address: fieldErrors.address,
       };
       setAddressFormErrors(serverErrors);
-      setAddressFormError(err instanceof ApiError ? err.message : "Không thể lưu địa chỉ.");
+      setAddressFormError(err instanceof ApiError ? err.message : t("saveFailed"));
     } finally {
       setIsSavingAddressForm(false);
     }
   }
 
   async function handleDeleteAddress(address: Address) {
-    if (!window.confirm(`Xóa địa chỉ của ${address.receiverName}? Hành động này không thể hoàn tác.`)) {
+    if (!window.confirm(t("confirmDelete", { name: address.receiverName }))) {
       return;
     }
 
     const token = getAccessToken();
     if (!token) {
-      setDeleteError("Bạn cần đăng nhập để xóa địa chỉ.");
+      setDeleteError(t("logInToDelete"));
       return;
     }
 
@@ -250,7 +258,7 @@ export function AddressBook({
       await onAddressesChange();
       if (editingAddressId === address.id) closeAddressForm();
     } catch (err) {
-      setDeleteError(err instanceof ApiError ? err.message : "Không thể xóa địa chỉ.");
+      setDeleteError(err instanceof ApiError ? err.message : t("deleteFailed"));
     } finally {
       setDeletingAddressId(null);
     }
@@ -265,7 +273,7 @@ export function AddressBook({
   }, [isEditing, onEditingChange]);
 
   if (isLoading) {
-    return <p className="address-picker__loading">Đang tải địa chỉ...</p>;
+    return <p className="address-picker__loading">{t("loading")}</p>;
   }
 
   return (
@@ -281,7 +289,7 @@ export function AddressBook({
         <div
           className="address-picker__list"
           role={isPicker ? "radiogroup" : undefined}
-          aria-label={isPicker ? "Chọn địa chỉ giao hàng" : undefined}
+          aria-label={isPicker ? t("choose") : undefined}
         >
           {addresses.map((address) =>
             editingAddressId === address.id ? (
@@ -306,7 +314,7 @@ export function AddressBook({
                     onClick={handleSaveAddressForm}
                     disabled={isSavingAddressForm}
                   >
-                    {isSavingAddressForm ? "Đang lưu..." : "Lưu"}
+                    {common(isSavingAddressForm ? "saving" : "save")}
                   </button>
                   <button
                     type="button"
@@ -314,7 +322,7 @@ export function AddressBook({
                     onClick={closeAddressForm}
                     disabled={isSavingAddressForm}
                   >
-                    Hủy
+                    {common("cancel")}
                   </button>
                 </div>
               </div>
@@ -340,7 +348,7 @@ export function AddressBook({
                 <span className="address-picker__option-body">
                   <span className="address-picker__option-name">
                     {address.receiverName} · {address.receiverPhone}
-                    {address.isDefault && <span className="address-picker__badge">Mặc định</span>}
+                    {address.isDefault && <span className="address-picker__badge">{t("default")}</span>}
                   </span>
                   <span className="address-picker__option-address">{address.address}</span>
                 </span>
@@ -353,7 +361,7 @@ export function AddressBook({
                     openEditForm(address);
                   }}
                 >
-                  Sửa
+                  {common("edit")}
                 </button>
               </label>
             ) : (
@@ -361,13 +369,13 @@ export function AddressBook({
                 <span className="address-picker__option-body">
                   <span className="address-picker__option-name">
                     {address.receiverName} · {address.receiverPhone}
-                    {address.isDefault && <span className="address-picker__badge">Mặc định</span>}
+                    {address.isDefault && <span className="address-picker__badge">{t("default")}</span>}
                   </span>
                   <span className="address-picker__option-address">{address.address}</span>
                 </span>
                 <div className="address-picker__option-actions">
                   <button type="button" className="address-picker__edit-btn" onClick={() => openEditForm(address)}>
-                    Sửa
+                    {common("edit")}
                   </button>
                   <button
                     type="button"
@@ -375,7 +383,7 @@ export function AddressBook({
                     onClick={() => handleDeleteAddress(address)}
                     disabled={deletingAddressId === address.id}
                   >
-                    {deletingAddressId === address.id ? "Đang xóa..." : "Xóa"}
+                    {common(deletingAddressId === address.id ? "deleting" : "delete")}
                   </button>
                 </div>
               </div>
@@ -390,7 +398,7 @@ export function AddressBook({
             >
               <input type="radio" name="shipping-address" checked={isAddingAddress} onChange={openAddForm} />
               <span className="address-picker__option-body">
-                <span className="address-picker__option-name">Thêm địa chỉ mới</span>
+                <span className="address-picker__option-name">{t("add")}</span>
               </span>
             </label>
           )}
@@ -403,7 +411,7 @@ export function AddressBook({
           className="btn btn--outline btn--small address-picker__add-trigger"
           onClick={openAddForm}
         >
-          Thêm địa chỉ mới
+          {t("add")}
         </button>
       )}
 
@@ -429,7 +437,7 @@ export function AddressBook({
               onClick={handleSaveAddressForm}
               disabled={isSavingAddressForm}
             >
-              {isSavingAddressForm ? "Đang lưu..." : "Lưu địa chỉ"}
+              {isSavingAddressForm ? common("saving") : t("save")}
             </button>
             {addresses.length > 0 && (
               <button
@@ -438,7 +446,7 @@ export function AddressBook({
                 onClick={closeAddressForm}
                 disabled={isSavingAddressForm}
               >
-                Hủy
+                {common("cancel")}
               </button>
             )}
           </div>

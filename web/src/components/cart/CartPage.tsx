@@ -1,7 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState } from "react";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
 import { LoadingState } from "@/components/common/LoadingState";
@@ -9,28 +13,25 @@ import { dispatchCartChange, useCart } from "@/hooks/useCart";
 import { ApiError, removeCartItem, updateCartItem } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import { getColorSwatch } from "@/lib/format/color";
-import { formatPriceVnd } from "@/lib/format/price";
-import { formatCartUnavailableReasonVi } from "@/lib/labels";
 
-// FR1/T16: list cart items, let the user change quantity or remove an item, show the running
-// total, and lead into checkout. Cart CRUD is done here directly (not via AddToCartModal, which
-// only handles the initial add) so it can dispatch "cart-change" the same way after every
-// mutation, keeping the Header badge and this page's own useCart() in sync.
+// Every change dispatches "cart-change", which keeps the Header badge and this page's own useCart()
+// in sync.
 //
-// T-checkout-select: checkout is per-selection, not "always the whole cart" — the user ticks
-// which items to pay for, the total only reflects those, and "Tiến hành thanh toán" carries the
-// selected variantIds to /checkout via the query string (CheckoutPage reads them back out;
-// order-service only ever sees the selected subset, see CheckoutPayload.variantIds).
+// The user ticks which items to pay for. The total covers only those, and the checkout link carries
+// their variantIds to /checkout in the query string.
 //
-// AC11: an unavailable item (hidden/deleted product, removed variant, not enough stock) stays in
-// the list with a reason badge, but can't be selected — it is left out of select-all, the
-// selection and the total.
+// An unavailable item (hidden/deleted product, removed variant, not enough stock) stays in the list
+// with a reason badge, but it cannot be selected: it is left out of select-all, the selection and
+// the total.
 export function CartPage() {
+  const t = useTranslations("shop.cart");
+  const format = useFormatters();
+  const labels = useLabels();
   const { cart, isLoading, error, refetch } = useCart();
   // One entry per item being changed, so finishing one item's request never re-enables another
-  // item that is still in flight (AC71).
+  // item that is still in flight.
   const [mutatingVariantIds, setMutatingVariantIds] = useState<Set<string>>(new Set());
-  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useLocalizedState<string | null>(null);
   const [selectedVariantIds, setSelectedVariantIds] = useState<Set<string>>(new Set());
 
   function toggleSelected(variantId: string) {
@@ -66,7 +67,7 @@ export function CartPage() {
       await refetch();
     } catch (err) {
       setMutationError(
-        err instanceof ApiError ? err.message : "Không thể cập nhật số lượng sản phẩm.",
+        err instanceof ApiError ? err.message : t("updateFailed"),
       );
     } finally {
       setMutating(variantId, false);
@@ -85,14 +86,14 @@ export function CartPage() {
       await refetch();
     } catch (err) {
       setMutationError(
-        err instanceof ApiError ? err.message : "Không thể xóa sản phẩm khỏi giỏ hàng.",
+        err instanceof ApiError ? err.message : t("removeFailed"),
       );
     } finally {
       setMutating(variantId, false);
     }
   }
 
-  if (isLoading) return <LoadingState label="Đang tải giỏ hàng..." />;
+  if (isLoading) return <LoadingState label={t("loading")} />;
   if (error) return <ErrorState message={error} />;
 
   const items = cart?.items ?? [];
@@ -111,12 +112,10 @@ export function CartPage() {
 
   return (
     <section aria-labelledby="cart-heading" className="cart-page">
-      <h1 id="cart-heading">Giỏ hàng của bạn</h1>
+      <h1 id="cart-heading">{t("title")}</h1>
 
       {items.length === 0 ? (
-        <p className="cart-page__empty">
-          Giỏ hàng của bạn đang trống. Hãy khám phá sản phẩm và thêm vào giỏ hàng.
-        </p>
+        <p className="cart-page__empty">{t("empty")}</p>
       ) : (
         <>
           {mutationError && (
@@ -131,9 +130,9 @@ export function CartPage() {
               checked={allSelected}
               onChange={toggleSelectAll}
               disabled={availableItems.length === 0}
-              aria-label="Chọn tất cả sản phẩm"
+              aria-label={t("selectAllLabel")}
             />
-            Chọn tất cả
+            {t("selectAll")}
           </label>
 
           <ul className="cart-page__items">
@@ -148,7 +147,7 @@ export function CartPage() {
                   checked={item.available && selectedVariantIds.has(item.variantId)}
                   onChange={() => toggleSelected(item.variantId)}
                   disabled={!item.available}
-                  aria-label={`Chọn ${item.productName}`}
+                  aria-label={t("selectItem", { name: item.productName })}
                 />
 
                 {item.productImageUrl ? (
@@ -169,15 +168,15 @@ export function CartPage() {
                       className="swatch swatch--inline"
                       style={{ backgroundColor: item.colorHex ?? getColorSwatch(item.color).hex }}
                       role="img"
-                      aria-label={item.color}
-                      title={item.color}
+                      aria-label={labels.color(item.color)}
+                      title={labels.color(item.color)}
                     />
-                    Màu: {item.color} · Kích thước: {item.size}
+                    {t("variant", { color: labels.color(item.color), size: item.size })}
                   </p>
-                  <p className="cart-item__price">{formatPriceVnd(item.unitPrice)}</p>
+                  <p className="cart-item__price">{format.price(item.unitPrice)}</p>
                   {!item.available && (
                     <span className="cart-item__unavailable">
-                      {formatCartUnavailableReasonVi(item.unavailableReason, item.availableStock)}
+                      {labels.cartUnavailable(item.unavailableReason, item.availableStock)}
                     </span>
                   )}
                 </div>
@@ -187,7 +186,7 @@ export function CartPage() {
                     type="button"
                     onClick={() => handleUpdateQuantity(item.variantId, item.quantity - 1)}
                     disabled={mutatingVariantIds.has(item.variantId) || item.quantity <= 1}
-                    aria-label={`Giảm số lượng ${item.productName}`}
+                    aria-label={t("decreaseItem", { name: item.productName })}
                   >
                     −
                   </button>
@@ -196,13 +195,13 @@ export function CartPage() {
                     type="button"
                     onClick={() => handleUpdateQuantity(item.variantId, item.quantity + 1)}
                     disabled={mutatingVariantIds.has(item.variantId) || item.quantity >= 99}
-                    aria-label={`Tăng số lượng ${item.productName}`}
+                    aria-label={t("increaseItem", { name: item.productName })}
                   >
                     +
                   </button>
                 </div>
 
-                <p className="cart-item__subtotal">{formatPriceVnd(item.subtotal)}</p>
+                <p className="cart-item__subtotal">{format.price(item.subtotal)}</p>
 
                 <button
                   type="button"
@@ -210,7 +209,7 @@ export function CartPage() {
                   onClick={() => handleRemove(item.variantId)}
                   disabled={mutatingVariantIds.has(item.variantId)}
                 >
-                  Xóa
+                  {t("remove")}
                 </button>
               </li>
             ))}
@@ -219,11 +218,15 @@ export function CartPage() {
           <div className="cart-page__summary">
             {selectedCount > 0 ? (
               <p className="cart-page__total">
-                Tổng cộng ({selectedCount} sản phẩm): <strong>{formatPriceVnd(selectedTotal)}</strong>
+                {t.rich("total", {
+                  count: selectedCount,
+                  total: format.price(selectedTotal),
+                  strong: (chunks) => <strong>{chunks}</strong>,
+                })}
               </p>
             ) : (
               <p className="cart-page__total cart-page__total--empty">
-                Chọn sản phẩm để xem tổng tiền
+                {t("selectToSeeTotal")}
               </p>
             )}
             {selectedCount > 0 ? (
@@ -233,11 +236,11 @@ export function CartPage() {
                   .join(",")}`}
                 className="btn btn--primary"
               >
-                Tiến hành thanh toán
+                {t("checkout")}
               </Link>
             ) : (
               <button type="button" className="btn btn--primary" disabled>
-                Tiến hành thanh toán
+                {t("checkout")}
               </button>
             )}
           </div>

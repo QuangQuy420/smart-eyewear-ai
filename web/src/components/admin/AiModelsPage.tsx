@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -13,7 +14,10 @@ import {
 } from "@/lib/api";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
-import { formatMetric } from "@/components/admin/charts/chart-utils";
+import { labelOr } from "@/components/admin/admin-labels";
+import { useChartFormatters } from "@/components/admin/charts/useChartFormatters";
+import { useFormatters, type Formatters } from "@/i18n/useFormatters";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { getAccessToken } from "@/lib/auth/session";
 import type {
   AiModelKind,
@@ -21,13 +25,7 @@ import type {
   ModelVersionItem,
   ModelVersionList,
   PreferenceModelInfo,
-  PreferenceNorm,
 } from "@/types/admin-analytics";
-
-export const PREFERENCE_NORM_LABELS_VI: Record<PreferenceNorm, string> = {
-  rank: "Theo thứ hạng (rank)",
-  none: "Không chuẩn hoá (none)",
-};
 
 interface ModelInfoState<T> {
   data: T | null;
@@ -39,12 +37,14 @@ interface ModelInfoState<T> {
 // `reloadKey` to load it again (after switching the served version): the current `data` stays
 // until the new one arrives, so callers show the spinner only while `isLoading && !data`. A
 // failed load clears `data`. Also used by AiModelDetailPage, so `fetcher` must keep its identity
-// between renders (useCallback).
+// between renders (useCallback). `t` changes with the
+// language, which loads again: the backend translates its error messages.
 export function useModelInfo<T>(
   fetcher: (token: string) => Promise<T>,
   fallbackError: string,
   reloadKey = 0,
 ): ModelInfoState<T> {
+  const t = useTranslations("admin");
   const [data, setData] = useState<T | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function useModelInfo<T>(
       const token = getAccessToken();
       if (!token) {
         if (!cancelled) {
-          setError("Vui lòng đăng nhập lại.");
+          setError(t("common.loginRequired"));
           setIsLoading(false);
         }
         return;
@@ -82,7 +82,7 @@ export function useModelInfo<T>(
     return () => {
       cancelled = true;
     };
-  }, [fetcher, fallbackError, reloadKey]);
+  }, [fetcher, fallbackError, reloadKey, t]);
 
   return { data, isLoading, error };
 }
@@ -94,26 +94,26 @@ interface ActivateModelVersionState {
   activate: (version: string) => Promise<void>;
 }
 
-// "Dùng phiên bản này" (plan 2026-11-30-admin-ai-model-versions, T22/T23) — confirm, PUT
-// …/active, then `onSettled` re-fetches what the page shows. Called after a failure too: a
-// gateway timeout (504) can hide a switch that did happen. Inline feedback as in
-// SagaSettingsPage; the service keeps the old version when the switch fails.
+// "Use this version": confirm, PUT …/active, then `onSettled` re-fetches what the page shows.
+// Called after a failure too: a gateway timeout (504) can hide a switch that did happen. The
+// service keeps the old version when the switch fails.
 export function useActivateModelVersion(
   model: AiModelKind,
   onSettled: () => void,
 ): ActivateModelVersionState {
+  const t = useTranslations("admin");
   const [activatingVersion, setActivatingVersion] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [activatedVersion, setActivatedVersion] = useState<string | null>(null);
+  const [error, setError] = useLocalizedState<string | null>(null);
 
   async function activate(version: string) {
-    if (!window.confirm(`Dùng phiên bản "${version}" cho các yêu cầu tiếp theo?`)) return;
+    if (!window.confirm(t("aiModels.confirmActivate", { version }))) return;
 
     setError(null);
-    setMessage(null);
+    setActivatedVersion(null);
     const token = getAccessToken();
     if (!token) {
-      setError("Vui lòng đăng nhập lại.");
+      setError(t("common.loginRequired"));
       return;
     }
 
@@ -124,29 +124,30 @@ export function useActivateModelVersion(
       } else {
         await activatePreferenceModel(token, version);
       }
-      setMessage(`Đã chuyển sang phiên bản ${version}.`);
+      setActivatedVersion(version);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể đổi phiên bản mô hình.");
+      setError(err instanceof ApiError ? err.message : t("aiModels.activateFailed"));
     } finally {
       setActivatingVersion(null);
       onSettled();
     }
   }
 
+  const message = activatedVersion
+    ? t("aiModels.activated", { version: activatedVersion })
+    : null;
   return { activatingVersion, message, error, activate };
 }
 
 // Model card timestamps are ISO datetimes ("2026-10-05T04:01:08+00:00") — shown in Vietnam time.
-export function formatDateTimeVi(value: string | null): string {
+export function formatModelTime(format: Formatters, value: string | null): string {
   if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  return Number.isNaN(new Date(value).getTime()) ? value : format.shopDateTime(value);
 }
 
-// Configured ranking weight (0.6 → "0,6"), same vi-VN number style as the metrics.
-export function formatWeightVi(value: number): string {
-  return value.toLocaleString("vi-VN", { maximumFractionDigits: 3 });
+// Configured ranking weight (0.6).
+export function formatWeight(format: Formatters, value: number): string {
+  return format.number(value, { maximumFractionDigits: 3 });
 }
 
 export function StatTile({ label, value }: { label: string; value: string }) {
@@ -158,36 +159,40 @@ export function StatTile({ label, value }: { label: string; value: string }) {
   );
 }
 
-// "Huấn luyện lúc" comes from the active list item's trainedAt (the run's training time); the
+// The training time comes from the active list item's trainedAt (the run's training time); the
 // model-info createdAt (export time) is only the fallback when the list did not load.
 interface ModelCardTimes {
   trainedAt: string | null;
   updatedAt: string | null;
 }
 
-function ModelTimesNote({ times, prefix }: { times: ModelCardTimes; prefix?: string }) {
-  return (
-    <p className="admin-model-card__note">
-      {prefix}
-      Huấn luyện lúc: {formatDateTimeVi(times.trainedAt)}
-      {times.updatedAt && <> · Đổi lần cuối: {formatDateTimeVi(times.updatedAt)}</>}
-    </p>
-  );
+function ModelTimesNote({ times, objective }: { times: ModelCardTimes; objective?: string }) {
+  const t = useTranslations("admin.aiModels");
+  const format = useFormatters();
+  const parts = [
+    objective && t("objective", { objective }),
+    t("trainedAt", { date: formatModelTime(format, times.trainedAt) }),
+    times.updatedAt && t("lastSwitched", { date: formatModelTime(format, times.updatedAt) }),
+  ];
+  return <p className="admin-model-card__note">{parts.filter(Boolean).join(" · ")}</p>;
 }
 
 function FaceShapeModelCard({ info, times }: { info: FaceShapeModelInfo; times: ModelCardTimes }) {
+  const t = useTranslations("admin.aiModels");
+  const { metric } = useChartFormatters();
+
   if (info.method === "rule") {
     return (
       <>
         <p className="admin-model-card__status">
-          <span className="admin-status-badge">Đang dùng rule-based</span>
+          <span className="admin-status-badge">{t("usingRules")}</span>
         </p>
         <div className="admin-stats">
-          <StatTile label="Phiên bản" value={info.modelVersion} />
-          <StatTile label="Phương pháp" value="Rule-based" />
+          <StatTile label={t("version")} value={info.modelVersion} />
+          <StatTile label={t("method")} value={t("ruleBased")} />
         </div>
         <p className="admin-model-card__note">
-          Dáng mặt được xác định bằng luật từ tỉ lệ khuôn mặt, nên không có chỉ số đánh giá.
+          {t("ruleNote")}
         </p>
       </>
     );
@@ -196,13 +201,13 @@ function FaceShapeModelCard({ info, times }: { info: FaceShapeModelInfo; times: 
   return (
     <>
       <p className="admin-model-card__status">
-        <span className="admin-status-badge admin-status-badge--active">Đang dùng model ML</span>
+        <span className="admin-status-badge admin-status-badge--active">{t("usingMlModel")}</span>
       </p>
       <div className="admin-stats">
-        <StatTile label="Phiên bản" value={info.modelVersion} />
-        <StatTile label="Thuật toán" value={info.algorithm ?? "—"} />
-        <StatTile label="Accuracy" value={formatMetric(info.metrics?.accuracy)} />
-        <StatTile label="Macro-F1" value={formatMetric(info.metrics?.macroF1)} />
+        <StatTile label={t("version")} value={info.modelVersion} />
+        <StatTile label={t("algorithm")} value={info.algorithm ?? "—"} />
+        <StatTile label="Accuracy" value={metric(info.metrics?.accuracy)} />
+        <StatTile label="Macro-F1" value={metric(info.metrics?.macroF1)} />
       </div>
       <ModelTimesNote times={{ ...times, trainedAt: times.trainedAt ?? info.createdAt }} />
     </>
@@ -216,13 +221,16 @@ function PreferenceModelCard({
   info: PreferenceModelInfo;
   times: ModelCardTimes;
 }) {
+  const t = useTranslations("admin");
+  const format = useFormatters();
+  const { metric } = useChartFormatters();
   const weights = (
     <div className="admin-stats">
-      <StatTile label="Hệ số α" value={formatWeightVi(info.alpha)} />
-      <StatTile label="Hệ số β" value={formatWeightVi(info.beta)} />
+      <StatTile label={t("aiModels.alpha")} value={formatWeight(format, info.alpha)} />
+      <StatTile label={t("aiModels.beta")} value={formatWeight(format, info.beta)} />
       <StatTile
-        label="Chuẩn hoá PreferenceScore"
-        value={PREFERENCE_NORM_LABELS_VI[info.preferenceNorm] ?? info.preferenceNorm}
+        label={t("aiModels.normalization")}
+        value={labelOr(t, "aiModels.preferenceNorm", info.preferenceNorm)}
       />
     </div>
   );
@@ -231,12 +239,10 @@ function PreferenceModelCard({
     return (
       <>
         <p className="admin-model-card__status">
-          <span className="admin-status-badge">Chưa có model</span>
+          <span className="admin-status-badge">{t("aiModels.noModel")}</span>
         </p>
         {weights}
-        <p className="admin-model-card__note">
-          Chưa nạp model PreferenceScore nên α hiệu dụng = 0: gợi ý chỉ dựa trên điểm hợp dáng mặt.
-        </p>
+        <p className="admin-model-card__note">{t("aiModels.noModelNote")}</p>
       </>
     );
   }
@@ -244,18 +250,18 @@ function PreferenceModelCard({
   return (
     <>
       <p className="admin-model-card__status">
-        <span className="admin-status-badge admin-status-badge--active">Đang dùng model</span>
+        <span className="admin-status-badge admin-status-badge--active">{t("aiModels.usingModel")}</span>
       </p>
       <div className="admin-stats">
-        <StatTile label="Phiên bản" value={info.version ?? "—"} />
-        <StatTile label="Thuật toán" value={info.algorithm ?? "—"} />
-        <StatTile label="NDCG@10" value={formatMetric(info.metrics?.ndcgAt10)} />
-        <StatTile label="HitRate@10" value={formatMetric(info.metrics?.hitRateAt10)} />
+        <StatTile label={t("aiModels.version")} value={info.version ?? "—"} />
+        <StatTile label={t("aiModels.algorithm")} value={info.algorithm ?? "—"} />
+        <StatTile label="NDCG@10" value={metric(info.metrics?.ndcgAt10)} />
+        <StatTile label="HitRate@10" value={metric(info.metrics?.hitRateAt10)} />
       </div>
       {weights}
       <ModelTimesNote
         times={{ ...times, trainedAt: times.trainedAt ?? info.createdAt }}
-        prefix={`Mục tiêu huấn luyện: ${info.objective ?? "—"} · `}
+        objective={info.objective ?? "—"}
       />
     </>
   );
@@ -279,9 +285,8 @@ export function modelDetailHref(model: AiModelKind, version: string): string {
   return `/admin/ai-models/${model}/${encodeURIComponent(version)}`;
 }
 
-// Versions of one model (plan 2026-11-30-admin-ai-model-versions, T22, AC1-AC4/AC11). The
-// version column is "Tên phiên bản", never "Phiên bản": e2e/tests/admin.spec.ts reads the
-// "Phiên bản" stat tile of each card.
+// Versions of one model. The version column is "Version name", never "Version":
+// e2e/tests/admin.spec.ts reads the "Version" stat tile of each card.
 function ModelVersionsTable({
   model,
   list,
@@ -289,22 +294,25 @@ function ModelVersionsTable({
   activatingVersion,
   onActivate,
 }: ModelVersionsTableProps) {
+  const t = useTranslations("admin.aiModels");
+  const format = useFormatters();
+  const { metric } = useChartFormatters();
   const [firstMetric, secondMetric] = HEADLINE_METRIC_LABELS[model];
 
   if (list.items.length === 0) {
-    return <div className="admin-table__empty">Chưa có phiên bản nào.</div>;
+    return <div className="admin-table__empty">{t("noVersions")}</div>;
   }
 
   return (
     <div className="admin-model-versions__scroll">
       <div className="admin-table admin-model-versions__table">
         <div className="admin-table__row admin-table__row--model-versions admin-table__row--head">
-          <span>Tên phiên bản</span>
-          <span>Thuật toán</span>
-          <span>Ngày huấn luyện</span>
+          <span>{t("versionName")}</span>
+          <span>{t("algorithm")}</span>
+          <span>{t("trainingDate")}</span>
           <span>{firstMetric}</span>
           <span>{secondMetric}</span>
-          <span>Thao tác</span>
+          <span>{t("actions")}</span>
         </div>
         {list.items.map((item: ModelVersionItem) => (
           <div
@@ -317,15 +325,15 @@ function ModelVersionsTable({
               <Link href={modelDetailHref(model, item.version)} className="admin-table__name">
                 {item.version}
               </Link>
-              {!item.hasReport && <span className="admin-table__tag">Chưa có báo cáo</span>}
+              {!item.hasReport && <span className="admin-table__tag">{t("noReport")}</span>}
             </span>
             <span>{item.algorithm ?? "—"}</span>
-            <span>{formatDateTimeVi(item.trainedAt)}</span>
-            <span>{formatMetric(item.headlineMetrics[0]?.value)}</span>
-            <span>{formatMetric(item.headlineMetrics[1]?.value)}</span>
+            <span>{formatModelTime(format, item.trainedAt)}</span>
+            <span>{metric(item.headlineMetrics[0]?.value)}</span>
+            <span>{metric(item.headlineMetrics[1]?.value)}</span>
             <span className="admin-model-versions__actions">
               {item.isActive && (
-                <span className="admin-status-badge admin-status-badge--active">Đang dùng</span>
+                <span className="admin-status-badge admin-status-badge--active">{t("inUse")}</span>
               )}
               {!item.isActive && canActivate && (
                 <button
@@ -334,11 +342,11 @@ function ModelVersionsTable({
                   disabled={activatingVersion !== null}
                   onClick={() => onActivate(item.version)}
                 >
-                  {activatingVersion === item.version ? "Đang đổi…" : "Dùng phiên bản này"}
+                  {activatingVersion === item.version ? t("activating") : t("activate")}
                 </button>
               )}
               <Link href={modelDetailHref(model, item.version)} className="admin-model-versions__link">
-                Xem chi tiết
+                {t("viewDetails")}
               </Link>
             </span>
           </div>
@@ -348,15 +356,12 @@ function ModelVersionsTable({
   );
 }
 
-// Mode notice shown above the versions table (AC23/AC29): rule mode hides the activate buttons,
-// popularity mode keeps them (activating a version is how the ranker is turned on).
-export function modelModeNotice(model: AiModelKind, mode: string): string | null {
-  if (model === "face-shape" && mode === "rule") {
-    return "Service đang ở chế độ luật ngưỡng do cấu hình (FACE_SHAPE_CLASSIFIER=rule), nên không chọn được phiên bản trên trang này.";
-  }
-  if (model === "preference" && mode === "popularity") {
-    return "Chưa nạp model PreferenceScore (chế độ độ phổ biến, α hiệu dụng = 0). Chọn một phiên bản để bật model.";
-  }
+// Mode notice shown above the versions table (`aiModels.modeNotice.<key>`): rule mode hides the
+// activate buttons, popularity mode keeps them (activating a version is how the ranker is turned
+// on).
+export function modelModeNotice(model: AiModelKind, mode: string): "rule" | "popularity" | null {
+  if (model === "face-shape" && mode === "rule") return "rule";
+  if (model === "preference" && mode === "popularity") return "popularity";
   return null;
 }
 
@@ -371,20 +376,23 @@ interface ModelVersionsSectionProps {
 }
 
 function ModelVersionsSection({ model, versions, activation }: ModelVersionsSectionProps) {
+  const t = useTranslations("admin.aiModels");
   const notice = versions.data ? modelModeNotice(model, versions.data.mode) : null;
 
   return (
     <div className="admin-model-versions">
-      <h3 className="admin-model-versions__title">Các phiên bản</h3>
+      <h3 className="admin-model-versions__title">{t("versions")}</h3>
       {activation.error && <p className="field-error">{activation.error}</p>}
       {activation.message && <p role="status">{activation.message}</p>}
       {versions.isLoading && !versions.data && (
-        <LoadingState label="Đang tải danh sách phiên bản..." />
+        <LoadingState label={t("loadingVersions")} />
       )}
       {!versions.isLoading && versions.error && <ErrorState message={versions.error} />}
       {versions.data && (
         <>
-          {notice && <p className="admin-model-versions__notice">{notice}</p>}
+          {notice && (
+            <p className="admin-model-versions__notice">{t(`modeNotice.${notice}`)}</p>
+          )}
           <ModelVersionsTable
             model={model}
             list={versions.data}
@@ -403,12 +411,12 @@ function cardTimes(list: ModelVersionList<string> | null): ModelCardTimes {
   return { trainedAt: active?.trainedAt ?? null, updatedAt: list?.updatedAt ?? null };
 }
 
-// Model AI (plan 2026-09-29-15, T13, AC1-AC3; plan 2026-11-30-admin-ai-model-versions, T22) —
-// the two AI models served: the face-shape classifier (face-processing-service) and the
+// The two AI models served: the face-shape classifier (face-processing-service) and the
 // PreferenceScore ranker (recommendation-service). Each card loads independently and lists the
 // model's versions; switching one re-fetches that card's info and list. Exactly two
 // .admin-model-card blocks (e2e/tests/admin.spec.ts counts them).
 export function AiModelsPage() {
+  const t = useTranslations("admin.aiModels");
   const [faceReloadKey, setFaceReloadKey] = useState(0);
   const [preferenceReloadKey, setPreferenceReloadKey] = useState(0);
   const reloadFace = useCallback(() => setFaceReloadKey((key) => key + 1), []);
@@ -416,24 +424,24 @@ export function AiModelsPage() {
 
   const faceModel = useModelInfo(
     getFaceShapeModelInfo,
-    "Không thể tải thông tin model dáng mặt.",
+    t("faceInfoFailed"),
     faceReloadKey,
   );
   const faceVersions = useModelInfo<ModelVersionList<string>>(
     getFaceShapeModels,
-    "Không thể tải danh sách phiên bản model dáng mặt.",
+    t("faceVersionsFailed"),
     faceReloadKey,
   );
   const faceActivation = useActivateModelVersion("face-shape", reloadFace);
 
   const preferenceModel = useModelInfo(
     getPreferenceModelInfo,
-    "Không thể tải thông tin model gợi ý.",
+    t("preferenceInfoFailed"),
     preferenceReloadKey,
   );
   const preferenceVersions = useModelInfo<ModelVersionList<string>>(
     getPreferenceModels,
-    "Không thể tải danh sách phiên bản model gợi ý.",
+    t("preferenceVersionsFailed"),
     preferenceReloadKey,
   );
   const preferenceActivation = useActivateModelVersion("preference", reloadPreference);
@@ -441,15 +449,15 @@ export function AiModelsPage() {
   return (
     <>
       <header className="admin-header">
-        <div className="admin-header__title">Model AI</div>
+        <div className="admin-header__title">{t("title")}</div>
         <div className="admin-header__avatar">AD</div>
       </header>
 
       <section className="admin-content">
         <div className="admin-model-card">
-          <h2 className="admin-model-card__title">Nhận diện dáng mặt</h2>
+          <h2 className="admin-model-card__title">{t("kind.face-shape")}</h2>
           {faceModel.isLoading && !faceModel.data && (
-            <LoadingState label="Đang tải thông tin model..." />
+            <LoadingState label={t("loadingInfo")} />
           )}
           {!faceModel.isLoading && faceModel.error && <ErrorState message={faceModel.error} />}
           {faceModel.data && (
@@ -463,9 +471,9 @@ export function AiModelsPage() {
         </div>
 
         <div className="admin-model-card">
-          <h2 className="admin-model-card__title">Gợi ý sản phẩm (PreferenceScore)</h2>
+          <h2 className="admin-model-card__title">{t("kind.preference")}</h2>
           {preferenceModel.isLoading && !preferenceModel.data && (
-            <LoadingState label="Đang tải thông tin model..." />
+            <LoadingState label={t("loadingInfo")} />
           )}
           {!preferenceModel.isLoading && preferenceModel.error && (
             <ErrorState message={preferenceModel.error} />

@@ -1,6 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { useWishlist } from "@/hooks/useWishlist";
 import { ApiError } from "@/lib/api";
 
@@ -9,12 +11,13 @@ interface WishlistButtonProps {
   className?: string;
 }
 
-// ❤ toggle for a product card / the detail page. Disabled while its own request is in flight so
+// Heart toggle for a product card / the detail page. Disabled while its own request is in flight so
 // a quick double click can't like-then-unlike.
 export function WishlistButton({ productId, className }: WishlistButtonProps) {
+  const t = useTranslations("shop.wishlist");
   const { isLiked, toggle } = useWishlist();
   const [isPending, setIsPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedState<string | null>(null);
   const liked = isLiked(productId);
 
   async function handleClick() {
@@ -23,7 +26,7 @@ export function WishlistButton({ productId, className }: WishlistButtonProps) {
     try {
       await toggle(productId);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể cập nhật danh sách yêu thích.");
+      setError(err instanceof ApiError ? err.message : t("updateFailed"));
     } finally {
       setIsPending(false);
     }
@@ -34,8 +37,8 @@ export function WishlistButton({ productId, className }: WishlistButtonProps) {
       type="button"
       className={`wishlist-button${liked ? " wishlist-button--active" : ""}${className ? ` ${className}` : ""}`}
       aria-pressed={liked}
-      aria-label="Yêu thích"
-      title={error ?? (liked ? "Bỏ yêu thích" : "Thêm vào yêu thích")}
+      aria-label={t("button")}
+      title={error ?? t(liked ? "remove" : "add")}
       onClick={() => void handleClick()}
       disabled={isPending}
     >

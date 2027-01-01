@@ -1,10 +1,19 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { ApiError, getSagaSettings, updateSagaSettings } from "@/lib/api";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { getAccessToken } from "@/lib/auth/session";
+
+// Mirror the bounds of order-service.
+const MIN_INTERVAL_MS = 10000;
+const MIN_STUCK_THRESHOLD_MINUTES = 1;
+const MIN_ATTEMPTS = 1;
+const MAX_ATTEMPTS = 20;
 
 interface FormState {
   intervalMs: string;
@@ -16,12 +25,11 @@ function blankForm(): FormState {
   return { intervalMs: "", stuckThresholdMinutes: "", maxAttempts: "" };
 }
 
-// Admin "Cài đặt" tab (T16, AC4) — view/edit the checkout saga reconciliation job's live retry
-// config (retry interval, stuck threshold, max attempts). Bounds mirror order-service's
-// UpdateReconciliationSettingsRequest / api-gateway's UpdateSagaSettingsDto (plan Q1): interval
-// >= 10000ms, stuck threshold >= 1 minute, max attempts 1-20. Field/validation/submit flow
-// modeled on ProductEditForm.tsx's numeric-field pattern.
+// View and edit the live retry settings of the checkout saga reconciliation job (retry interval,
+// stuck threshold, max attempts).
 export function SagaSettingsPage() {
+  const t = useTranslations("admin");
+  const format = useFormatters();
   const [form, setForm] = useState<FormState>(blankForm());
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
@@ -29,8 +37,10 @@ export function SagaSettingsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useLocalizedState<string | null>(null);
+  const [isSaved, setIsSaved] = useState(false);
+  // A language change loads again (to translate a load error) but must not undo unsaved edits.
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,15 +49,17 @@ export function SagaSettingsPage() {
       const token = getAccessToken();
       if (!token) {
         if (!cancelled) {
-          setLoadError("Vui lòng đăng nhập lại.");
+          setLoadError(t("common.loginRequired"));
           setIsLoading(false);
         }
         return;
       }
 
+      setLoadError(null);
       try {
         const settings = await getSagaSettings(token);
-        if (cancelled) return;
+        if (cancelled || hasLoadedRef.current) return;
+        hasLoadedRef.current = true;
         setForm({
           intervalMs: String(settings.intervalMs),
           stuckThresholdMinutes: String(settings.stuckThresholdMinutes),
@@ -56,7 +68,7 @@ export function SagaSettingsPage() {
         setUpdatedAt(settings.updatedAt);
       } catch (err) {
         if (!cancelled) {
-          setLoadError(err instanceof ApiError ? err.message : "Không thể tải cấu hình.");
+          setLoadError(err instanceof ApiError ? err.message : t("settings.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -67,7 +79,7 @@ export function SagaSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -76,28 +88,35 @@ export function SagaSettingsPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setMessage(null);
+    setIsSaved(false);
 
     const intervalMs = Number(form.intervalMs);
     const stuckThresholdMinutes = Number(form.stuckThresholdMinutes);
     const maxAttempts = Number(form.maxAttempts);
 
-    if (!Number.isInteger(intervalMs) || intervalMs < 10000) {
-      setError("Chu kỳ thử lại phải là số nguyên, tối thiểu 10000 mili-giây.");
+    if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS) {
+      setError(t("settings.intervalInvalid", { min: MIN_INTERVAL_MS }));
       return;
     }
-    if (!Number.isInteger(stuckThresholdMinutes) || stuckThresholdMinutes < 1) {
-      setError("Ngưỡng đơn hàng bị kẹt phải là số nguyên, tối thiểu 1 phút.");
+    if (
+      !Number.isInteger(stuckThresholdMinutes) ||
+      stuckThresholdMinutes < MIN_STUCK_THRESHOLD_MINUTES
+    ) {
+      setError(t("settings.stuckThresholdInvalid", { min: MIN_STUCK_THRESHOLD_MINUTES }));
       return;
     }
-    if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) {
-      setError("Số lần thử lại tối đa phải là số nguyên trong khoảng từ 1 đến 20.");
+    if (
+      !Number.isInteger(maxAttempts) ||
+      maxAttempts < MIN_ATTEMPTS ||
+      maxAttempts > MAX_ATTEMPTS
+    ) {
+      setError(t("settings.maxAttemptsInvalid", { min: MIN_ATTEMPTS, max: MAX_ATTEMPTS }));
       return;
     }
 
     const token = getAccessToken();
     if (!token) {
-      setError("Vui lòng đăng nhập lại.");
+      setError(t("common.loginRequired"));
       return;
     }
 
@@ -114,15 +133,15 @@ export function SagaSettingsPage() {
         maxAttempts: String(updated.maxAttempts),
       });
       setUpdatedAt(updated.updatedAt);
-      setMessage("Đã lưu cấu hình thành công.");
+      setIsSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Lưu cấu hình thất bại.");
+      setError(err instanceof ApiError ? err.message : t("settings.saveFailed"));
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  if (isLoading) return <LoadingState label="Đang tải cấu hình..." />;
+  if (isLoading) return <LoadingState label={t("settings.loading")} />;
   if (loadError) return <ErrorState message={loadError} />;
 
   return (
@@ -135,31 +154,28 @@ export function SagaSettingsPage() {
             className="btn btn--primary"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Đang lưu…" : "Lưu cấu hình"}
+            {isSubmitting ? t("settings.saving") : t("settings.save")}
           </button>
         </div>
       </header>
 
       <form id="saga-settings-form" className="admin-form" onSubmit={handleSubmit}>
-        <div className="admin-form__title">Cài đặt thử lại saga</div>
-        <div className="admin-form__subtitle">
-          Điều chỉnh chu kỳ, ngưỡng và số lần thử lại của tiến trình xử lý đơn hàng bị kẹt giữa
-          chừng khi thanh toán.
-        </div>
+        <div className="admin-form__title">{t("settings.title")}</div>
+        <div className="admin-form__subtitle">{t("settings.subtitle")}</div>
 
         {error && <p className="field-error">{error}</p>}
-        {message && <p role="status">{message}</p>}
+        {isSaved && <p role="status">{t("settings.saved")}</p>}
 
         <div className="admin-form-card">
-          <div className="admin-form-card__title">Tham số thử lại</div>
+          <div className="admin-form-card__title">{t("settings.parameters")}</div>
 
           <label className="admin-form-field" htmlFor="settings-interval-ms">
-            Chu kỳ thử lại (mili-giây)
+            {t("settings.interval")}
           </label>
           <input
             id="settings-interval-ms"
             type="number"
-            min={10000}
+            min={MIN_INTERVAL_MS}
             step={1000}
             className="admin-form-input"
             value={form.intervalMs}
@@ -167,12 +183,12 @@ export function SagaSettingsPage() {
           />
 
           <label className="admin-form-field" htmlFor="settings-stuck-threshold">
-            Ngưỡng đơn hàng bị kẹt (phút)
+            {t("settings.stuckThreshold")}
           </label>
           <input
             id="settings-stuck-threshold"
             type="number"
-            min={1}
+            min={MIN_STUCK_THRESHOLD_MINUTES}
             step={1}
             className="admin-form-input"
             value={form.stuckThresholdMinutes}
@@ -180,13 +196,13 @@ export function SagaSettingsPage() {
           />
 
           <label className="admin-form-field" htmlFor="settings-max-attempts">
-            Số lần thử lại tối đa
+            {t("settings.maxAttempts")}
           </label>
           <input
             id="settings-max-attempts"
             type="number"
-            min={1}
-            max={20}
+            min={MIN_ATTEMPTS}
+            max={MAX_ATTEMPTS}
             step={1}
             className="admin-form-input"
             value={form.maxAttempts}
@@ -196,7 +212,7 @@ export function SagaSettingsPage() {
 
         {updatedAt && (
           <p className="admin-table__tag">
-            Cập nhật lần cuối: {new Date(updatedAt).toLocaleString("vi-VN")}
+            {t("settings.updatedAt", { date: format.dateTime(updatedAt) })}
           </p>
         )}
       </form>

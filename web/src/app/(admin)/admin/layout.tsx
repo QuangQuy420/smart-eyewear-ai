@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense } from "react";
 import { AdminGuard, useAdminProfile } from "@/components/admin/AdminGuard";
+import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { LoadingState } from "@/components/common/LoadingState";
 import { Logo } from "@/components/common/Logo";
 import { visibleAdminPages } from "@/lib/auth/admin-access";
@@ -36,8 +38,9 @@ function AdminLayoutContent({
   pathname: string;
   onLogout: () => void;
 }) {
+  const t = useTranslations("admin");
   const profile = useAdminProfile();
-  // Only the pages the user's permissions open (AC7) — same table AdminGuard checks.
+  // Only the pages the user's permissions open — same table AdminGuard checks.
   const navItems = visibleAdminPages(profile?.permissions ?? []);
   // Same fallback convention as Header.tsx: fullName if set, else username.
   const displayName = profile ? profile.fullName || profile.username : null;
@@ -48,13 +51,13 @@ function AdminLayoutContent({
             <div className="admin-sidebar__brand">
               <Logo variant="dark" />
               <div className="admin-sidebar__subtitle">
-                QUẢN TRỊ
+                {t("shell.subtitle")}
               </div>
             </div>
 
             <nav className="admin-sidebar__nav">
               {navItems.map((item) => {
-                // "/admin" (Tổng quan) is a prefix of every other admin route, so it needs an
+                // "/admin" (the dashboard) is a prefix of every other admin route, so it needs an
                 // exact match — otherwise it would also light up on /admin/products etc.
                 const active =
                     item.href === "/admin"
@@ -63,7 +66,7 @@ function AdminLayoutContent({
 
                 return (
                     <Link
-                        key={item.label}
+                        key={item.href}
                         href={item.href}
                         className={`admin-sidebar__link${
                             active
@@ -71,7 +74,7 @@ function AdminLayoutContent({
                                 : ""
                         }`}
                     >
-                      {item.label}
+                      {t(`nav.${item.labelKey}`)}
                     </Link>
                 );
               })}
@@ -82,7 +85,7 @@ function AdminLayoutContent({
                   href="/"
                   className="admin-sidebar__link"
               >
-                Về cửa hàng
+                {t("shell.backToStore")}
               </Link>
 
               <button
@@ -90,16 +93,17 @@ function AdminLayoutContent({
                   className="admin-sidebar__logout"
                   onClick={onLogout}
               >
-                Đăng xuất
+                {t("shell.logOut")}
               </button>
             </div>
           </aside>
 
           <div className="admin-main">
-            {/* Shared top bar (AC17) — pages keep their own .admin-header title row below it. */}
+            {/* Shared top bar — pages keep their own .admin-header title row below it. */}
             <div className="admin-topbar">
+              <LanguageSwitcher />
               <Link href="/" className="admin-topbar__store-link">
-                Xem cửa hàng
+                {t("shell.viewStore")}
               </Link>
               {profile && (
                 <div className="admin-topbar__user">
@@ -116,18 +120,20 @@ function AdminLayoutContent({
 
             {/* Admin list pages read `?page=` via useSearchParams() (usePageParam), which Next.js
                 requires to sit inside a Suspense boundary. */}
-            <Suspense fallback={<LoadingState label="Đang tải..." />}>
+            <Suspense fallback={<LoadingState label={t("common.loading")} />}>
               {children}
             </Suspense>
 
-            {/* Shared admin footer (AC18); margin-top: auto keeps it at the bottom on short pages. */}
+            {/* margin-top: auto keeps it at the bottom on short pages. */}
             <footer className="admin-footer">
               <span>
-                &copy; {new Date().getFullYear()} {siteInfo.name} — Trang quản trị
+                {t("shell.footer", { year: new Date().getFullYear(), name: siteInfo.name })}
               </span>
               <span>
-                Hỗ trợ kỹ thuật:{" "}
-                <a href={`mailto:${siteInfo.supportEmail}`}>{siteInfo.supportEmail}</a>
+                {t.rich("shell.support", {
+                  email: siteInfo.supportEmail,
+                  link: (chunks) => <a href={`mailto:${siteInfo.supportEmail}`}>{chunks}</a>,
+                })}
               </span>
             </footer>
           </div>

@@ -1,15 +1,12 @@
-// Mirrors order-service's cart DTOs (com.tttn.orderservice.dto.response/request) field-for-field.
-// See order-service/src/main/java/com/tttn/orderservice/controller/CartController.java and its
-// DTOs — CartResponse/CartItemResponse/AddCartItemRequest/UpdateCartItemRequest.
+// Same fields as order-service's cart responses and requests.
 
-// Mirrors order-service's cart availability reasons — why an item can't be checked out right now.
+// Why an item can't be checked out right now.
 export type CartUnavailableReason =
   | "PRODUCT_UNAVAILABLE"
   | "VARIANT_REMOVED"
   | "OUT_OF_STOCK"
   | "INSUFFICIENT_STOCK";
 
-// Mirrors CartItemResponse.
 export interface CartItem {
   productId: string;
   variantId: string;
@@ -31,7 +28,6 @@ export interface CartItem {
   availableStock: number | null;
 }
 
-// Mirrors CartResponse.
 export interface Cart {
   userId: string;
   items: CartItem[];
@@ -41,21 +37,18 @@ export interface Cart {
   updatedAt: string;
 }
 
-// Mirrors CartRefreshResponse (POST /cart/refresh) — the re-synced cart plus the variants whose
-// price or availability changed during this refresh.
+// POST /cart/refresh: the re-synced cart plus the variants whose price or availability changed.
 export interface CartRefreshResult {
   cart: Cart;
   changedVariantIds: string[];
 }
 
-// Mirrors AddCartItemRequest.
 export interface AddCartItemPayload {
   productId: string;
   variantId: string;
   quantity: number;
 }
 
-// Mirrors UpdateCartItemRequest.
 export interface UpdateCartItemPayload {
   quantity: number;
 }

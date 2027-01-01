@@ -1,11 +1,14 @@
-// Permission-based access to the admin area (AC7): one table of admin pages and the
+import type { Messages } from "@/i18n/messages";
+
+// Permission-based access to the admin area: one table of admin pages and the
 // permissions each one needs (all of them). Used by AdminGuard (page access), the admin
-// sidebar and the Header "Quản trị" link, so a role that is not named ADMIN but holds the
+// sidebar and the admin link in the Header, so a role that is not named ADMIN but holds the
 // right permissions sees exactly the pages its API calls will accept. Permissions mirror the
 // `@RequirePermission(...)` decorators on the api-gateway routes each page calls.
 
 export interface AdminPage {
-  label: string;
+  // Menu text: `admin.nav.<labelKey>` in the message catalogs.
+  labelKey: keyof Messages["admin"]["nav"];
   href: string;
   permissions: string[];
 }
@@ -16,18 +19,18 @@ const DASHBOARD_HREF = "/admin";
 // one admin permission; every other entry also covers its sub-routes (`products/[id]/edit`,
 // `saga-logs/[date]/[orderId]`, ...).
 export const ADMIN_PAGES: AdminPage[] = [
-  { label: "Tổng quan", href: DASHBOARD_HREF, permissions: [] },
-  { label: "Sản phẩm", href: "/admin/products", permissions: ["product:manage"] },
-  { label: "Đánh giá", href: "/admin/reviews", permissions: ["product:manage"] },
-  { label: "Đơn hàng", href: "/admin/orders", permissions: ["order:manage"] },
-  { label: "Nhật ký xử lý đơn hàng", href: "/admin/saga-logs", permissions: ["order:manage"] },
-  { label: "Khách hàng", href: "/admin/users", permissions: ["user:manage-roles", "role:manage"] },
-  { label: "Vai trò", href: "/admin/roles", permissions: ["role:manage"] },
-  { label: "Cài đặt", href: "/admin/settings", permissions: ["saga-settings:manage"] },
-  { label: "Model AI", href: "/admin/ai-models", permissions: ["order:manage"] },
-  { label: "Hành vi người dùng", href: "/admin/analytics", permissions: ["order:manage"] },
-  { label: "Thương hiệu", href: "/admin/brands", permissions: ["catalog:manage"] },
-  { label: "Danh mục", href: "/admin/categories", permissions: ["catalog:manage"] },
+  { labelKey: "dashboard", href: DASHBOARD_HREF, permissions: [] },
+  { labelKey: "products", href: "/admin/products", permissions: ["product:manage"] },
+  { labelKey: "reviews", href: "/admin/reviews", permissions: ["product:manage"] },
+  { labelKey: "orders", href: "/admin/orders", permissions: ["order:manage"] },
+  { labelKey: "sagaLogs", href: "/admin/saga-logs", permissions: ["order:manage"] },
+  { labelKey: "users", href: "/admin/users", permissions: ["user:manage-roles", "role:manage"] },
+  { labelKey: "roles", href: "/admin/roles", permissions: ["role:manage"] },
+  { labelKey: "settings", href: "/admin/settings", permissions: ["saga-settings:manage"] },
+  { labelKey: "aiModels", href: "/admin/ai-models", permissions: ["order:manage"] },
+  { labelKey: "analytics", href: "/admin/analytics", permissions: ["order:manage"] },
+  { labelKey: "brands", href: "/admin/brands", permissions: ["catalog:manage"] },
+  { labelKey: "categories", href: "/admin/categories", permissions: ["catalog:manage"] },
 ];
 
 const ADMIN_PERMISSIONS = new Set(ADMIN_PAGES.flatMap((page) => page.permissions));
@@ -64,7 +67,7 @@ export function visibleAdminPages(permissions: readonly string[]): AdminPage[] {
   return ADMIN_PAGES.filter((page) => canOpenPage(permissions, page));
 }
 
-// Where the "Quản trị" link and a refused admin URL send the user: the first non-dashboard page
+// Where the admin link in the Header and a refused admin URL send the user: the first non-dashboard page
 // they can open (the dashboard may show no cards for a narrow role), or null without access.
 export function defaultAdminPath(permissions: readonly string[]): string | null {
   const page = ADMIN_PAGES.find(

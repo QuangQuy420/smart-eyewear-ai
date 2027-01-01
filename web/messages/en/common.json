@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "title": "Smart Eyewear",
+    "description": "Browse eyewear, find your face shape, and try frames on live in your browser."
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "vi": "Tiếng Việt"
+  },
+  "api": {
+    "notConfigured": "The API address is not set. Please contact the administrator.",
+    "unreachable": "Cannot reach the server ({path}).",
+    "requestFailed": "The request to {path} failed.",
+    "missingPagination": "The response from {path} has no paging information."
+  },
+  "loading": "Loading...",
+  "actions": {
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "saving": "Saving...",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleting": "Deleting..."
+  },
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}",
+    "pageSize": "Show <select></select> products",
+    "pageSizeLabel": "Products per page"
+  },
+  "rating": "{rating} out of 5 stars",
+  "errors": {
+    "unexpected": "Something went wrong.",
+    "loadProducts": "Cannot load the products.",
+    "loadProduct": "Cannot load the product.",
+    "loadCategories": "Cannot load the categories.",
+    "loadBrands": "Cannot load the brands."
+  },
+  "site": {
+    "slogan": "Eyewear that fits your face: try first, buy later.",
+    "intro": "Smart Eyewear uses AI to help you choose frames that suit your face shape, and AR to let you try them on in your browser.",
+    "address": "123 Nguyen Van Cu, Ward 4, District 5, Ho Chi Minh City",
+    "workingHours": "8:00 – 21:00, Monday – Sunday"
+  }
+}

@@ -1,50 +1,52 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { useRouter, useSearchParams } from "next/navigation";
 import { login } from "@/lib/api";
 import { saveAccessToken } from "@/lib/auth/session";
 import { useAuthForm } from "@/hooks/useAuthForm";
-import Link from  "next/link";
+import Link from "next/link";
 
 interface FieldErrors {
   identifier?: string;
   password?: string;
 }
 
+type Translate = ReturnType<typeof useTranslations<"shop.auth">>;
+
 function validate(
+    t: Translate,
     identifier: string,
     password: string,
 ): FieldErrors {
   const errors: FieldErrors = {};
 
   if (!identifier.trim()) {
-    errors.identifier = "Email hoặc tên đăng nhập là bắt buộc.";
+    errors.identifier = t("identifierRequired");
   }
 
   if (!password) {
-    errors.password = "Mật khẩu là bắt buộc.";
+    errors.password = t("passwordRequired");
   } else if (password.length < 8) {
-    errors.password = "Mật khẩu phải có ít nhất 8 ký tự.";
+    errors.password = t("passwordTooShort");
   }
 
   return errors;
 }
 
-// Notices other pages can show here through `/login?notice=...`.
-const LOGIN_NOTICES: Record<string, string> = {
-  "password-changed": "Đổi mật khẩu thành công, vui lòng đăng nhập lại.",
-};
-
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const notice = LOGIN_NOTICES[searchParams.get("notice") ?? ""] ?? null;
+  const t = useTranslations("shop.auth");
+  // Set by the change-password page, which signs the user out.
+  const passwordChanged = searchParams.get("notice") === "password-changed";
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] =
-      useState<FieldErrors>({});
+      useLocalizedState<FieldErrors>({});
 
   const {
     isSubmitting,
@@ -57,7 +59,7 @@ export function LoginForm() {
   ) {
     event.preventDefault();
 
-    const errors = validate(identifier, password);
+    const errors = validate(t, identifier, password);
     setFieldErrors(errors);
 
     if (Object.keys(errors).length > 0) {
@@ -92,14 +94,14 @@ export function LoginForm() {
           onSubmit={handleSubmit}
           noValidate
       >
-        {notice && (
+        {passwordChanged && (
             <p role="status">
-              {notice}
+              {t("login.passwordChanged")}
             </p>
         )}
 
         <label htmlFor="login-identifier">
-          Email hoặc tên đăng nhập
+          {t("login.identifier")}
           <input
               id="login-identifier"
               type="text"
@@ -118,7 +120,7 @@ export function LoginForm() {
         </label>
 
         <label htmlFor="login-password">
-          Mật khẩu
+          {t("password")}
           <input
               id="login-password"
               type="password"
@@ -130,7 +132,7 @@ export function LoginForm() {
           />
           <div className="auth-form__options">
             <Link href="/forgot-password">
-              Quên mật khẩu?
+              {t("login.forgotPassword")}
             </Link>
           </div>
 
@@ -143,8 +145,8 @@ export function LoginForm() {
 
         <button type="submit" disabled={isSubmitting}>
           {isSubmitting
-              ? "Đang đăng nhập..."
-              : "Đăng nhập"}
+              ? t("login.submitting")
+              : t("login.submit")}
         </button>
 
         {error && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -9,13 +10,12 @@ import {
   getCategories,
   updateProduct,
 } from "@/lib/api";
+import { useLabels } from "@/i18n/useLabels";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { getAccessToken } from "@/lib/auth/session";
 import {
   FRAME_SHAPES,
   GENDER_TARGETS,
-  formatFrameShapeVi,
-  GENDER_TARGET_LABELS_VI,
-  MATERIAL_TYPE_LABELS_VI,
   MATERIAL_TYPES,
 } from "@/lib/labels";
 import type { Brand } from "@/types/product";
@@ -41,17 +41,16 @@ type MeasurementKey = "lensWidthMm" | "bridgeWidthMm" | "templeLengthMm" | "fram
 
 interface MeasurementField {
   key: MeasurementKey;
-  label: string;
   min: number;
   max: number;
 }
 
 // Frame measurements in mm (integers) — ranges mirror product-service's CreateProductDto.
 const MEASUREMENT_FIELDS: MeasurementField[] = [
-  { key: "lensWidthMm", label: "Rộng tròng", min: 40, max: 65 },
-  { key: "bridgeWidthMm", label: "Cầu mũi", min: 12, max: 26 },
-  { key: "templeLengthMm", label: "Chiều dài càng", min: 120, max: 160 },
-  { key: "frameWidthMm", label: "Tổng chiều ngang", min: 110, max: 160 },
+  { key: "lensWidthMm", min: 40, max: 65 },
+  { key: "bridgeWidthMm", min: 12, max: 26 },
+  { key: "templeLengthMm", min: 120, max: 160 },
+  { key: "frameWidthMm", min: 110, max: 160 },
 ];
 
 function toMeasurementInput(value: number | null | undefined): string {
@@ -72,6 +71,7 @@ interface FormState {
   frameWidthMm: string;
   basePrice: string;
   description: string;
+  descriptionVi: string;
   faceFitNote: string;
   faceShapes: FaceShapeTag[];
   status: ProductStatus;
@@ -92,9 +92,9 @@ function blankForm(): FormState {
     frameWidthMm: "",
     basePrice: "",
     description: "",
+    descriptionVi: "",
     faceFitNote: "",
     faceShapes: [],
-    // Defaults to "Đang bán" (PUBLISHED) for new products — never left unset.
     status: "PUBLISHED",
   };
 }
@@ -114,22 +114,25 @@ function formFromProduct(product: Product): FormState {
     frameWidthMm: toMeasurementInput(product.frameWidthMm),
     basePrice: String(product.basePrice),
     description: product.description ?? "",
+    descriptionVi: product.descriptionVi ?? "",
     faceFitNote: product.faceFitNote ?? "",
     faceShapes: product.faceShapes,
-    // Keep the real status (a DRAFT stays DRAFT unless the admin toggles it — AC69).
+    // Keep the real status (a DRAFT stays DRAFT unless the admin toggles it).
     status: product.status,
   };
 }
 
-// Shared create/edit form (T18), matching Product Edit.dc.html's field set, order, and Vietnamese
-// labels. `product === null` means "create" (isNew); otherwise the form is prefilled for edit.
+// Shared create/edit form. The inputs edit the stored values, which are English except
+// `descriptionVi`. `product === null` means "create" (isNew); otherwise the form is prefilled for edit.
 export function ProductEditForm({ product }: ProductEditFormProps) {
+  const t = useTranslations("admin");
+  const labels = useLabels();
   const router = useRouter();
   const isNew = product === null;
 
   const [form, setForm] = useState<FormState>(product ? formFromProduct(product) : blankForm());
   // Once a new product is created, further image uploads attach to this id (uploads need an
-  // existing product — see ImageUploadSlot). Starts as the existing product's id in edit mode.
+  // existing product — see ProductImageManager). Starts as the existing product's id in edit mode.
   const [savedProductId, setSavedProductId] = useState<string | null>(product?.id ?? null);
   // Same "needs an existing product" constraint as image uploads — see ProductVariantsEditor.
   const [variants, setVariants] = useState<ProductVariant[]>(product?.variants ?? []);
@@ -137,7 +140,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,7 +164,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
         }));
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải danh mục/thương hiệu.");
+          setError(err instanceof ApiError ? err.message : t("productForm.errors.optionsFailed"));
         }
       }
     }
@@ -169,7 +172,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t, setError]);
 
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -188,15 +191,15 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
 
     const basePrice = Number(form.basePrice);
     if (!form.name.trim()) {
-      setError("Vui lòng nhập tên sản phẩm.");
+      setError(t("productForm.errors.nameRequired"));
       return;
     }
     if (!form.categoryId || !form.brandId) {
-      setError("Vui lòng chọn danh mục và thương hiệu.");
+      setError(t("productForm.errors.categoryBrandRequired"));
       return;
     }
     if (!Number.isFinite(basePrice) || basePrice <= 0) {
-      setError("Vui lòng nhập giá hợp lệ.");
+      setError(t("productForm.errors.priceInvalid"));
       return;
     }
 
@@ -211,7 +214,11 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
       const value = Number(raw);
       if (!Number.isInteger(value) || value < field.min || value > field.max) {
         setError(
-          `${field.label} phải là số nguyên từ ${field.min} đến ${field.max} mm.`,
+          t("productForm.errors.measurementInvalid", {
+            label: t(`productForm.measurement.${field.key}`),
+            min: field.min,
+            max: field.max,
+          }),
         );
         return;
       }
@@ -229,13 +236,14 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
       ...measurements,
       basePrice,
       description: form.description.trim() || null,
+      descriptionVi: form.descriptionVi.trim() || null,
       faceFitNote: form.faceFitNote.trim() || null,
       faceShapes: form.faceShapes,
     };
 
     const token = getAccessToken();
     if (!token) {
-      setError("Vui lòng đăng nhập lại.");
+      setError(t("common.loginRequired"));
       return;
     }
 
@@ -243,7 +251,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
     try {
       if (savedProductId) {
         // Send `status` only when the admin changed it, so saving other fields never moves a
-        // product between DRAFT / PUBLISHED / ARCHIVED (AC69).
+        // product between DRAFT / PUBLISHED / ARCHIVED.
         const statusChanged = form.status !== product?.status;
         await updateProduct(
           savedProductId,
@@ -254,11 +262,11 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
       } else {
         const created = await createProduct({ ...basePayload, status: form.status }, token);
         setSavedProductId(created.id);
-        // Stay on the new product's edit page so variants and images can be added (AC63).
+        // Stay on the new product's edit page so variants and images can be added.
         router.replace(`/admin/products/${created.id}/edit`);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Lưu sản phẩm thất bại.");
+      setError(err instanceof ApiError ? err.message : t("productForm.errors.saveFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -268,7 +276,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
     <>
       <header className="admin-form-header">
         <a href="/admin/products" className="admin-form-header__back">
-          ← Quay lại danh sách
+          {t("productForm.backToList")}
         </a>
         <div className="admin-form-header__actions">
           <button
@@ -276,22 +284,22 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
             className="btn btn--outline"
             onClick={() => router.push("/admin/products")}
           >
-            Huỷ
+            {t("productForm.cancel")}
           </button>
           <button type="submit" form="product-edit-form" className="btn btn--primary" disabled={isSubmitting}>
-            {isSubmitting ? "Đang lưu…" : "Lưu sản phẩm"}
+            {isSubmitting ? t("productForm.saving") : t("productForm.save")}
           </button>
         </div>
       </header>
 
       <form id="product-edit-form" className="admin-form" onSubmit={handleSubmit}>
         <div className="admin-form__title">
-          {isNew ? "Thêm sản phẩm mới" : "Chỉnh sửa sản phẩm"}
+          {isNew ? t("productForm.newTitle") : t("productForm.editTitle")}
         </div>
         <div className="admin-form__subtitle">
           {isNew
-            ? "Điền thông tin gọng kính để thêm vào danh mục."
-            : `Đang chỉnh sửa: ${product.name}`}
+            ? t("productForm.newSubtitle")
+            : t("productForm.editSubtitle", { name: product.name })}
         </div>
 
         {error && <p className="field-error">{error}</p>}
@@ -299,9 +307,9 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
         <div className="admin-form__layout">
           <div className="admin-form__images">
             <div className="admin-image-slots">
-              <div className="admin-form-card__title">Hình ảnh sản phẩm</div>
+              <div className="admin-form-card__title">{t("productForm.imagesTitle")}</div>
               {!savedProductId && (
-                <p className="admin-table__tag">Lưu sản phẩm trước để tải ảnh lên.</p>
+                <p className="admin-table__tag">{t("productForm.saveBeforeImages")}</p>
               )}
               <ProductImageManager
                 productId={savedProductId}
@@ -315,10 +323,10 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
 
           <div className="admin-form__fields">
             <div className="admin-form-card">
-              <div className="admin-form-card__title">Thông tin cơ bản</div>
+              <div className="admin-form-card__title">{t("productForm.basicTitle")}</div>
 
               <label className="admin-form-field" htmlFor="product-name">
-                Tên sản phẩm
+                {t("productForm.name")}
               </label>
               <input
                 id="product-name"
@@ -330,7 +338,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
               <div className="admin-form-row">
                 <div>
                   <label className="admin-form-field" htmlFor="product-category">
-                    Danh mục
+                    {t("productForm.category")}
                   </label>
                   <select
                     id="product-category"
@@ -340,14 +348,14 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
                   >
                     {categories.map((category) => (
                       <option key={category.id} value={category.id}>
-                        {category.name}
+                        {labels.category(category)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="admin-form-field" htmlFor="product-brand">
-                    Thương hiệu
+                    {t("productForm.brand")}
                   </label>
                   <select
                     id="product-brand"
@@ -367,7 +375,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
               <div className="admin-form-row">
                 <div>
                   <label className="admin-form-field" htmlFor="product-shape">
-                    Kiểu dáng gọng
+                    {t("productForm.frameShape")}
                   </label>
                   <select
                     id="product-shape"
@@ -379,14 +387,14 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
                   >
                     {FRAME_SHAPES.map((shape) => (
                       <option key={shape} value={shape}>
-                        {formatFrameShapeVi(shape)}
+                        {labels.frameShape(shape)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="admin-form-field" htmlFor="product-price">
-                    Giá (VNĐ)
+                    {t("productForm.price")}
                   </label>
                   <input
                     id="product-price"
@@ -403,7 +411,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
               <div className="admin-form-row">
                 <div>
                   <label className="admin-form-field" htmlFor="product-gender">
-                    Đối tượng
+                    {t("productForm.gender")}
                   </label>
                   <select
                     id="product-gender"
@@ -415,14 +423,14 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
                   >
                     {GENDER_TARGETS.map((gender) => (
                       <option key={gender} value={gender}>
-                        {GENDER_TARGET_LABELS_VI[gender]}
+                        {labels.gender(gender)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="admin-form-field" htmlFor="product-material">
-                    Chất liệu
+                    {t("productForm.material")}
                   </label>
                   <input
                     id="product-material"
@@ -436,7 +444,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
               <div className="admin-form-row">
                 <div>
                   <label className="admin-form-field" htmlFor="product-material-type">
-                    Loại chất liệu
+                    {t("productForm.materialType")}
                   </label>
                   <select
                     id="product-material-type"
@@ -446,10 +454,10 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
                       updateField("materialType", event.target.value as MaterialType | "")
                     }
                   >
-                    <option value="">Chưa chọn</option>
+                    <option value="">{t("productForm.notSelected")}</option>
                     {MATERIAL_TYPES.map((type) => (
                       <option key={type} value={type}>
-                        {MATERIAL_TYPE_LABELS_VI[type]}
+                        {labels.materialType(type)}
                       </option>
                     ))}
                   </select>
@@ -458,7 +466,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
               </div>
 
               <label className="admin-form-field" htmlFor="product-description">
-                Mô tả sản phẩm
+                {t("productForm.description")}
               </label>
               <textarea
                 id="product-description"
@@ -468,8 +476,24 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
                 onChange={(event) => updateField("description", event.target.value)}
               />
 
+              <label className="admin-form-field" htmlFor="product-description-vi">
+                {t("productForm.descriptionVi")}
+              </label>
+              <p id="product-description-vi-hint" className="admin-form-card__status-hint">
+                {t("productForm.descriptionViHint")}
+              </p>
+              <textarea
+                id="product-description-vi"
+                className="admin-form-textarea"
+                rows={4}
+                lang="vi"
+                aria-describedby="product-description-vi-hint"
+                value={form.descriptionVi}
+                onChange={(event) => updateField("descriptionVi", event.target.value)}
+              />
+
               <label className="admin-form-field" htmlFor="product-fit-note">
-                Ghi chú độ phù hợp khuôn mặt
+                {t("productForm.faceFitNote")}
               </label>
               <input
                 id="product-fit-note"
@@ -480,12 +504,16 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
             </div>
 
             <div className="admin-form-card">
-              <div className="admin-form-card__title">Kích thước gọng (mm)</div>
+              <div className="admin-form-card__title">{t("productForm.measurementsTitle")}</div>
               <div className="admin-form-row admin-form-row--wrap">
                 {MEASUREMENT_FIELDS.map((field) => (
                   <div key={field.key}>
                     <label className="admin-form-field" htmlFor={`product-${field.key}`}>
-                      {field.label} ({field.min}–{field.max})
+                      {t("productForm.measurementLabel", {
+                        label: t(`productForm.measurement.${field.key}`),
+                        min: field.min,
+                        max: field.max,
+                      })}
                     </label>
                     <input
                       id={`product-${field.key}`}
@@ -503,7 +531,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
             </div>
 
             <div className="admin-form-card">
-              <div className="admin-form-card__title">Phù hợp với dáng mặt</div>
+              <div className="admin-form-card__title">{t("productForm.faceShapes")}</div>
               <FaceShapeTagPicker
                 selected={form.faceShapes}
                 onChange={(next) => updateField("faceShapes", next)}
@@ -511,7 +539,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
             </div>
 
             <div className="admin-form-card">
-              <div className="admin-form-card__title">Biến thể (màu sắc / kích thước / tồn kho)</div>
+              <div className="admin-form-card__title">{t("productForm.variantsTitle")}</div>
               <ProductVariantsEditor
                 productId={savedProductId}
                 variants={variants}
@@ -522,11 +550,11 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
 
             <div className="admin-form-card admin-form-card--status">
               <div>
-                <div className="admin-form-card__status-label">Trạng thái bán</div>
+                <div className="admin-form-card__status-label">{t("productForm.saleStatus")}</div>
                 <div className="admin-form-card__status-hint">
                   {form.status === "DRAFT"
-                    ? "Bản nháp — chưa hiển thị trên cửa hàng. Bật để mở bán."
-                    : "Ẩn sản phẩm khỏi danh mục nếu hết hàng."}
+                    ? t("productForm.draftHint")
+                    : t("productForm.saleHint")}
                 </div>
               </div>
               <button
@@ -534,7 +562,7 @@ export function ProductEditForm({ product }: ProductEditFormProps) {
                 className={`admin-toggle${form.status === "PUBLISHED" ? " admin-toggle--on" : ""}`}
                 onClick={toggleStatus}
                 aria-pressed={form.status === "PUBLISHED"}
-                aria-label="Trạng thái bán"
+                aria-label={t("productForm.saleStatus")}
               >
                 <span className="admin-toggle__knob" />
               </button>

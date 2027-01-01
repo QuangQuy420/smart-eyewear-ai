@@ -1,25 +1,24 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState } from "react";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { AddToCartModal } from "@/components/cart/AddToCartModal";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { ApiError, getProductById } from "@/lib/api";
-import { formatPriceVnd } from "@/lib/format/price";
-import { formatFrameShapeVi } from "@/lib/labels";
 import type { Product } from "@/types/product";
 import type { RecommendedProduct } from "@/types/recommendation";
 
 interface RecommendationCardProps {
   product: RecommendedProduct;
   // Present only on the face-analysis page (RecommendationPreview → RecommendationGrid), where a
-  // second "Thử lên ảnh này" action draws the frame onto the local preview photo of a fresh
-  // analysis (the photo is never stored, so history items don't pass this). In
-  // that context the primary action is "Thêm vào giỏ hàng" instead of the live-camera "Thử kính
-  // AR" — elsewhere (onTryOnPhoto absent: /recommendations, home "Dành cho bạn", a face-analysis
-  // history item) the card has the
-  // same three actions as ProductCard (AR, add to cart, wishlist).
+  // second action draws the frame onto the local preview photo of a fresh analysis (the photo is
+  // never stored, so history items don't pass this). There the primary action is adding to the cart.
+  // Without it, the card has the same three actions as ProductCard (AR, add to cart, wishlist).
   onTryOnPhoto?: (product: RecommendedProduct) => void;
   // Debug view (`?debug=1`, read by RecommendationGrid): Preference/FaceFit score bars.
   showScores?: boolean;
@@ -48,6 +47,11 @@ export function RecommendationCard({
   onTryOnPhoto,
   showScores = false,
 }: RecommendationCardProps) {
+  const t = useTranslations("shop.recommendation");
+  const productText = useTranslations("shop.product");
+  const common = useTranslations("common");
+  const format = useFormatters();
+  const labels = useLabels();
   const thumbnail = product.images.find((image) => image.isThumbnail) ?? product.images[0];
   const reasons = product.reasons.slice(0, MAX_REASONS);
 
@@ -57,7 +61,7 @@ export function RecommendationCard({
   const [fullProduct, setFullProduct] = useState<Product | null>(null);
   const [isAddToCartOpen, setIsAddToCartOpen] = useState(false);
   const [isFetchingProduct, setIsFetchingProduct] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useLocalizedState<string | null>(null);
 
   async function handleAddToCartClick() {
     setFetchError(null);
@@ -71,7 +75,7 @@ export function RecommendationCard({
       setFullProduct(fetched);
       setIsAddToCartOpen(true);
     } catch (err) {
-      setFetchError(err instanceof ApiError ? err.message : "Không thể tải thông tin sản phẩm.");
+      setFetchError(err instanceof ApiError ? err.message : common("errors.loadProduct"));
     } finally {
       setIsFetchingProduct(false);
     }
@@ -92,12 +96,12 @@ export function RecommendationCard({
         )}
         <div className="product-card__body">
           <h3 className="product-card__name">{product.name}</h3>
-          <p className="product-card__shape">{formatFrameShapeVi(product.frameShape)}</p>
-          <p className="product-card__price">{formatPriceVnd(product.basePrice)}</p>
+          <p className="product-card__shape">{labels.frameShape(product.frameShape)}</p>
+          <p className="product-card__price">{format.price(product.basePrice)}</p>
         </div>
       </Link>
       {reasons.length > 0 && (
-        <ul className="recommendation-reasons" aria-label="Vì sao gợi ý">
+        <ul className="recommendation-reasons" aria-label={t("reasons")}>
           {reasons.map((reason) => (
             <li key={reason} className="recommendation-reasons__chip">
               {reason}
@@ -119,7 +123,7 @@ export function RecommendationCard({
               className="btn btn--outline btn--small"
               onClick={() => onTryOnPhoto(product)}
             >
-              Thử lên ảnh này
+              {t("tryOnPhoto")}
             </button>
             <button
               type="button"
@@ -127,13 +131,13 @@ export function RecommendationCard({
               onClick={handleAddToCartClick}
               disabled={isFetchingProduct}
             >
-              {isFetchingProduct ? "Đang tải..." : "Thêm vào giỏ hàng"}
+              {isFetchingProduct ? common("loading") : productText("addToCart")}
             </button>
           </>
         ) : (
           <>
             <Link href={`/products/${product.slug}/try-on`} className="btn btn--primary btn--small">
-              Thử kính AR
+              {productText("tryOn")}
             </Link>
             <button
               type="button"
@@ -141,7 +145,7 @@ export function RecommendationCard({
               onClick={handleAddToCartClick}
               disabled={isFetchingProduct}
             >
-              {isFetchingProduct ? "Đang tải..." : "Thêm vào giỏ hàng"}
+              {isFetchingProduct ? common("loading") : productText("addToCart")}
             </button>
             <WishlistButton productId={product.id} />
           </>

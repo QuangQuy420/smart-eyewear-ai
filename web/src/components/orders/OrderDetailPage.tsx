@@ -1,8 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { TransferPanel } from "@/components/orders/TransferPanel";
@@ -10,8 +15,6 @@ import { dispatchCartChange } from "@/hooks/useCart";
 import { ApiError, cancelOrder, getOrderById, getProductById } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import { getColorSwatch } from "@/lib/format/color";
-import { formatPriceVnd } from "@/lib/format/price";
-import { formatOrderStatusVi, formatPaymentMethodVi, formatPaymentStatusVi } from "@/lib/labels";
 import type { Order } from "@/types/order";
 
 interface OrderDetailPageProps {
@@ -20,32 +23,36 @@ interface OrderDetailPageProps {
 
 const CANCELLABLE_STATUSES = new Set(["PENDING", "AWAITING_PAYMENT", "CONFIRMED"]);
 
-// While the checkout saga is still running the page re-reads the order (AC59).
+// While the checkout saga is still running the page re-reads the order.
 const IN_PROGRESS_STATUSES = new Set(["PENDING", "AWAITING_PAYMENT"]);
 const POLL_INTERVAL_MS = 3000;
 const POLL_MAX_DURATION_MS = 2 * 60 * 1000;
 // A bank-transfer order is polled until its deadline plus the time order-service needs to cancel it.
 const TRANSFER_POLL_MARGIN_MS = 5 * 60 * 1000;
 
-// FR3/FR4/T18: full order detail (items + status history), plus a cancel action shown only
-// while the order is still PENDING/AWAITING_PAYMENT/CONFIRMED (matches order-service's
-// OrderServiceImpl.cancelOrder eligibility check).
+// Full order detail (items + status history), plus a cancel action shown only while order-service
+// still accepts it (CANCELLABLE_STATUSES).
 export function OrderDetailPage({ id }: OrderDetailPageProps) {
+  const t = useTranslations("shop.order");
+  const shop = useTranslations("shop");
+  const stableT = useStableTranslator();
+  const format = useFormatters();
+  const labels = useLabels();
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
-  // "Đánh giá" on a COMPLETED order: the order item has no slug, so the product is looked up by id
+  const [cancelError, setCancelError] = useLocalizedState<string | null>(null);
+  // The review button of a COMPLETED order: the order item has no slug, so the product is looked up by id
   // first. Tracked per order item so one failing row does not block the others.
   const [openingReviewItemId, setOpeningReviewItemId] = useState<string | null>(null);
-  const [reviewErrors, setReviewErrors] = useState<Record<string, string>>({});
+  const [reviewErrors, setReviewErrors] = useLocalizedState<Record<string, string>>({});
 
   async function loadOrder() {
     const token = getAccessToken();
     if (!token) {
-      setError("Bạn cần đăng nhập để xem đơn hàng.");
+      setError(stableT("shop.order.logInRequired"));
       setIsLoading(false);
       return;
     }
@@ -56,7 +63,7 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
       const result = await getOrderById(token, id);
       setOrder(result);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể tải thông tin đơn hàng.");
+      setError(err instanceof ApiError ? err.message : stableT("shop.order.loadFailed"));
     } finally {
       setIsLoading(false);
     }
@@ -69,7 +76,7 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
       const token = getAccessToken();
       if (!token) {
         if (!cancelled) {
-          setError("Bạn cần đăng nhập để xem đơn hàng.");
+          setError(stableT("shop.order.logInRequired"));
           setIsLoading(false);
         }
         return;
@@ -82,7 +89,7 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
         if (!cancelled) setOrder(result);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải thông tin đơn hàng.");
+          setError(err instanceof ApiError ? err.message : stableT("shop.order.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -94,7 +101,8 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+    // `stableT` changes with the language: the server translates the notes of the order.
+  }, [id, stableT]);
 
   const isInProgress = order !== null && IN_PROGRESS_STATUSES.has(order.status);
   // A cancelled paid order is waiting for its refund (PAID → REFUNDED).
@@ -156,10 +164,10 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
     const token = getAccessToken();
     if (!token) return;
 
-    const reason = window.prompt("Vui lòng nhập lý do hủy đơn hàng:");
+    const reason = window.prompt(t("cancelPrompt"));
     if (reason === null) return;
     if (!reason.trim()) {
-      setCancelError("Lý do hủy đơn không được để trống.");
+      setCancelError(t("cancelReasonRequired"));
       return;
     }
 
@@ -169,7 +177,7 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
       await cancelOrder(token, id, reason.trim());
       await loadOrder();
     } catch (err) {
-      setCancelError(err instanceof ApiError ? err.message : "Không thể hủy đơn hàng.");
+      setCancelError(err instanceof ApiError ? err.message : t("cancelFailed"));
     } finally {
       setIsCancelling(false);
     }
@@ -177,27 +185,22 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
 
   async function handleReviewClick(itemId: string, productId: string) {
     setOpeningReviewItemId(itemId);
-    setReviewErrors((current) => {
-      const next = { ...current };
-      delete next[itemId];
-      return next;
-    });
+    setReviewErrors({});
     try {
       const product = await getProductById(productId);
       router.push(`/products/${product.slug}#product-reviews-heading`);
     } catch (err) {
-      setReviewErrors((current) => ({
-        ...current,
-        [itemId]: err instanceof ApiError ? err.message : "Không thể mở trang sản phẩm.",
-      }));
+      setReviewErrors({
+        [itemId]: err instanceof ApiError ? err.message : t("openProductFailed"),
+      });
     } finally {
       setOpeningReviewItemId(null);
     }
   }
 
-  if (isLoading) return <LoadingState label="Đang tải đơn hàng..." />;
+  if (isLoading) return <LoadingState label={t("loading")} />;
   if (error) return <ErrorState message={error} />;
-  if (!order) return <ErrorState message="Không tìm thấy đơn hàng." />;
+  if (!order) return <ErrorState message={t("notFound")} />;
 
   const canCancel = CANCELLABLE_STATUSES.has(order.status);
   const canReview = order.status === "COMPLETED";
@@ -217,61 +220,58 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M19 12H5M12 19l-7-7 7-7" />
         </svg>
-        Về danh sách đơn hàng
+        {t("back")}
       </Link>
 
-      <h1 id="order-detail-heading">Đơn hàng {order.orderCode}</h1>
-      <p className="order-detail__status">Trạng thái: {formatOrderStatusVi(order.status)}</p>
+      <h1 id="order-detail-heading">{t("title", { code: order.orderCode })}</h1>
+      <p className="order-detail__status">{t("status", { status: labels.orderStatus(order.status) })}</p>
       <p className="order-detail__status">
-        Thanh toán: {formatPaymentStatusVi(order.paymentStatus)}
+        {t("payment", { status: labels.paymentStatus(order.paymentStatus) })}
       </p>
 
       {isAwaitingTransfer && <TransferPanel orderId={order.id} deadline={order.paymentDeadline} />}
 
       {isRefundPending && order.paymentMethod === "SEPAY" && (
         <p className="order-detail__status" role="status">
-          Cửa hàng đã nhận tiền của đơn đã hủy này và sẽ chuyển khoản hoàn lại cho bạn.
+          {t("refundPending")}
         </p>
       )}
 
       {isPaymentFailed && (
         <div className="order-detail__payment-failed" role="alert">
-          <p className="order-detail__payment-failed-title">Thanh toán không thành công</p>
+          <p className="order-detail__payment-failed-title">{t("paymentFailed")}</p>
           {failureReason && <p>{failureReason}</p>}
-          <p>
-            Đơn hàng này không trừ sản phẩm khỏi giỏ hàng của bạn. Bạn có thể quay lại giỏ hàng để
-            điều chỉnh và đặt lại.
-          </p>
+          <p>{t("paymentFailedHint")}</p>
           <Link href="/cart" className="btn btn--primary btn--small">
-            Quay lại giỏ hàng
+            {t("backToCart")}
           </Link>
         </div>
       )}
 
-      <section aria-label="Lịch sử trạng thái" className="order-detail__section">
-        <h2>Lịch sử trạng thái</h2>
+      <section aria-label={t("history")} className="order-detail__section">
+        <h2>{t("history")}</h2>
         <ul className="order-detail__history">
           {order.statusHistories.map((entry) => (
             <li key={entry.id}>
-              <span>{formatOrderStatusVi(entry.status)}</span>
+              <span>{labels.orderStatus(entry.status)}</span>
               {entry.note && <span> — {entry.note}</span>}
-              <span> ({new Date(entry.changedAt).toLocaleString("vi-VN")})</span>
+              <span> ({format.dateTime(entry.changedAt)})</span>
             </li>
           ))}
         </ul>
       </section>
 
-      <section aria-label="Thông tin giao hàng" className="order-detail__section">
-        <h2>Thông tin giao hàng</h2>
-        <p>Người nhận: {order.receiverName}</p>
-        <p>Số điện thoại: {order.receiverPhone}</p>
-        <p>Địa chỉ: {order.shippingAddress}</p>
-        {order.note && <p>Ghi chú: {order.note}</p>}
-        <p>Phương thức thanh toán: {formatPaymentMethodVi(order.paymentMethod)}</p>
+      <section aria-label={t("delivery")} className="order-detail__section">
+        <h2>{t("delivery")}</h2>
+        <p>{t("receiver", { name: order.receiverName })}</p>
+        <p>{t("phone", { phone: order.receiverPhone })}</p>
+        <p>{t("address", { address: order.shippingAddress })}</p>
+        {order.note && <p>{t("note", { note: order.note })}</p>}
+        <p>{t("paymentMethod", { method: labels.paymentMethod(order.paymentMethod) })}</p>
       </section>
 
-      <section aria-label="Sản phẩm trong đơn hàng" className="order-detail__section">
-        <h2>Sản phẩm</h2>
+      <section aria-label={t("itemsLabel")} className="order-detail__section">
+        <h2>{t("items")}</h2>
         <ul className="order-detail__items">
           {order.items.map((item) => {
             const reviewError = reviewErrors[item.id];
@@ -286,10 +286,15 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
                     className="swatch swatch--inline"
                     style={{ backgroundColor: item.colorHex ?? getColorSwatch(item.color).hex }}
                     role="img"
-                    aria-label={item.color}
-                    title={item.color}
+                    aria-label={labels.color(item.color)}
+                    title={labels.color(item.color)}
                   />
-                  {item.productName} ({item.color}, {item.size}) x{item.quantity}
+                  {shop("item", {
+                    name: item.productName,
+                    color: labels.color(item.color),
+                    size: item.size,
+                    quantity: item.quantity,
+                  })}
                 </span>
                 <span className="order-item__end">
                   {canReview && (
@@ -299,10 +304,10 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
                       onClick={() => void handleReviewClick(item.id, item.productId)}
                       disabled={isOpeningReview}
                     >
-                      {isOpeningReview ? "Đang mở..." : "Đánh giá"}
+                      {isOpeningReview ? t("openingReview") : t("review")}
                     </button>
                   )}
-                  <span>{formatPriceVnd(item.subtotal)}</span>
+                  <span>{format.price(item.subtotal)}</span>
                 </span>
                 {reviewError && (
                   <p role="alert" className="error-state order-item__error">
@@ -314,7 +319,10 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
           })}
         </ul>
         <p className="order-detail__total">
-          Tổng cộng: <strong>{formatPriceVnd(order.totalAmount)}</strong>
+          {t.rich("total", {
+            total: format.price(order.totalAmount),
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </p>
       </section>
 
@@ -326,7 +334,7 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
             onClick={handleCancel}
             disabled={isCancelling}
           >
-            {isCancelling ? "Đang hủy đơn..." : "Hủy đơn hàng"}
+            {isCancelling ? t("cancelling") : t("cancel")}
           </button>
           {cancelError && (
             <p role="alert" className="error-state">

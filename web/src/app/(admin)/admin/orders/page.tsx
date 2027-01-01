@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, listAdminOrders } from "@/lib/api";
@@ -8,16 +9,19 @@ import { LoadingState } from "@/components/common/LoadingState";
 import { Pagination } from "@/components/common/Pagination";
 import { usePageParam } from "@/hooks/usePageParam";
 import { getAccessToken } from "@/lib/auth/session";
-import { formatPriceVnd } from "@/lib/format/price";
-import { formatOrderStatusVi, ORDER_STATUSES } from "@/lib/labels";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
+import { ORDER_STATUSES } from "@/lib/labels";
 import type { OrderStatus, OrderSummary } from "@/types/order";
 
 const PAGE_SIZE = 20;
 
-// Admin order list (T12, AC6) — all orders across every customer, with a status filter and
-// pagination (1-based `?page=` in the URL) — see OrderListPage.tsx for the customer-facing
-// equivalent this mirrors.
+// Orders of every customer, with a status filter and pagination (1-based `?page=` in the URL).
+// OrderListPage.tsx is the customer-facing equivalent.
 export default function AdminOrdersPage() {
+  const t = useTranslations("admin");
+  const labels = useLabels();
+  const format = useFormatters();
   const [status, setStatus] = useState<OrderStatus | undefined>(undefined);
   const [page, setPage] = usePageParam();
   const [orders, setOrders] = useState<OrderSummary[]>([]);
@@ -32,7 +36,7 @@ export default function AdminOrdersPage() {
       const token = getAccessToken();
       if (!token) {
         if (!cancelled) {
-          setError("Vui lòng đăng nhập lại.");
+          setError(t("common.loginRequired"));
           setIsLoading(false);
         }
         return;
@@ -48,7 +52,7 @@ export default function AdminOrdersPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải danh sách đơn hàng.");
+          setError(err instanceof ApiError ? err.message : t("orders.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -60,7 +64,7 @@ export default function AdminOrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, [status, page]);
+  }, [status, page, t]);
 
   function handleStatusChange(value: string) {
     setStatus(value ? (value as OrderStatus) : undefined);
@@ -70,40 +74,40 @@ export default function AdminOrdersPage() {
   return (
     <>
       <header className="admin-header">
-        <div className="admin-header__title">Quản lý đơn hàng</div>
+        <div className="admin-header__title">{t("orders.title")}</div>
         <div className="admin-header__avatar">AD</div>
       </header>
 
       <section className="admin-content">
         <div className="admin-toolbar">
           <label htmlFor="admin-orders-status-filter" className="orders-page__filter">
-            Lọc theo trạng thái
+            {t("common.filterByStatus")}
             <select
               id="admin-orders-status-filter"
               value={status ?? ""}
               onChange={(event) => handleStatusChange(event.target.value)}
             >
-              <option value="">Tất cả</option>
+              <option value="">{t("common.all")}</option>
               {ORDER_STATUSES.map((value) => (
                 <option key={value} value={value}>
-                  {formatOrderStatusVi(value)}
+                  {labels.orderStatus(value)}
                 </option>
               ))}
             </select>
           </label>
         </div>
 
-        {isLoading && <LoadingState label="Đang tải đơn hàng..." />}
+        {isLoading && <LoadingState label={t("orders.loading")} />}
         {!isLoading && error && <ErrorState message={error} />}
 
         {!isLoading && !error && (
           <div className="admin-table">
             <div className="admin-table__row admin-table__row--orders admin-table__row--head">
-              <span>Mã đơn hàng</span>
-              <span>Khách hàng</span>
-              <span>Tổng tiền</span>
-              <span>Trạng thái</span>
-              <span>Ngày đặt</span>
+              <span>{t("orders.columns.code")}</span>
+              <span>{t("orders.columns.customer")}</span>
+              <span>{t("orders.columns.total")}</span>
+              <span>{t("orders.columns.status")}</span>
+              <span>{t("orders.columns.createdAt")}</span>
             </div>
             {orders.map((order) => (
               <Link
@@ -116,13 +120,13 @@ export default function AdminOrdersPage() {
                   {order.receiverName}
                   <span className="admin-table__tag"> · {order.receiverPhone}</span>
                 </span>
-                <span className="admin-table__price">{formatPriceVnd(order.totalAmount)}</span>
-                <span className="admin-status-badge">{formatOrderStatusVi(order.status)}</span>
-                <span>{new Date(order.createdAt).toLocaleString("vi-VN")}</span>
+                <span className="admin-table__price">{format.price(order.totalAmount)}</span>
+                <span className="admin-status-badge">{labels.orderStatus(order.status)}</span>
+                <span>{format.dateTime(order.createdAt)}</span>
               </Link>
             ))}
             {orders.length === 0 && (
-              <div className="admin-table__empty">Chưa có đơn hàng nào.</div>
+              <div className="admin-table__empty">{t("orders.empty")}</div>
             )}
           </div>
         )}

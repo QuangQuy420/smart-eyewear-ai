@@ -1,14 +1,20 @@
+import { MESSAGES } from "@/i18n/messages";
 import { getColorSwatch } from "./color";
 
 describe("getColorSwatch", () => {
-  it("returns the known hex value for a recognized color name (case-insensitive)", () => {
-    expect(getColorSwatch("Vàng")).toEqual({ hex: "#C9A24B", isKnown: true });
-    expect(getColorSwatch("vàng")).toEqual({ hex: "#C9A24B", isKnown: true });
+  it("returns the hex value of a known color name (case-insensitive)", () => {
+    expect(getColorSwatch("Rose Gold")).toEqual({ hex: "#B76E79", isKnown: true });
+    expect(getColorSwatch("rose gold")).toEqual({ hex: "#B76E79", isKnown: true });
   });
 
-  it("returns a neutral fallback swatch for an unmapped color name", () => {
-    const swatch = getColorSwatch("Rose Quartz");
-    expect(swatch.isKnown).toBe(false);
-    expect(swatch.hex).toBe("#B8B0A2");
+  it("knows every color that has a translation", () => {
+    const unknown = Object.values(MESSAGES.en.labels.color).filter(
+      (name) => !getColorSwatch(name).isKnown,
+    );
+    expect(unknown).toEqual([]);
+  });
+
+  it("returns a neutral swatch for an unknown color name", () => {
+    expect(getColorSwatch("Rose Quartz")).toEqual({ hex: "#B8B0A2", isKnown: false });
   });
 });

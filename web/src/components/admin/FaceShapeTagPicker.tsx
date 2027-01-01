@@ -1,4 +1,6 @@
-import { FACE_SHAPE_TAGS, formatFaceShapeVi } from "@/lib/labels";
+import { useTranslations } from "next-intl";
+import { useLabels } from "@/i18n/useLabels";
+import { FACE_SHAPE_TAGS } from "@/lib/labels";
 import type { FaceShapeTag } from "@/types/product";
 
 interface FaceShapeTagPickerProps {
@@ -6,16 +8,18 @@ interface FaceShapeTagPickerProps {
   onChange: (next: FaceShapeTag[]) => void;
 }
 
-// Toggle-style buttons over all 6 FaceShape values (T19/T21 Q2 — mockup only shows 5, the real
-// picker shows all 6 for consistency with the backend enum).
+// Toggle buttons for all 6 face shapes of the backend enum.
 export function FaceShapeTagPicker({ selected, onChange }: FaceShapeTagPickerProps) {
+  const t = useTranslations("admin");
+  const labels = useLabels();
+
   function toggle(tag: FaceShapeTag) {
     const isSelected = selected.includes(tag);
     onChange(isSelected ? selected.filter((t) => t !== tag) : [...selected, tag]);
   }
 
   return (
-    <div className="admin-face-shape-tags" role="group" aria-label="Phù hợp với dáng mặt">
+    <div className="admin-face-shape-tags" role="group" aria-label={t("productForm.faceShapes")}>
       {FACE_SHAPE_TAGS.map((tag) => {
         const isSelected = selected.includes(tag);
         return (
@@ -26,7 +30,7 @@ export function FaceShapeTagPicker({ selected, onChange }: FaceShapeTagPickerPro
             aria-pressed={isSelected}
             onClick={() => toggle(tag)}
           >
-            {formatFaceShapeVi(tag)}
+            {labels.faceShape(tag)}
           </button>
         );
       })}

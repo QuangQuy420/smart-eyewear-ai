@@ -1,7 +1,7 @@
 import type { Brand, FaceShapeTag, FrameShape, GenderTarget, ProductImage } from "./product";
 
 // Mirrors recommendation-service's Pydantic schemas (app/schemas/recommend.py) field-for-field
-// (camelCase), same convention as src/types/product.ts mirroring product-service's DTOs.
+// (camelCase).
 // Note: recommendation-service deliberately has no `color` filter yet (color lives per-variant,
 // one level deeper than what this endpoint filters on) — don't add it here without also touching
 // recommendation-service.
@@ -32,7 +32,7 @@ export interface RecommendedProduct {
   preferenceScore: number;
   faceFitScore: number;
   finalScore: number;
-  // Vietnamese "why recommended" reasons, at most 2.
+  // Why the product is recommended, in the user's language; at most 2.
   reasons: string[];
 }
 

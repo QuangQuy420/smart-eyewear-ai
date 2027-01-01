@@ -1,10 +1,10 @@
 import { canOpenAdminPath, defaultAdminPath, visibleAdminPages } from "./admin-access";
 
-// A role not named ADMIN that only manages products (AC7).
+// A role not named ADMIN that only manages products.
 const productManager = ["product:manage"];
 
-describe("admin-access (AC7)", () => {
-  it("opens the pages (and sub-routes) whose permissions the user holds, and refuses the rest (AC7)", () => {
+describe("admin-access", () => {
+  it("opens the pages (and sub-routes) whose permissions the user holds, and refuses the rest", () => {
     expect(canOpenAdminPath(productManager, "/admin")).toBe(true);
     expect(canOpenAdminPath(productManager, "/admin/products")).toBe(true);
     expect(canOpenAdminPath(productManager, "/admin/products/p1/edit")).toBe(true);
@@ -15,12 +15,12 @@ describe("admin-access (AC7)", () => {
     expect(canOpenAdminPath(productManager, "/admin/brands")).toBe(false);
   });
 
-  it("requires every listed permission for a page (users needs user:manage-roles and role:manage) (AC7)", () => {
+  it("requires every listed permission for a page (users needs user:manage-roles and role:manage)", () => {
     expect(canOpenAdminPath(["user:manage-roles"], "/admin/users")).toBe(false);
     expect(canOpenAdminPath(["user:manage-roles", "role:manage"], "/admin/users")).toBe(true);
   });
 
-  it("shows only the allowed sidebar pages and picks the first non-dashboard page as default (AC7)", () => {
+  it("shows only the allowed sidebar pages and picks the first non-dashboard page as default", () => {
     expect(visibleAdminPages(productManager).map((page) => page.href)).toEqual([
       "/admin",
       "/admin/products",
@@ -30,7 +30,7 @@ describe("admin-access (AC7)", () => {
     expect(defaultAdminPath(["order:manage"])).toBe("/admin/orders");
   });
 
-  it("refuses every admin path for a user without admin permissions (AC7)", () => {
+  it("refuses every admin path for a user without admin permissions", () => {
     const customer = ["review:create"];
 
     expect(canOpenAdminPath(customer, "/admin")).toBe(false);

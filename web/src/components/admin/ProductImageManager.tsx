@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   ApiError,
@@ -7,6 +8,7 @@ import {
   setProductImageThumbnail,
   uploadProductImage,
 } from "@/lib/api";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { getAccessToken } from "@/lib/auth/session";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
 import type { ProductImage } from "@/types/product";
@@ -22,9 +24,8 @@ interface ProductImageManagerProps {
   onChange: (next: ProductImage[]) => void;
 }
 
-// Multi-image manager (T23): replaces the old 4-fixed-slot ImageUploadSlot. Renders the current
-// images for one group (append-only, never replaced), each with its own "Đặt làm ảnh đại diện"/
-// "Xoá" actions, plus a multi-file upload input that uploads sequentially and stops client-side
+// Renders the current images of one group (append-only, never replaced), each with its own "set as
+// main image" and "delete" actions, plus a multi-file upload input that uploads sequentially and stops client-side
 // once `maxCount` is reached. Disabled until `productId` exists — uploads attach to an existing
 // product/variant, a brand-new one has no id yet.
 export function ProductImageManager({
@@ -34,10 +35,11 @@ export function ProductImageManager({
   maxCount,
   onChange,
 }: ProductImageManagerProps) {
+  const t = useTranslations("admin");
   const [imageList, setImageList] = useState<ProductImage[]>(images);
   const [isUploading, setIsUploading] = useState(false);
   const [busyImageId, setBusyImageId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedState<string | null>(null);
   // Next upload is the product's try-on PNG (kind=TRY_ON). Only offered for the base product's
   // group — the try-on image is product-level (at most one per product, see product-service).
   const [isTryOnUpload, setIsTryOnUpload] = useState(false);
@@ -52,7 +54,7 @@ export function ProductImageManager({
 
     const token = getAccessToken();
     if (!token) {
-      setError("Vui lòng đăng nhập lại.");
+      setError(t("common.loginRequired"));
       return;
     }
 
@@ -90,10 +92,10 @@ export function ProductImageManager({
       }
       setIsTryOnUpload(false);
       if (blocked) {
-        setError(`Đã đạt số lượng ảnh tối đa (${maxCount} ảnh) cho mục này, không thể tải thêm.`);
+        setError(t("productImages.limitBlocked", { max: maxCount }));
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Tải ảnh lên thất bại.");
+      setError(err instanceof ApiError ? err.message : t("productImages.uploadFailed"));
     } finally {
       setIsUploading(false);
     }
@@ -103,7 +105,7 @@ export function ProductImageManager({
     if (!productId) return;
     const token = getAccessToken();
     if (!token) {
-      setError("Vui lòng đăng nhập lại.");
+      setError(t("common.loginRequired"));
       return;
     }
 
@@ -117,7 +119,7 @@ export function ProductImageManager({
         return next;
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể đặt ảnh đại diện.");
+      setError(err instanceof ApiError ? err.message : t("productImages.setThumbnailFailed"));
     } finally {
       setBusyImageId(null);
     }
@@ -127,7 +129,7 @@ export function ProductImageManager({
     if (!productId) return;
     const token = getAccessToken();
     if (!token) {
-      setError("Vui lòng đăng nhập lại.");
+      setError(t("common.loginRequired"));
       return;
     }
 
@@ -141,7 +143,7 @@ export function ProductImageManager({
         return next;
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể xoá ảnh.");
+      setError(err instanceof ApiError ? err.message : t("productImages.deleteFailed"));
     } finally {
       setBusyImageId(null);
     }
@@ -155,16 +157,16 @@ export function ProductImageManager({
             <li key={image.id} className="product-image-manager__item">
               <ImageWithFallback
                 src={image.imageUrl}
-                alt="Ảnh sản phẩm"
+                alt={t("productImages.alt")}
                 className="product-image-manager__image"
                 placeholderClassName="product-image-manager__image product-image-manager__image--placeholder"
               />
               {image.isThumbnail && (
-                <span className="product-image-manager__badge">Ảnh đại diện</span>
+                <span className="product-image-manager__badge">{t("productImages.thumbnail")}</span>
               )}
               {image.kind === "TRY_ON" && (
                 <span className="product-image-manager__badge product-image-manager__badge--try-on">
-                  Thử kính
+                  {t("productImages.tryOn")}
                 </span>
               )}
               <div className="product-image-manager__actions">
@@ -174,7 +176,7 @@ export function ProductImageManager({
                   onClick={() => handleSetThumbnail(image.id)}
                   disabled={image.isThumbnail || busyImageId === image.id}
                 >
-                  Đặt làm ảnh đại diện
+                  {t("productImages.setThumbnail")}
                 </button>
                 <button
                   type="button"
@@ -182,7 +184,7 @@ export function ProductImageManager({
                   onClick={() => handleDelete(image.id)}
                   disabled={busyImageId === image.id}
                 >
-                  Xoá
+                  {t("productImages.delete")}
                 </button>
               </div>
             </li>
@@ -198,7 +200,7 @@ export function ProductImageManager({
             disabled={!productId || isUploading || isFull}
             onChange={(event) => setIsTryOnUpload(event.target.checked)}
           />
-          Ảnh thử kính (PNG nền trong suốt)
+          {t("productImages.tryOnUpload")}
         </label>
       )}
 
@@ -207,18 +209,18 @@ export function ProductImageManager({
           !productId || isUploading || isFull ? " product-image-manager__upload--disabled" : ""
         }`}
       >
-        <span>{isUploading ? "Đang tải lên…" : "Tải ảnh lên"}</span>
+        <span>{isUploading ? t("productImages.uploading") : t("productImages.upload")}</span>
         <input
           type="file"
           accept={isTryOnUpload ? "image/png" : "image/jpeg,image/png,image/webp"}
           multiple={!isTryOnUpload}
           disabled={!productId || isUploading || isFull}
           onChange={handleFileChange}
-          aria-label="Tải ảnh lên"
+          aria-label={t("productImages.upload")}
         />
       </label>
       {isFull && (
-        <p className="admin-table__tag">Đã đạt số lượng ảnh tối đa ({maxCount} ảnh).</p>
+        <p className="admin-table__tag">{t("productImages.limitReached", { max: maxCount })}</p>
       )}
       {error && <p className="field-error">{error}</p>}
     </div>

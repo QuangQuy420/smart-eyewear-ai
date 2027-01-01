@@ -1,22 +1,20 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { CHAT_MAX_LENGTH, useChat } from "@/hooks/useChat";
 import { ChatProductCard } from "./ChatProductCard";
 
-const QUICK_PROMPTS = [
-  "Mặt tròn nên đeo gọng kính nào?",
-  "Gợi ý gọng kính nam dưới 1 triệu",
-  "Gọng kính nữ thanh lịch để đi làm",
-];
+const QUICK_PROMPTS = ["roundFace", "menBudget", "womenOffice"] as const;
 
 // Panel width breakpoint where the open panel covers the whole screen (matches globals.css).
 const FULL_SCREEN_QUERY = "(max-width: 640px)";
 
-// AC1: floating chat button (bottom-right of every shop page) + AI consultant panel. Mounted once
+// Floating chat button (bottom-right of every shop page) + AI consultant panel. Mounted once
 // in the (shop) layout, so the conversation also stays in memory across in-tab navigation; the
-// history itself lives in sessionStorage via useChat (AC5).
+// history itself lives in sessionStorage via useChat.
 export function ChatWidget() {
+  const t = useTranslations("shop.chat");
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const { messages, isSending, error, send, reset } = useChat();
@@ -82,17 +80,17 @@ export function ChatWidget() {
             </span>
             <div className="chat-panel__heading">
               <h2 id="chat-panel-title" className="chat-panel__title">
-                Trợ lý tư vấn AI
+                {t("title")}
               </h2>
-              <p className="chat-panel__subtitle">Gợi ý gọng kính hợp với bạn</p>
+              <p className="chat-panel__subtitle">{t("subtitle")}</p>
             </div>
             <button
               type="button"
               className="chat-panel__icon-button"
               onClick={reset}
               disabled={messages.length === 0 && !error}
-              aria-label="Bắt đầu cuộc trò chuyện mới"
-              title="Cuộc trò chuyện mới"
+              aria-label={t("startNewChat")}
+              title={t("newChat")}
             >
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 12a9 9 0 1 0 3-6.7" />
@@ -103,8 +101,8 @@ export function ChatWidget() {
               type="button"
               className="chat-panel__icon-button"
               onClick={() => setOpen(false)}
-              aria-label="Đóng hộp chat"
-              title="Đóng"
+              aria-label={t("close")}
+              title={t("close")}
             >
               <CloseIcon />
             </button>
@@ -112,10 +110,7 @@ export function ChatWidget() {
 
           <div className="chat-panel__messages" ref={listRef} aria-live="polite">
             <div className="chat-message chat-message--assistant">
-              <p className="chat-message__bubble">
-                Xin chào! Mình là trợ lý tư vấn của Smart Eyewear. Hãy cho mình biết dáng khuôn
-                mặt, phong cách hoặc ngân sách của bạn, mình sẽ gợi ý gọng kính phù hợp.
-              </p>
+              <p className="chat-message__bubble">{t("greeting")}</p>
             </div>
 
             {messages.length === 0 && (
@@ -125,10 +120,10 @@ export function ChatWidget() {
                     key={prompt}
                     type="button"
                     className="chat-panel__prompt"
-                    onClick={() => submit(prompt)}
+                    onClick={() => submit(t(`prompts.${prompt}`))}
                     disabled={isSending}
                   >
-                    {prompt}
+                    {t(`prompts.${prompt}`)}
                   </button>
                 ))}
               </div>
@@ -162,7 +157,7 @@ export function ChatWidget() {
                   <span className="chat-typing__dot" />
                   <span className="chat-typing__dot" />
                   <span className="chat-typing__dot" />
-                  <span className="chat-typing__label">Trợ lý đang trả lời...</span>
+                  <span className="chat-typing__label">{t("typing")}</span>
                 </span>
               </div>
             )}
@@ -183,14 +178,14 @@ export function ChatWidget() {
               onKeyDown={handleKeyDown}
               maxLength={CHAT_MAX_LENGTH}
               rows={1}
-              placeholder="Nhập câu hỏi của bạn..."
-              aria-label="Tin nhắn gửi trợ lý tư vấn"
+              placeholder={t("placeholder")}
+              aria-label={t("inputLabel")}
             />
             <button
               type="submit"
               className="chat-panel__send"
               disabled={isSending || !draft.trim()}
-              aria-label="Gửi tin nhắn"
+              aria-label={t("send")}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M22 2 11 13" />
@@ -198,9 +193,7 @@ export function ChatWidget() {
               </svg>
             </button>
           </form>
-          <p className="chat-panel__note">
-            AI có thể trả lời chưa chính xác. Đừng nhập thông tin cá nhân nhạy cảm.
-          </p>
+          <p className="chat-panel__note">{t("note")}</p>
         </div>
       )}
 
@@ -210,7 +203,7 @@ export function ChatWidget() {
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
         aria-controls="chat-panel"
-        aria-label={open ? "Đóng trợ lý tư vấn" : "Mở trợ lý tư vấn AI"}
+        aria-label={t(open ? "closeAssistant" : "open")}
       >
         {open ? <CloseIcon /> : <ChatIcon />}
       </button>

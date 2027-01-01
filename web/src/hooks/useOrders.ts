@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, getOrders } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import type { PageMeta, Paginated } from "@/types/api";
@@ -17,6 +18,7 @@ interface UseOrdersResult {
 // Order history is always for the logged-in user — reads the access token itself, same as
 // useCart. See useProducts.ts for the state/effect/cancellation pattern this mirrors.
 export function useOrders(params: GetOrdersParams): UseOrdersResult {
+  const t = useStableTranslator();
   const [response, setResponse] = useState<Paginated<OrderSummary> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function useOrders(params: GetOrdersParams): UseOrdersResult {
     if (!token) {
       setResponse(null);
       setIsLoading(false);
-      setError("Bạn cần đăng nhập để xem lịch sử đơn hàng.");
+      setError(t("shop.orders.logInRequired"));
       return;
     }
 
@@ -38,7 +40,7 @@ export function useOrders(params: GetOrdersParams): UseOrdersResult {
       const result = await getOrders(token, { status, page, limit });
       setResponse(result);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể tải danh sách đơn hàng.");
+      setError(err instanceof ApiError ? err.message : t("shop.orders.loadFailed"));
     } finally {
       setIsLoading(false);
     }
@@ -53,7 +55,7 @@ export function useOrders(params: GetOrdersParams): UseOrdersResult {
         if (!cancelled) {
           setResponse(null);
           setIsLoading(false);
-          setError("Bạn cần đăng nhập để xem lịch sử đơn hàng.");
+          setError(t("shop.orders.logInRequired"));
         }
         return;
       }
@@ -65,7 +67,7 @@ export function useOrders(params: GetOrdersParams): UseOrdersResult {
         if (!cancelled) setResponse(result);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải danh sách đơn hàng.");
+          setError(err instanceof ApiError ? err.message : t("shop.orders.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -77,7 +79,7 @@ export function useOrders(params: GetOrdersParams): UseOrdersResult {
     return () => {
       cancelled = true;
     };
-  }, [status, page, limit]);
+  }, [status, page, limit, t]);
 
   return {
     orders: response?.data ?? [],

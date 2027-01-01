@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useCallback, useState, type ReactNode } from "react";
 import {
@@ -10,19 +11,20 @@ import {
 } from "@/lib/api";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
-import { formatCount, formatMetric } from "@/components/admin/charts/chart-utils";
+import { labelOr } from "@/components/admin/admin-labels";
+import { useChartFormatters } from "@/components/admin/charts/useChartFormatters";
 import {
-  PREFERENCE_NORM_LABELS_VI,
   StatTile,
   canActivateModel,
-  formatDateTimeVi,
-  formatWeightVi,
+  formatModelTime,
+  formatWeight,
   modelModeNotice,
   useActivateModelVersion,
   useModelInfo,
 } from "@/components/admin/AiModelsPage";
 import { ModelReportImage } from "@/components/admin/ModelReportImage";
-import { FACE_SHAPE_LABELS_VI } from "@/lib/labels";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
 import type { FaceShapeTag } from "@/types/product";
 import type {
   AiModelKind,
@@ -40,35 +42,7 @@ interface AiModelDetailPageProps {
   version: string;
 }
 
-const MODEL_TITLES_VI: Record<AiModelKind, string> = {
-  "face-shape": "Nhận diện dáng mặt",
-  preference: "Gợi ý sản phẩm (PreferenceScore)",
-};
-
 const DATA_SPLITS: DataSplit[] = ["train", "val", "test"];
-
-const DATA_SPLIT_LABELS_VI: Record<DataSplit, string> = {
-  train: "Huấn luyện (train)",
-  val: "Kiểm định (val)",
-  test: "Kiểm tra (test)",
-};
-
-// Method names of the face-shape comparison table; ML rows keep the name from the report.
-const FACE_METHOD_LABELS_VI: Record<string, string> = {
-  rule_v0: "Luật ngưỡng cũ (rule v0)",
-  rule_v1_literature: "Luật ngưỡng v1 (ngưỡng theo tài liệu)",
-  rule_v1_fitted: "Luật ngưỡng v1 (ngưỡng học từ dữ liệu)",
-};
-
-// Model keys of preference_results.json → display names.
-const PREFERENCE_MODEL_LABELS_VI: Record<string, string> = {
-  popularity: "Độ phổ biến",
-  content: "Theo nội dung (content-based)",
-  lr: "Logistic Regression",
-  rf: "Random Forest",
-  xgb: "XGBoost (phân loại)",
-  xgbrank: "XGBoost ranker",
-};
 
 const PREFERENCE_TEST_ROWS: { label: string; at5: PreferenceTestMetricKey; at10: PreferenceTestMetricKey }[] = [
   { label: "NDCG", at5: "ndcgAt5", at10: "ndcgAt10" },
@@ -77,67 +51,79 @@ const PREFERENCE_TEST_ROWS: { label: string; at5: PreferenceTestMetricKey; at10:
   { label: "Recall", at5: "recallAt5", at10: "recallAt10" },
 ];
 
-// Image groups of the report, by file-name prefix; anything else lands in "Hình khác".
-const IMAGE_GROUPS: Record<AiModelKind, { title: string; test: (name: string) => boolean }[]> = {
+type ImageGroupKey = "confusion" | "calibration" | "evaluation" | "hybrid" | "other";
+
+// Image groups of the report, by file-name prefix; anything else lands in "other".
+const IMAGE_GROUPS: Record<
+  AiModelKind,
+  { key: ImageGroupKey; test: (name: string) => boolean }[]
+> = {
   "face-shape": [
-    { title: "Ma trận nhầm lẫn", test: (name) => name.startsWith("confusion_") },
-    { title: "Hiệu chỉnh xác suất", test: (name) => name.startsWith("calibration_") },
+    { key: "confusion", test: (name) => name.startsWith("confusion_") },
+    { key: "calibration", test: (name) => name.startsWith("calibration_") },
   ],
   preference: [
-    { title: "Đánh giá mô hình", test: (name) => !name.startsWith("hybrid_") },
-    { title: "Nghiên cứu hệ số α/β", test: (name) => name.startsWith("hybrid_") },
+    { key: "evaluation", test: (name) => !name.startsWith("hybrid_") },
+    { key: "hybrid", test: (name) => name.startsWith("hybrid_") },
   ],
 };
 
-// `selection` of the face card: which score picked the exported model. Unknown values as is.
-const SELECTION_LABELS_VI: Record<string, string> = {
-  calibrated_cv: "Điểm kiểm định chéo sau hiệu chỉnh",
-};
+// Values of the model card and report in the current language; "—" for a missing value.
+function useDetailFormatters() {
+  const t = useTranslations("admin");
+  const labels = useLabels();
+  const format = useFormatters();
+  const { count, metric } = useChartFormatters();
 
-function formatSelectionVi(selection: string | null): string {
-  if (!selection) return "—";
-  return SELECTION_LABELS_VI[selection] ?? selection;
-}
-
-function faceShapeLabel(shape: string): string {
-  const label = FACE_SHAPE_LABELS_VI[shape as FaceShapeTag];
-  return label ? `${label} (${shape})` : shape;
-}
-
-function formatCountOrDash(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
-  return formatCount(value);
-}
-
-// 0.2354 [0.2203 – 0.2500]; the interval is left out when the service has none.
-function formatMetricWithCi(metric: MetricWithCi | null | undefined): string {
-  if (!metric) return "—";
-  const mean = formatMetric(metric.mean);
-  if (metric.ciLow === null || metric.ciHigh === null) return mean;
-  return `${mean} [${formatMetric(metric.ciLow)} – ${formatMetric(metric.ciHigh)}]`;
-}
-
-function formatParamValue(value: unknown): string {
-  if (value === null || value === undefined) return "—";
-  if (typeof value === "number") return value.toLocaleString("vi-VN", { maximumFractionDigits: 4 });
-  if (typeof value === "boolean") return value ? "Có" : "Không";
-  if (typeof value === "string") return value;
-  return JSON.stringify(value);
-}
-
-function formatSizeMb(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return "—";
-  return `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} MB`;
+  return {
+    count,
+    metric,
+    weight: (value: number) => formatWeight(format, value),
+    time: (value: string | null) => formatModelTime(format, value),
+    countOrDash: (value: number | null | undefined) =>
+      value === null || value === undefined || !Number.isFinite(value) ? "—" : count(value),
+    // 0.235 [0.220 – 0.250]; the interval is left out when the service has none.
+    metricWithCi: (value: MetricWithCi | null | undefined) => {
+      if (!value) return "—";
+      const mean = metric(value.mean);
+      if (value.ciLow === null || value.ciHigh === null) return mean;
+      return `${mean} [${metric(value.ciLow)} – ${metric(value.ciHigh)}]`;
+    },
+    param: (value: unknown): string => {
+      if (value === null || value === undefined) return "—";
+      if (typeof value === "number") return format.number(value, { maximumFractionDigits: 4 });
+      if (typeof value === "boolean") return t(value ? "aiModelDetail.yes" : "aiModelDetail.no");
+      if (typeof value === "string") return value;
+      return JSON.stringify(value);
+    },
+    sizeMb: (value: number | null) =>
+      value === null || !Number.isFinite(value)
+        ? "—"
+        : `${format.number(value, { maximumFractionDigits: 2 })} MB`,
+    // "Oval (OVAL)"; a class the web does not know is shown once, as it is.
+    faceShape: (shape: string) => {
+      const label = labels.faceShape(shape);
+      return label === shape ? shape : `${label} (${shape})`;
+    },
+    // `selection` of the face card: which score picked the exported model.
+    selection: (selection: string | null) =>
+      selection ? labelOr(t, "aiModelDetail.selectionMethod", selection) : "—",
+    faceMethod: (algo: string, name: string | null) =>
+      // ML rows keep the name from the report.
+      labelOr(t, "aiModelDetail.faceMethod", algo, name ?? algo),
+    preferenceModel: (key: string) => labelOr(t, "aiModelDetail.preferenceModel", key),
+    preferenceNorm: (norm: string) => labelOr(t, "aiModels.preferenceNorm", norm),
+  };
 }
 
 function groupImages(model: AiModelKind, images: ModelReportImageRef[]) {
   const groups = IMAGE_GROUPS[model].map((group) => ({
-    title: group.title,
+    key: group.key,
     images: images.filter((image) => group.test(image.name)),
   }));
   const grouped = new Set(groups.flatMap((group) => group.images.map((image) => image.name)));
   const others = images.filter((image) => !grouped.has(image.name));
-  if (others.length > 0) groups.push({ title: "Hình khác", images: others });
+  if (others.length > 0) groups.push({ key: "other", images: others });
   return groups.filter((group) => group.images.length > 0);
 }
 
@@ -153,13 +139,14 @@ function DetailSection({ title, note, children }: { title: string; note?: string
 
 // Key → value list (best params, calibration, library versions, seeds).
 function ParamList({ values }: { values: Record<string, unknown> | null }) {
+  const { param } = useDetailFormatters();
   const entries = values ? Object.entries(values) : [];
   if (entries.length === 0) return <span>—</span>;
   return (
     <ul className="admin-model-detail__params">
       {entries.map(([key, value]) => (
         <li key={key}>
-          <code>{key}</code> = {formatParamValue(value)}
+          <code>{key}</code> = {param(value)}
         </li>
       ))}
     </ul>
@@ -180,9 +167,10 @@ function InfoList({ rows }: { rows: { label: string; value: ReactNode }[] }) {
 }
 
 function FeatureList({ names }: { names: string[] }) {
+  const t = useTranslations("admin.aiModelDetail");
   return (
     <details className="admin-model-detail__features">
-      <summary>{names.length} đặc trưng</summary>
+      <summary>{t("featureCount", { count: names.length })}</summary>
       <p>
         {names.map((name) => (
           <code key={name}>{name}</code>
@@ -201,14 +189,15 @@ function ReportImages({
   version: string;
   images: ModelReportImageRef[];
 }) {
+  const t = useTranslations("admin.aiModelDetail");
   if (images.length === 0) {
-    return <div className="admin-table__empty">Chưa có hình báo cáo.</div>;
+    return <div className="admin-table__empty">{t("noImages")}</div>;
   }
   return (
     <>
       {groupImages(model, images).map((group) => (
-        <div key={group.title} className="admin-model-report">
-          <h3 className="admin-model-report__title">{group.title}</h3>
+        <div key={group.key} className="admin-model-report">
+          <h3 className="admin-model-report__title">{t(`imageGroup.${group.key}`)}</h3>
           <div className="admin-model-report__grid">
             {group.images.map((image) => (
               <ModelReportImage key={image.name} model={model} version={version} name={image.name} />
@@ -221,57 +210,63 @@ function ReportImages({
 }
 
 function NoReport() {
-  return <div className="admin-table__empty">Chưa có báo cáo</div>;
+  const t = useTranslations("admin.aiModelDetail");
+  return <div className="admin-table__empty">{t("noReport")}</div>;
 }
 
 function BestBadge() {
-  return <span className="admin-status-badge admin-status-badge--active">Phiên bản này</span>;
+  const t = useTranslations("admin.aiModelDetail");
+  return <span className="admin-status-badge admin-status-badge--active">{t("thisVersion")}</span>;
 }
 
 function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
+  const t = useTranslations("admin.aiModelDetail");
+  const tModels = useTranslations("admin.aiModels");
+  const labels = useLabels();
+  const format = useDetailFormatters();
   const { metrics, trainingData, report } = detail;
   const classes = detail.classes ?? [];
 
   return (
     <>
-      <DetailSection title="Thông tin huấn luyện">
+      <DetailSection title={t("training.title")}>
         <div className="admin-stats">
-          <StatTile label="Thuật toán" value={detail.algorithm ?? "—"} />
-          <StatTile label="Ngày huấn luyện" value={formatDateTimeVi(detail.trainedAt)} />
-          <StatTile label="Kích thước model" value={formatSizeMb(detail.modelSizeMb)} />
-          <StatTile label="Lược đồ đặc trưng" value={detail.featureSchemaVersion ?? "—"} />
+          <StatTile label={tModels("algorithm")} value={detail.algorithm ?? "—"} />
+          <StatTile label={tModels("trainingDate")} value={format.time(detail.trainedAt)} />
+          <StatTile label={t("training.modelSize")} value={format.sizeMb(detail.modelSizeMb)} />
+          <StatTile label={t("training.featureSchema")} value={detail.featureSchemaVersion ?? "—"} />
         </div>
         <InfoList
           rows={[
-            { label: "Bộ ước lượng", value: detail.estimator ? <code>{detail.estimator}</code> : "—" },
-            { label: "Tham số tốt nhất", value: <ParamList values={detail.bestParams} /> },
-            { label: "Hiệu chỉnh xác suất", value: <ParamList values={detail.calibration} /> },
-            { label: "Cách chọn model", value: formatSelectionVi(detail.selection) },
-            { label: "Các lớp", value: classes.map(faceShapeLabel).join(", ") || "—" },
-            { label: "Đặc trưng", value: <FeatureList names={detail.featureNames ?? []} /> },
-            { label: "Thư viện", value: <ParamList values={detail.libraryVersions} /> },
-            { label: "Ngày xuất model", value: formatDateTimeVi(detail.createdAt) },
+            { label: t("training.estimator"), value: detail.estimator ? <code>{detail.estimator}</code> : "—" },
+            { label: t("training.bestParams"), value: <ParamList values={detail.bestParams} /> },
+            { label: t("training.calibration"), value: <ParamList values={detail.calibration} /> },
+            { label: t("training.selection"), value: format.selection(detail.selection) },
+            { label: t("training.classes"), value: classes.map(format.faceShape).join(", ") || "—" },
+            { label: t("training.features"), value: <FeatureList names={detail.featureNames ?? []} /> },
+            { label: t("training.libraries"), value: <ParamList values={detail.libraryVersions} /> },
+            { label: t("training.exportedAt"), value: format.time(detail.createdAt) },
           ]}
         />
       </DetailSection>
 
       <DetailSection
-        title="Dữ liệu huấn luyện"
-        note="Dữ liệu được chia theo người: ảnh của cùng một người chỉ nằm trong một tập."
+        title={t("data.title")}
+        note={t("data.splitNote")}
       >
         <div className="admin-stats">
-          <StatTile label="Số ảnh" value={formatCountOrDash(trainingData.nImages)} />
-          <StatTile label="Số người" value={formatCountOrDash(trainingData.nPersons)} />
+          <StatTile label={t("data.images")} value={format.countOrDash(trainingData.nImages)} />
+          <StatTile label={t("data.persons")} value={format.countOrDash(trainingData.nPersons)} />
         </div>
         <div className="admin-model-detail__scroll">
           <div className="admin-table">
             <div className="admin-table__row admin-table__row--model-splits admin-table__row--head">
-              <span>Tập</span>
-              <span>Số người</span>
+              <span>{t("data.set")}</span>
+              <span>{t("data.persons")}</span>
               {classes.map((shape) => (
-                <span key={shape}>{FACE_SHAPE_LABELS_VI[shape as FaceShapeTag] ?? shape}</span>
+                <span key={shape}>{labels.faceShape(shape)}</span>
               ))}
-              <span>Tổng ảnh</span>
+              <span>{t("data.totalImages")}</span>
             </div>
             {DATA_SPLITS.map((split) => {
               const counts = trainingData.counts?.[split] ?? {};
@@ -281,12 +276,12 @@ function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
                   key={split}
                   className="admin-table__row admin-table__row--model-splits admin-table__row--body"
                 >
-                  <span className="admin-table__name">{DATA_SPLIT_LABELS_VI[split]}</span>
-                  <span>{formatCountOrDash(trainingData.personsPerSplit?.[split])}</span>
+                  <span className="admin-table__name">{t(`split.${split}`)}</span>
+                  <span>{format.countOrDash(trainingData.personsPerSplit?.[split])}</span>
                   {classes.map((shape) => (
-                    <span key={shape}>{formatCountOrDash(counts[shape as FaceShapeTag])}</span>
+                    <span key={shape}>{format.countOrDash(counts[shape as FaceShapeTag])}</span>
                   ))}
-                  <span>{formatCount(total)}</span>
+                  <span>{format.count(total)}</span>
                 </div>
               );
             })}
@@ -295,36 +290,36 @@ function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
       </DetailSection>
 
       <DetailSection
-        title="Chỉ số đánh giá"
-        note="Accuracy, Macro-F1 và Brier đo trên tập kiểm tra; CV macro-F1 là điểm kiểm định chéo theo nhóm người trên tập huấn luyện + kiểm định."
+        title={t("metrics.title")}
+        note={t("metrics.faceNote")}
       >
         <div className="admin-stats">
-          <StatTile label="Accuracy" value={formatMetric(metrics.accuracy)} />
-          <StatTile label="Macro-F1" value={formatMetric(metrics.macroF1)} />
-          <StatTile label="Brier (càng thấp càng tốt)" value={formatMetric(metrics.brier)} />
-          <StatTile label="Số ảnh kiểm tra" value={formatCountOrDash(metrics.nTest)} />
+          <StatTile label="Accuracy" value={format.metric(metrics.accuracy)} />
+          <StatTile label="Macro-F1" value={format.metric(metrics.macroF1)} />
+          <StatTile label={t("metrics.brier")} value={format.metric(metrics.brier)} />
+          <StatTile label={t("metrics.testImages")} value={format.countOrDash(metrics.nTest)} />
           <StatTile
-            label={`CV macro-F1 (${metrics.cvFolds ?? "—"} fold)`}
-            value={formatMetric(metrics.cvMacroF1)}
+            label={t("metrics.cvMacroF1", { folds: metrics.cvFolds ?? "—" })}
+            value={format.metric(metrics.cvMacroF1)}
           />
           {metrics.cvMacroF1Calibrated !== null && (
             <StatTile
-              label="CV macro-F1 sau hiệu chỉnh"
-              value={formatMetric(metrics.cvMacroF1Calibrated)}
+              label={t("metrics.cvMacroF1Calibrated")}
+              value={format.metric(metrics.cvMacroF1Calibrated)}
             />
           )}
         </div>
       </DetailSection>
 
-      <DetailSection title="Chỉ số theo dáng mặt" note="Đo trên tập kiểm tra.">
+      <DetailSection title={t("perClass.title")} note={t("perClass.note")}>
         <div className="admin-model-detail__scroll">
           <div className="admin-table">
             <div className="admin-table__row admin-table__row--model-classes admin-table__row--head">
-              <span>Dáng mặt</span>
+              <span>{t("perClass.faceShape")}</span>
               <span>Precision</span>
               <span>Recall</span>
               <span>F1</span>
-              <span>Số ảnh</span>
+              <span>{t("perClass.images")}</span>
             </div>
             {classes.map((shape) => {
               const row = metrics.perClass?.[shape as FaceShapeTag];
@@ -333,11 +328,11 @@ function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
                   key={shape}
                   className="admin-table__row admin-table__row--model-classes admin-table__row--body"
                 >
-                  <span className="admin-table__name">{faceShapeLabel(shape)}</span>
-                  <span>{formatMetric(row?.precision)}</span>
-                  <span>{formatMetric(row?.recall)}</span>
-                  <span>{formatMetric(row?.f1)}</span>
-                  <span>{formatCountOrDash(row?.support)}</span>
+                  <span className="admin-table__name">{format.faceShape(shape)}</span>
+                  <span>{format.metric(row?.precision)}</span>
+                  <span>{format.metric(row?.recall)}</span>
+                  <span>{format.metric(row?.f1)}</span>
+                  <span>{format.countOrDash(row?.support)}</span>
                 </div>
               );
             })}
@@ -346,18 +341,18 @@ function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
       </DetailSection>
 
       <DetailSection
-        title="So sánh các phương pháp"
-        note="Cùng lần chạy, cùng tập kiểm tra. Dòng được tô là phương pháp của phiên bản này."
+        title={t("comparison.methodsTitle")}
+        note={t("comparison.methodsNote")}
       >
         {!report && <NoReport />}
         {report && report.comparison.length === 0 && (
-          <div className="admin-table__empty">Báo cáo không có bảng so sánh.</div>
+          <div className="admin-table__empty">{t("noComparison")}</div>
         )}
         {report && report.comparison.length > 0 && (
           <div className="admin-model-detail__scroll">
             <div className="admin-table">
               <div className="admin-table__row admin-table__row--face-comparison admin-table__row--head">
-                <span>Phương pháp</span>
+                <span>{t("comparison.method")}</span>
                 <span>Accuracy</span>
                 <span>Macro precision</span>
                 <span>Macro recall</span>
@@ -374,16 +369,16 @@ function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
                   }`}
                 >
                   <span className="admin-model-detail__method">
-                    <span className="admin-table__name">{FACE_METHOD_LABELS_VI[row.algo] ?? row.name ?? row.algo}</span>
+                    <span className="admin-table__name">{format.faceMethod(row.algo, row.name)}</span>
                     {row.isBest && <BestBadge />}
                   </span>
-                  <span>{formatMetric(row.accuracy)}</span>
-                  <span>{formatMetric(row.macroPrecision)}</span>
-                  <span>{formatMetric(row.macroRecall)}</span>
-                  <span>{formatMetric(row.macroF1)}</span>
-                  <span>{formatMetric(row.weightedF1)}</span>
-                  <span>{formatMetric(row.cvMacroF1)}</span>
-                  <span>{formatMetric(row.brier)}</span>
+                  <span>{format.metric(row.accuracy)}</span>
+                  <span>{format.metric(row.macroPrecision)}</span>
+                  <span>{format.metric(row.macroRecall)}</span>
+                  <span>{format.metric(row.macroF1)}</span>
+                  <span>{format.metric(row.weightedF1)}</span>
+                  <span>{format.metric(row.cvMacroF1)}</span>
+                  <span>{format.metric(row.brier)}</span>
                 </div>
               ))}
             </div>
@@ -391,7 +386,7 @@ function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
         )}
       </DetailSection>
 
-      <DetailSection title="Hình báo cáo">
+      <DetailSection title={t("reportImages")}>
         {report ? (
           <ReportImages model="face-shape" version={detail.version} images={report.images} />
         ) : (
@@ -403,66 +398,69 @@ function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
 }
 
 function PreferenceDetail({ detail }: { detail: PreferenceModelDetail }) {
+  const t = useTranslations("admin.aiModelDetail");
+  const tModels = useTranslations("admin.aiModels");
+  const format = useDetailFormatters();
   const { metrics, trainingData, ranking, report } = detail;
 
   return (
     <>
       <DetailSection
-        title="Thông tin huấn luyện"
-        note="Model gợi ý không lưu thời điểm huấn luyện riêng, nên ngày huấn luyện là ngày xuất model."
+        title={t("training.title")}
+        note={t("training.preferenceNote")}
       >
         <div className="admin-stats">
-          <StatTile label="Thuật toán" value={detail.algorithm ?? "—"} />
-          <StatTile label="Ngày huấn luyện" value={formatDateTimeVi(detail.trainedAt)} />
-          <StatTile label="Kích thước model" value={formatSizeMb(detail.modelSizeMb)} />
-          <StatTile label="Lược đồ đặc trưng" value={detail.featureSchemaVersion ?? "—"} />
+          <StatTile label={tModels("algorithm")} value={detail.algorithm ?? "—"} />
+          <StatTile label={tModels("trainingDate")} value={format.time(detail.trainedAt)} />
+          <StatTile label={t("training.modelSize")} value={format.sizeMb(detail.modelSizeMb)} />
+          <StatTile label={t("training.featureSchema")} value={detail.featureSchemaVersion ?? "—"} />
         </div>
         <InfoList
           rows={[
-            { label: "Mục tiêu huấn luyện", value: detail.objective ? <code>{detail.objective}</code> : "—" },
-            { label: "Nhãn", value: detail.labelDefinition ?? "—" },
-            { label: "Tham số tốt nhất", value: <ParamList values={detail.bestParams} /> },
-            { label: "Hiệu chỉnh xác suất", value: <ParamList values={detail.calibration} /> },
-            { label: "Đặc trưng", value: <FeatureList names={detail.featureNames} /> },
+            { label: t("training.objective"), value: detail.objective ? <code>{detail.objective}</code> : "—" },
+            { label: t("training.labelDefinition"), value: detail.labelDefinition ?? "—" },
+            { label: t("training.bestParams"), value: <ParamList values={detail.bestParams} /> },
+            { label: t("training.calibration"), value: <ParamList values={detail.calibration} /> },
+            { label: t("training.features"), value: <FeatureList names={detail.featureNames} /> },
             {
-              label: "Dùng đặc trưng dáng mặt",
-              value: formatParamValue(detail.usesFaceShapeFeatures),
+              label: t("training.usesFaceShape"),
+              value: format.param(detail.usesFaceShapeFeatures),
             },
             {
-              label: "Ngưỡng phân khúc giá (₫)",
-              value: detail.priceBandEdges.map((edge) => formatCount(edge)).join(" · ") || "—",
+              label: t("training.priceBands"),
+              value: detail.priceBandEdges.map((edge) => format.count(edge)).join(" · ") || "—",
             },
-            { label: "Thư viện", value: <ParamList values={detail.libraryVersions} /> },
+            { label: t("training.libraries"), value: <ParamList values={detail.libraryVersions} /> },
           ]}
         />
       </DetailSection>
 
-      <DetailSection title="Dữ liệu huấn luyện">
+      <DetailSection title={t("data.title")}>
         <div className="admin-stats">
-          <StatTile label="Nguồn dữ liệu" value={trainingData.source ?? "—"} />
-          <StatTile label="Số người dùng" value={formatCountOrDash(trainingData.users)} />
-          <StatTile label="Số sản phẩm" value={formatCountOrDash(trainingData.items)} />
-          <StatTile label="Số event" value={formatCountOrDash(trainingData.events)} />
-          <StatTile label="Nguồn catalog" value={trainingData.catalogSource ?? "—"} />
+          <StatTile label={t("data.source")} value={trainingData.source ?? "—"} />
+          <StatTile label={t("data.users")} value={format.countOrDash(trainingData.users)} />
+          <StatTile label={t("data.products")} value={format.countOrDash(trainingData.items)} />
+          <StatTile label={t("data.events")} value={format.countOrDash(trainingData.events)} />
+          <StatTile label={t("data.catalogSource")} value={trainingData.catalogSource ?? "—"} />
         </div>
-        <InfoList rows={[{ label: "Seed", value: <ParamList values={trainingData.seeds} /> }]} />
+        <InfoList rows={[{ label: t("data.seed"), value: <ParamList values={trainingData.seeds} /> }]} />
       </DetailSection>
 
       <DetailSection
-        title="Chỉ số đánh giá"
-        note="Đo trên tập kiểm tra; trong ngoặc là khoảng tin cậy 95% (bootstrap theo người dùng)."
+        title={t("metrics.title")}
+        note={t("metrics.preferenceNote")}
       >
         <div className="admin-stats">
-          <StatTile label="NDCG@10 (val)" value={formatMetric(metrics.valNdcgAt10)} />
-          <StatTile label="Brier (val)" value={formatMetric(metrics.brierVal)} />
-          <StatTile label="Brier (test)" value={formatMetric(metrics.brierTest)} />
-          <StatTile label="Số người dùng kiểm tra" value={formatCountOrDash(metrics.nUsers)} />
-          <StatTile label="Coverage@10" value={formatMetric(metrics.coverageAt10)} />
+          <StatTile label="NDCG@10 (val)" value={format.metric(metrics.valNdcgAt10)} />
+          <StatTile label="Brier (val)" value={format.metric(metrics.brierVal)} />
+          <StatTile label="Brier (test)" value={format.metric(metrics.brierTest)} />
+          <StatTile label={t("metrics.testUsers")} value={format.countOrDash(metrics.nUsers)} />
+          <StatTile label="Coverage@10" value={format.metric(metrics.coverageAt10)} />
         </div>
         <div className="admin-model-detail__scroll">
           <div className="admin-table">
             <div className="admin-table__row admin-table__row--model-ranking admin-table__row--head">
-              <span>Chỉ số</span>
+              <span>{t("metrics.metric")}</span>
               <span>@5</span>
               <span>@10</span>
             </div>
@@ -472,8 +470,8 @@ function PreferenceDetail({ detail }: { detail: PreferenceModelDetail }) {
                 className="admin-table__row admin-table__row--model-ranking admin-table__row--body"
               >
                 <span className="admin-table__name">{row.label}</span>
-                <span>{formatMetricWithCi(metrics.test?.[row.at5])}</span>
-                <span>{formatMetricWithCi(metrics.test?.[row.at10])}</span>
+                <span>{format.metricWithCi(metrics.test?.[row.at5])}</span>
+                <span>{format.metricWithCi(metrics.test?.[row.at10])}</span>
               </div>
             ))}
           </div>
@@ -481,32 +479,32 @@ function PreferenceDetail({ detail }: { detail: PreferenceModelDetail }) {
       </DetailSection>
 
       <DetailSection
-        title="Cấu hình xếp hạng hiện tại"
-        note="FinalScore = α · PreferenceScore + β · FaceFit — cấu hình của service, dùng chung cho mọi phiên bản."
+        title={t("ranking.title")}
+        note={t("ranking.note")}
       >
         <div className="admin-stats">
-          <StatTile label="Hệ số α" value={formatWeightVi(ranking.alpha)} />
-          <StatTile label="Hệ số β" value={formatWeightVi(ranking.beta)} />
+          <StatTile label={tModels("alpha")} value={format.weight(ranking.alpha)} />
+          <StatTile label={tModels("beta")} value={format.weight(ranking.beta)} />
           <StatTile
-            label="Chuẩn hoá PreferenceScore"
-            value={PREFERENCE_NORM_LABELS_VI[ranking.preferenceNorm] ?? ranking.preferenceNorm}
+            label={tModels("normalization")}
+            value={format.preferenceNorm(ranking.preferenceNorm)}
           />
         </div>
       </DetailSection>
 
       <DetailSection
-        title="So sánh các mô hình"
-        note="Cùng tập kiểm tra, mọi người dùng. Dòng được tô là mô hình của phiên bản này."
+        title={t("comparison.modelsTitle")}
+        note={t("comparison.modelsNote")}
       >
         {!report && <NoReport />}
         {report && report.comparison.length === 0 && (
-          <div className="admin-table__empty">Báo cáo không có bảng so sánh.</div>
+          <div className="admin-table__empty">{t("noComparison")}</div>
         )}
         {report && report.comparison.length > 0 && (
           <div className="admin-model-detail__scroll">
             <div className="admin-table">
               <div className="admin-table__row admin-table__row--preference-comparison admin-table__row--head">
-                <span>Mô hình</span>
+                <span>{t("comparison.model")}</span>
                 <span>NDCG@10 (val)</span>
                 <span>NDCG@10 (test)</span>
                 <span>HitRate@10 (test)</span>
@@ -519,12 +517,12 @@ function PreferenceDetail({ detail }: { detail: PreferenceModelDetail }) {
                   }`}
                 >
                   <span className="admin-model-detail__method">
-                    <span className="admin-table__name">{PREFERENCE_MODEL_LABELS_VI[row.key] ?? row.key}</span>
+                    <span className="admin-table__name">{format.preferenceModel(row.key)}</span>
                     {row.isBest && <BestBadge />}
                   </span>
-                  <span>{formatMetric(row.valNdcgAt10)}</span>
-                  <span>{formatMetricWithCi(row.ndcgAt10)}</span>
-                  <span>{formatMetricWithCi(row.hitRateAt10)}</span>
+                  <span>{format.metric(row.valNdcgAt10)}</span>
+                  <span>{format.metricWithCi(row.ndcgAt10)}</span>
+                  <span>{format.metricWithCi(row.hitRateAt10)}</span>
                 </div>
               ))}
             </div>
@@ -532,7 +530,7 @@ function PreferenceDetail({ detail }: { detail: PreferenceModelDetail }) {
         )}
       </DetailSection>
 
-      <DetailSection title="Hình báo cáo">
+      <DetailSection title={t("reportImages")}>
         {report ? (
           <ReportImages model="preference" version={detail.version} images={report.images} />
         ) : (
@@ -543,12 +541,13 @@ function PreferenceDetail({ detail }: { detail: PreferenceModelDetail }) {
   );
 }
 
-// Model-version detail (plan 2026-11-30-admin-ai-model-versions, T23, AC4-AC11/AC20) — training
-// info, metrics, comparison table and report images of one version, for presenting the models.
+// Model-version detail: training info, metrics, comparison table and report images of one version, for presenting the models.
 // Loads the version list too: it carries the mode, which decides whether the activate button
 // may show (hidden in face rule mode), and the active version. After a switch only the list is
 // fetched again, so the detail and its report images are not downloaded a second time.
 export function AiModelDetailPage({ model, version }: AiModelDetailPageProps) {
+  const t = useTranslations("admin.aiModelDetail");
+  const tModels = useTranslations("admin.aiModels");
   const [listReloadKey, setListReloadKey] = useState(0);
   const reloadList = useCallback(() => setListReloadKey((key) => key + 1), []);
 
@@ -565,8 +564,8 @@ export function AiModelDetailPage({ model, version }: AiModelDetailPageProps) {
     [model],
   );
 
-  const detail = useModelInfo(fetchDetail, "Không thể tải chi tiết phiên bản.");
-  const list = useModelInfo(fetchList, "Không thể tải danh sách phiên bản.", listReloadKey);
+  const detail = useModelInfo(fetchDetail, t("loadFailed"));
+  const list = useModelInfo(fetchList, tModels("versionsFailed"), listReloadKey);
   const activation = useActivateModelVersion(model, reloadList);
 
   const mode = list.data?.mode ?? null;
@@ -577,7 +576,7 @@ export function AiModelDetailPage({ model, version }: AiModelDetailPageProps) {
   return (
     <>
       <header className="admin-header">
-        <div className="admin-header__title">Chi tiết phiên bản model</div>
+        <div className="admin-header__title">{t("title")}</div>
         <div className="admin-header__avatar">AD</div>
       </header>
 
@@ -586,22 +585,22 @@ export function AiModelDetailPage({ model, version }: AiModelDetailPageProps) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          Về danh sách Model AI
+          {t("backToList")}
         </Link>
 
-        {detail.isLoading && !detail.data && <LoadingState label="Đang tải chi tiết phiên bản..." />}
+        {detail.isLoading && !detail.data && <LoadingState label={t("loading")} />}
         {!detail.isLoading && detail.error && <ErrorState message={detail.error} />}
 
         {detail.data && (
           <>
             <div className="admin-model-detail__header">
               <div>
-                <div className="admin-model-detail__kind">{MODEL_TITLES_VI[model]}</div>
+                <div className="admin-model-detail__kind">{tModels(`kind.${model}`)}</div>
                 <h1 className="admin-model-detail__version">{detail.data.version}</h1>
               </div>
               <div className="admin-model-detail__actions">
                 {isActive && (
-                  <span className="admin-status-badge admin-status-badge--active">Đang dùng</span>
+                  <span className="admin-status-badge admin-status-badge--active">{tModels("inUse")}</span>
                 )}
                 {!isActive && canActivate && (
                   <button
@@ -610,12 +609,14 @@ export function AiModelDetailPage({ model, version }: AiModelDetailPageProps) {
                     disabled={activation.activatingVersion !== null}
                     onClick={() => void activation.activate(version)}
                   >
-                    {activation.activatingVersion === version ? "Đang đổi…" : "Dùng phiên bản này"}
+                    {activation.activatingVersion === version ? tModels("activating") : tModels("activate")}
                   </button>
                 )}
               </div>
             </div>
-            {notice && <p className="admin-model-versions__notice">{notice}</p>}
+            {notice && (
+              <p className="admin-model-versions__notice">{tModels(`modeNotice.${notice}`)}</p>
+            )}
             {list.error && <p className="field-error">{list.error}</p>}
             {activation.error && <p className="field-error">{activation.error}</p>}
             {activation.message && <p role="status">{activation.message}</p>}

@@ -2,7 +2,7 @@
 // acts on the *caller's own* orders via /orders). Everything here acts on ANY order regardless
 // of owner and requires the caller to hold `order:manage`. Calls api-gateway's
 // AdminOrdersController (api-gateway/src/routes/orders.controller.ts, @Controller('api/admin/
-// orders')), which forwards to order-service's /api/v1/admin/orders/* routes. See plan T6/T7/T10.
+// orders')), which forwards to order-service's /api/v1/admin/orders/* routes.
 
 import type {
   AdminOrdersSummary,

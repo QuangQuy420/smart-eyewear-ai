@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
 import { login } from "@/lib/api";
+import { renderWithIntl } from "@/test/intl";
 import { LoginForm } from "./LoginForm";
 
 jest.mock("next/navigation", () => ({
@@ -30,28 +31,28 @@ describe("LoginForm", () => {
 
   it("shows validation errors instead of submitting when fields are invalid", async () => {
     const user = userEvent.setup();
-    render(<LoginForm />);
+    renderWithIntl(<LoginForm />);
 
-    await user.type(screen.getByLabelText(/email hoặc tên đăng nhập/i), " ");
-    await user.type(screen.getByLabelText(/mật khẩu/i), "short");
-    await user.click(screen.getByRole("button", { name: /đăng nhập/i }));
+    await user.type(screen.getByLabelText("Email or username"), " ");
+    await user.type(screen.getByLabelText(/^Password/), "short");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
 
-    expect(screen.getByText(/bắt buộc/i)).toBeInTheDocument();
-    expect(screen.getByText(/ít nhất 8 ký tự/i)).toBeInTheDocument();
+    expect(screen.getByText("Enter your email or username.")).toBeInTheDocument();
+    expect(screen.getByText("The password must have at least 8 characters.")).toBeInTheDocument();
     expect(mockedLogin).not.toHaveBeenCalled();
   });
 
   it("submits valid credentials and redirects on success", async () => {
     mockedLogin.mockResolvedValue({ data: { accessToken: "t" } });
     const user = userEvent.setup();
-    render(<LoginForm />);
+    renderWithIntl(<LoginForm />);
 
-    await user.type(screen.getByLabelText(/email hoặc tên đăng nhập/i), "jane@example.com");
-    await user.type(screen.getByLabelText(/mật khẩu/i), "hunter22");
-    await user.click(screen.getByRole("button", { name: /đăng nhập/i }));
+    await user.type(screen.getByLabelText("Email or username"), "jane@example.com");
+    await user.type(screen.getByLabelText(/^Password/), "hunter22");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
 
     expect(mockedLogin).toHaveBeenCalledWith({ identifier: "jane@example.com", password: "hunter22" });
-    await screen.findByRole("button", { name: /đăng nhập/i });
+    await screen.findByRole("button", { name: "Log in" });
     expect(push).toHaveBeenCalledWith("/");
     expect(refresh).toHaveBeenCalled();
   });
@@ -59,13 +60,24 @@ describe("LoginForm", () => {
   it("shows the error message when the auth call rejects", async () => {
     mockedLogin.mockRejectedValue(new (jest.requireActual("@/lib/api/client").ApiError)("Invalid credentials", 401));
     const user = userEvent.setup();
-    render(<LoginForm />);
+    renderWithIntl(<LoginForm />);
 
-    await user.type(screen.getByLabelText(/email hoặc tên đăng nhập/i), "jane@example.com");
-    await user.type(screen.getByLabelText(/mật khẩu/i), "hunter22");
-    await user.click(screen.getByRole("button", { name: /đăng nhập/i }));
+    await user.type(screen.getByLabelText("Email or username"), "jane@example.com");
+    await user.type(screen.getByLabelText(/^Password/), "hunter22");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid credentials");
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("shows its labels and validation errors in Vietnamese", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<LoginForm />, { locale: "vi" });
+
+    await user.type(screen.getByLabelText("Email hoặc tên đăng nhập"), "jane");
+    await user.type(screen.getByLabelText(/^Mật khẩu/), "short");
+    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+
+    expect(screen.getByText("Mật khẩu phải có ít nhất 8 ký tự.")).toBeInTheDocument();
   });
 });

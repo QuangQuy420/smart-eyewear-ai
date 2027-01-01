@@ -1,5 +1,6 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { waitFor } from "@testing-library/react";
 import { ApiError, getProductById } from "@/lib/api";
+import { renderHookWithIntl } from "@/test/intl";
 import type { Product } from "@/types/product";
 import { useProduct } from "./useProduct";
 
@@ -19,7 +20,7 @@ describe("useProduct", () => {
     const product = { id: "p1", name: "Aviator Classic" } as Product;
     mockedGetProductById.mockResolvedValue(product);
 
-    const { result } = renderHook(() => useProduct("p1"));
+    const { result } = renderHookWithIntl(() => useProduct("p1"));
 
     expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -31,7 +32,7 @@ describe("useProduct", () => {
   it("surfaces a 404 as an error message instead of throwing", async () => {
     mockedGetProductById.mockRejectedValue(new ApiError("Product not found", 404));
 
-    const { result } = renderHook(() => useProduct("missing"));
+    const { result } = renderHookWithIntl(() => useProduct("missing"));
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 

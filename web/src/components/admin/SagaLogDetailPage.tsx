@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, getOrderSagaLogs } from "@/lib/api";
@@ -8,7 +9,8 @@ import { LoadingState } from "@/components/common/LoadingState";
 import { Pagination } from "@/components/common/Pagination";
 import { usePageParam } from "@/hooks/usePageParam";
 import { getAccessToken } from "@/lib/auth/session";
-import { formatSagaLogRowStatusVi, formatSagaLogServiceVi, formatSagaLogStageVi } from "@/lib/labels";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
 import type { OrderSagaLog } from "@/types/saga-log";
 
 const PAGE_SIZE = 20;
@@ -18,21 +20,17 @@ interface SagaLogDetailPageProps {
   date: string;
 }
 
-// Nhật ký xử lý đơn hàng — full saga timeline for one order (T30, FR14/FR18, AC11/AC12/AC13).
-// Rendered as a table (not a bare timeline list) so each row reads as one saga event: which
-// service fired it (sourceService), which service it was addressed to (targetService — for a
-// RECONCILIATION_RESENT row this is also "which service the retry went to"), a plain
-// success/failure status (derived from level), the error reason in its own "Ghi chú" column
-// (errorDetail — only WARN rows ever have one), and how many automatic retry attempts the order
-// had so far (retryCount — only set on RECONCILIATION_RESENT/RECONCILIATION_EXHAUSTED rows, the
-// only stages that are part of the reconciliation retry loop). Oldest first — the API
-// (OrderSagaLogRepository.findByOrderIdOrderByOccurredAtAsc) already returns entries in that
-// order, the client-side sort here is just a defensive guarantee, not a correction.
+// Order processing log, full saga timeline of one order. Each row is one saga event: the service
+// that sent it, the service it was addressed to (for RECONCILIATION_RESENT, where the retry went),
+// success or failure (from `level`), the error reason (`errorDetail`, only on WARN rows) and the
+// number of automatic retries so far (`retryCount`, only on RECONCILIATION_* rows).
 //
-// Note: OrderSagaLogResponse (the API contract) carries no orderCode — so the heading identifies
-// the order by its id (the only identifier this screen has without extra plumbing beyond what
-// the plan scoped).
+// The API returns no order code, so the heading shows the order id. `errorDetail` arrives in the
+// language of the request, so the page loads again when `t` (the language) changes.
 export function SagaLogDetailPage({ orderId, date }: SagaLogDetailPageProps) {
+  const t = useTranslations("admin");
+  const labels = useLabels();
+  const format = useFormatters();
   const [logs, setLogs] = useState<OrderSagaLog[]>([]);
   const [page, setPage] = usePageParam();
   const [totalPages, setTotalPages] = useState(1);
@@ -46,7 +44,7 @@ export function SagaLogDetailPage({ orderId, date }: SagaLogDetailPageProps) {
       const token = getAccessToken();
       if (!token) {
         if (!cancelled) {
-          setError("Vui lòng đăng nhập lại.");
+          setError(t("common.loginRequired"));
           setIsLoading(false);
         }
         return;
@@ -62,7 +60,7 @@ export function SagaLogDetailPage({ orderId, date }: SagaLogDetailPageProps) {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải nhật ký đơn hàng.");
+          setError(err instanceof ApiError ? err.message : t("sagaLogs.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -74,7 +72,7 @@ export function SagaLogDetailPage({ orderId, date }: SagaLogDetailPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [orderId, page]);
+  }, [orderId, page, t]);
 
   const sortedLogs = [...logs].sort(
     (a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime(),
@@ -83,7 +81,7 @@ export function SagaLogDetailPage({ orderId, date }: SagaLogDetailPageProps) {
   return (
     <>
       <header className="admin-header">
-        <div className="admin-header__title">Chi tiết nhật ký xử lý đơn hàng</div>
+        <div className="admin-header__title">{t("sagaLogs.detail.title")}</div>
         <div className="admin-header__avatar">AD</div>
       </header>
 
@@ -92,24 +90,24 @@ export function SagaLogDetailPage({ orderId, date }: SagaLogDetailPageProps) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          Về danh sách đơn hàng trong ngày
+          {t("sagaLogs.detail.backToDay")}
         </Link>
 
-        {isLoading && <LoadingState label="Đang tải nhật ký..." />}
+        {isLoading && <LoadingState label={t("sagaLogs.loading")} />}
         {!isLoading && error && <ErrorState message={error} />}
 
         {!isLoading && !error && (
           <article className="order-detail__section">
-            <h2>Dòng thời gian đơn hàng {orderId}</h2>
+            <h2>{t("sagaLogs.detail.timeline", { id: orderId })}</h2>
             <div className="admin-table">
               <div className="admin-table__row admin-table__row--saga-detail admin-table__row--head">
-                <span>Thời gian</span>
-                <span>Mốc sự kiện</span>
-                <span>Nơi bắn sự kiện</span>
-                <span>Nơi nhận sự kiện</span>
-                <span>Trạng thái</span>
-                <span>Ghi chú</span>
-                <span>Số lần retry</span>
+                <span>{t("sagaLogs.detail.time")}</span>
+                <span>{t("sagaLogs.detail.stage")}</span>
+                <span>{t("sagaLogs.detail.source")}</span>
+                <span>{t("sagaLogs.detail.target")}</span>
+                <span>{t("sagaLogs.detail.status")}</span>
+                <span>{t("sagaLogs.detail.note")}</span>
+                <span>{t("sagaLogs.detail.retries")}</span>
               </div>
               {sortedLogs.map((entry, index) => (
                 <div
@@ -118,17 +116,17 @@ export function SagaLogDetailPage({ orderId, date }: SagaLogDetailPageProps) {
                     entry.level === "WARN" ? " admin-table__row--warning" : ""
                   }`}
                 >
-                  <span>{new Date(entry.occurredAt).toLocaleString("vi-VN")}</span>
-                  <span className="admin-table__name">{formatSagaLogStageVi(entry.stage)}</span>
-                  <span>{formatSagaLogServiceVi(entry.sourceService)}</span>
-                  <span>{formatSagaLogServiceVi(entry.targetService)}</span>
+                  <span>{format.dateTime(entry.occurredAt)}</span>
+                  <span className="admin-table__name">{labels.sagaStage(entry.stage)}</span>
+                  <span>{labels.sagaService(entry.sourceService)}</span>
+                  <span>{labels.sagaService(entry.targetService)}</span>
                   <span>
                     <span
                       className={`admin-status-badge${
                         entry.level === "WARN" ? " admin-status-badge--warning" : " admin-status-badge--active"
                       }`}
                     >
-                      {formatSagaLogRowStatusVi(entry.level)}
+                      {labels.sagaRowStatus(entry.level)}
                     </span>
                   </span>
                   <span>{entry.errorDetail ?? "—"}</span>
@@ -137,7 +135,7 @@ export function SagaLogDetailPage({ orderId, date }: SagaLogDetailPageProps) {
               ))}
             </div>
             {sortedLogs.length === 0 && (
-              <div className="admin-table__empty">Chưa có nhật ký nào cho đơn hàng này.</div>
+              <div className="admin-table__empty">{t("sagaLogs.detail.empty")}</div>
             )}
           </article>
         )}

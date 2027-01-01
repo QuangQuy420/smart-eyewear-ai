@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useCameraCapture } from "@/hooks/useCameraCapture";
 
@@ -8,28 +9,22 @@ interface FaceCameraCaptureProps {
   onCancel: () => void;
 }
 
-// Vietnamese hints for the non-"streaming"/"captured" statuses, mirroring TryOnPage.tsx's
-// STATUS_HINTS wording style (AC2, AC6).
-const STATUS_HINTS: Partial<Record<string, string>> = {
-  idle: "Đang khởi động camera...",
-  "requesting-camera": "Đang yêu cầu quyền truy cập camera...",
-};
-
-// Renders the "Chụp ảnh" flow: live mirrored camera feed -> "Chụp" -> captured-still review ->
-// "Dùng ảnh này" / "Chụp lại". All getUserMedia/canvas logic lives in useCameraCapture
-// (coder.md §4) — this component only reacts to its status and renders the matching UI.
+// Live mirrored camera feed -> take a photo -> review the still -> use it or retake it. All
+// getUserMedia/canvas logic lives in useCameraCapture; this component only renders its status.
 export function FaceCameraCapture({ onConfirm, onCancel }: FaceCameraCaptureProps) {
+  const t = useTranslations("shop.camera");
+  const common = useTranslations("common.actions");
   const videoRef = useRef<HTMLVideoElement>(null);
   const { status, errorMessage, start, stop, capture, retake } = useCameraCapture(videoRef);
   const [capturedUrl, setCapturedUrl] = useState<string | null>(null);
-  const [captureError, setCaptureError] = useState<string | null>(null);
+  const [captureFailed, setCaptureFailed] = useState(false);
   const capturedFileRef = useRef<File | null>(null);
 
-  // Open the camera as soon as this component mounts (i.e. as soon as "Chụp ảnh" is chosen).
+  // Open the camera as soon as this component mounts (i.e. as soon as the camera is chosen).
   useEffect(() => {
     void start();
     // Intentionally run once on mount only — start()/stop() identity is not relevant here, the
-    // page owns calling stop() on cancel/confirm/unmount (T3).
+    // page owns calling stop() on cancel/confirm/unmount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -42,13 +37,13 @@ export function FaceCameraCapture({ onConfirm, onCancel }: FaceCameraCaptureProp
   }, [capturedUrl]);
 
   async function handleCapture() {
-    setCaptureError(null);
+    setCaptureFailed(false);
     try {
       const file = await capture();
       capturedFileRef.current = file;
       setCapturedUrl(URL.createObjectURL(file));
     } catch {
-      setCaptureError("Không thể chụp ảnh từ camera. Vui lòng thử lại.");
+      setCaptureFailed(true);
     }
   }
 
@@ -56,8 +51,8 @@ export function FaceCameraCapture({ onConfirm, onCancel }: FaceCameraCaptureProp
     if (capturedUrl) URL.revokeObjectURL(capturedUrl);
     setCapturedUrl(null);
     capturedFileRef.current = null;
-    setCaptureError(null);
-    // No new start()/permission prompt — the stream never stopped (AC4).
+    setCaptureFailed(false);
+    // No new start()/permission prompt — the stream never stopped.
     retake();
   }
 
@@ -69,14 +64,18 @@ export function FaceCameraCapture({ onConfirm, onCancel }: FaceCameraCaptureProp
   function handleConfirm() {
     if (!capturedFileRef.current) return;
     // Confirm-success is one of the three exit paths that must stop the stream (cancel,
-    // confirm-success, unmount — NFR2); the hook is owned here, so this component is the one
+    // confirm-success, unmount); the hook is owned here, so this component is the one
     // that stops it before handing the file up to the page.
     stop();
     onConfirm(capturedFileRef.current);
   }
 
   const isReviewing = status === "captured" && capturedUrl !== null;
-  const hint = captureError ?? (status !== "streaming" && !isReviewing ? (STATUS_HINTS[status] ?? errorMessage) : null);
+  let hint: string | null = null;
+  if (captureFailed) hint = t("captureFailed");
+  else if (status === "idle") hint = t("starting");
+  else if (status === "requesting-camera") hint = t("requesting");
+  else if (status !== "streaming" && !isReviewing) hint = errorMessage;
 
   return (
     <div className="face-analysis__camera-frame">
@@ -90,26 +89,26 @@ export function FaceCameraCapture({ onConfirm, onCancel }: FaceCameraCaptureProp
       />
       {isReviewing && (
         // eslint-disable-next-line @next/next/no-img-element -- local blob object URL from the just-captured File, not a remote/optimizable image
-        <img src={capturedUrl} alt="Ảnh vừa chụp" className="face-analysis__camera-still" />
+        <img src={capturedUrl} alt={t("capturedAlt")} className="face-analysis__camera-still" />
       )}
       <div className="face-analysis__camera-actions">
         {isReviewing ? (
           <>
             <button type="button" className="btn btn--outline btn--small" onClick={handleRetake}>
-              Chụp lại
+              {t("retake")}
             </button>
             <button type="button" className="btn btn--primary btn--small" onClick={handleConfirm}>
-              Dùng ảnh này
+              {t("usePhoto")}
             </button>
           </>
         ) : (
           <>
             <button type="button" className="btn btn--outline btn--small" onClick={handleCancel}>
-              Hủy
+              {common("cancel")}
             </button>
             {status === "streaming" && (
               <button type="button" className="btn btn--primary btn--small" onClick={handleCapture}>
-                Chụp
+                {t("capture")}
               </button>
             )}
           </>
@@ -119,7 +118,7 @@ export function FaceCameraCapture({ onConfirm, onCancel }: FaceCameraCaptureProp
         <p
           role="status"
           className={`face-analysis__camera-hint${
-            status === "camera-denied" || status === "unsupported" || status === "error" || captureError
+            status === "camera-denied" || status === "unsupported" || status === "error" || captureFailed
               ? " face-analysis__camera-hint--error"
               : ""
           }`}

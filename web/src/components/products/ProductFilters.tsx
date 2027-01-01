@@ -1,13 +1,8 @@
+import { useTranslations } from "next-intl";
 import { useState } from "react";
-import {
-  formatFrameShapeVi,
-  GENDER_TARGET_LABELS_VI,
-  GENDER_TARGETS,
-  MATERIAL_TYPE_LABELS_VI,
-  MATERIAL_TYPES,
-  PRODUCT_SORT_LABELS_VI,
-  PRODUCT_SORTS,
-} from "@/lib/labels";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
+import { GENDER_TARGETS, MATERIAL_TYPES, PRODUCT_SORTS } from "@/lib/labels";
 import type { Category } from "@/types/category";
 import type {
   Brand,
@@ -18,16 +13,15 @@ import type {
 } from "@/types/product";
 
 interface PriceRange {
-  label: string;
   minPrice?: number;
   maxPrice?: number;
 }
 
-// FR4: fixed price bands (VND), wired to the real minPrice/maxPrice query params.
+// Fixed price bands in VND.
 const PRICE_RANGES: PriceRange[] = [
-  { label: "Dưới 1.500.000 ₫", maxPrice: 1_500_000 },
-  { label: "1.500.000 – 2.500.000 ₫", minPrice: 1_500_000, maxPrice: 2_500_000 },
-  { label: "Trên 2.500.000 ₫", minPrice: 2_500_000 },
+  { maxPrice: 1_500_000 },
+  { minPrice: 1_500_000, maxPrice: 2_500_000 },
+  { minPrice: 2_500_000 },
 ];
 
 function isActivePriceRange(
@@ -81,6 +75,9 @@ export function ProductFilters({
   maxPrice,
   onApplyFilters,
 }: ProductFiltersProps) {
+  const t = useTranslations("shop.filters");
+  const format = useFormatters();
+  const labels = useLabels();
   const [isOpen, setIsOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState<ProductFilterValues>({
     brandIds,
@@ -94,13 +91,21 @@ export function ProductFilters({
     maxPrice,
   });
 
+  function priceRangeLabel({ minPrice: min, maxPrice: max }: PriceRange) {
+    if (min === undefined) return t("priceUnder", { max: format.number(max ?? 0) });
+    if (max === undefined) return t("priceOver", { min: format.number(min) });
+    return t("priceBetween", { min: format.number(min), max: format.number(max) });
+  }
+
   function openFilters() {
     setDraftFilters({
       brandIds,
       categoryId,
       frameShape,
       materialType,
-      color,
+      // The field shows and accepts the name in the user's language; the filter itself always
+      // carries the backend's name (see applyFilters).
+      color: color && labels.color(color),
       genderTarget,
       sort,
       minPrice,
@@ -133,7 +138,10 @@ export function ProductFilters({
   }
 
   function applyFilters() {
-    onApplyFilters(draftFilters);
+    onApplyFilters({
+      ...draftFilters,
+      color: draftFilters.color && labels.colorValue(draftFilters.color),
+    });
     setIsOpen(false);
   }
 
@@ -159,7 +167,7 @@ export function ProductFilters({
           <path d="M7 12h10" />
           <path d="M10 17h4" />
         </svg>
-        Filter
+        {t("title")}
       </button>
 
       {isOpen && (
@@ -170,19 +178,19 @@ export function ProductFilters({
           aria-labelledby="product-filter-heading"
         >
           <div className="product-filters__header">
-            <h2 id="product-filter-heading">Filter</h2>
+            <h2 id="product-filter-heading">{t("title")}</h2>
             <button
               type="button"
               className="product-filters__close"
               onClick={() => setIsOpen(false)}
-              aria-label="Đóng bộ lọc"
+              aria-label={t("close")}
             >
               ×
             </button>
           </div>
 
           <fieldset className="product-filters__field product-filters__brands">
-              <legend>Thương hiệu</legend>
+              <legend>{t("brand")}</legend>
               <div className="product-filters__checkboxes">
                 {brands.map((brand) => (
                   <label key={brand.id} className="product-filters__checkbox">
@@ -198,7 +206,7 @@ export function ProductFilters({
           </fieldset>
 
           <label className="product-filters__field" htmlFor="filter-category">
-              <span>Danh mục</span>
+              <span>{t("category")}</span>
               <select
                 id="filter-category"
                 value={draftFilters.categoryId ?? ""}
@@ -209,15 +217,15 @@ export function ProductFilters({
                   }))
                 }
               >
-                <option value="">Tất cả danh mục</option>
+                <option value="">{t("allCategories")}</option>
                 {categories.map((category) => (
-                  <option key={category.id} value={category.id}>{category.name}</option>
+                  <option key={category.id} value={category.id}>{labels.category(category)}</option>
                 ))}
               </select>
           </label>
 
           <label className="product-filters__field" htmlFor="filter-frame-shape">
-              <span>Dáng gọng</span>
+              <span>{t("frameShape")}</span>
               <select
                 id="filter-frame-shape"
                 value={draftFilters.frameShape ?? ""}
@@ -228,15 +236,15 @@ export function ProductFilters({
                   }))
                 }
               >
-                <option value="">Tất cả dáng gọng</option>
+                <option value="">{t("allFrameShapes")}</option>
                 {frameShapes.map((shape) => (
-                  <option key={shape} value={shape}>{formatFrameShapeVi(shape)}</option>
+                  <option key={shape} value={shape}>{labels.frameShape(shape)}</option>
                 ))}
               </select>
           </label>
 
           <label className="product-filters__field" htmlFor="filter-material">
-              <span>Chất liệu</span>
+              <span>{t("material")}</span>
               <select
                 id="filter-material"
                 value={draftFilters.materialType ?? ""}
@@ -247,19 +255,20 @@ export function ProductFilters({
                   }))
                 }
               >
-                <option value="">Tất cả chất liệu</option>
+                <option value="">{t("allMaterials")}</option>
                 {MATERIAL_TYPES.map((type) => (
-                  <option key={type} value={type}>{MATERIAL_TYPE_LABELS_VI[type]}</option>
+                  <option key={type} value={type}>{labels.materialType(type)}</option>
                 ))}
               </select>
           </label>
 
           <label className="product-filters__field" htmlFor="filter-color">
-              <span>Màu sắc</span>
+              <span>{t("color")}</span>
               <input
                 id="filter-color"
                 type="text"
-                placeholder="VD: Đen"
+                list="filter-color-names"
+                placeholder={t("colorPlaceholder")}
                 value={draftFilters.color ?? ""}
                 onChange={(event) =>
                   setDraftFilters((current) => ({
@@ -268,10 +277,15 @@ export function ProductFilters({
                   }))
                 }
               />
+              <datalist id="filter-color-names">
+                {labels.colorNames().map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
           </label>
 
           <label className="product-filters__field" htmlFor="filter-gender">
-              <span>Giới tính</span>
+              <span>{t("gender")}</span>
               <select
                 id="filter-gender"
                 value={draftFilters.genderTarget ?? ""}
@@ -282,15 +296,15 @@ export function ProductFilters({
                   }))
                 }
               >
-                <option value="">Tất cả</option>
+                <option value="">{t("allGenders")}</option>
                 {GENDER_TARGETS.map((gender) => (
-                  <option key={gender} value={gender}>{GENDER_TARGET_LABELS_VI[gender]}</option>
+                  <option key={gender} value={gender}>{labels.gender(gender)}</option>
                 ))}
               </select>
           </label>
 
           <label className="product-filters__field" htmlFor="filter-price">
-              <span>Giá tiền</span>
+              <span>{t("price")}</span>
               <select
                 id="filter-price"
                 value={PRICE_RANGES.findIndex((range) =>
@@ -305,15 +319,15 @@ export function ProductFilters({
                   }));
                 }}
               >
-                <option value="-1">Tất cả mức giá</option>
+                <option value="-1">{t("allPrices")}</option>
                 {PRICE_RANGES.map((range, index) => (
-                  <option key={range.label} value={index}>{range.label}</option>
+                  <option key={index} value={index}>{priceRangeLabel(range)}</option>
                 ))}
               </select>
           </label>
 
           <label className="product-filters__field" htmlFor="filter-sort">
-              <span>Sắp xếp</span>
+              <span>{t("sort")}</span>
               <select
                 id="filter-sort"
                 value={draftFilters.sort ?? "newest"}
@@ -325,17 +339,17 @@ export function ProductFilters({
                 }
               >
                 {PRODUCT_SORTS.map((option) => (
-                  <option key={option} value={option}>{PRODUCT_SORT_LABELS_VI[option]}</option>
+                  <option key={option} value={option}>{labels.productSort(option)}</option>
                 ))}
               </select>
           </label>
 
           <div className="product-filters__actions">
             <button type="button" className="btn btn--outline" onClick={clearFilters}>
-              Xóa bộ lọc
+              {t("clear")}
             </button>
             <button type="button" className="btn btn--primary" onClick={applyFilters}>
-              Xong
+              {t("apply")}
             </button>
           </div>
         </section>

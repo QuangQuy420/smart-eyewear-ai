@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import type { FaceLandmarker, FaceLandmarkerResult, NormalizedLandmark } from "@mediapipe/tasks-vision";
 import { drawGlasses, TURNED_AWAY_ALPHA } from "@/lib/vto/draw";
@@ -15,6 +16,13 @@ export type StaticFaceOverlayStatus =
   | "multiple-faces"
   | "error";
 
+type ErrorKey =
+  | "photoLoadFailed"
+  | "modelFailed"
+  | "photoDetectFailed"
+  | "noFaceInPhoto"
+  | "multipleFacesInPhoto";
+
 interface UseStaticFaceOverlayOptions {
   photoUrl: string | null;
   overlayImageUrl: string | null;
@@ -29,14 +37,16 @@ interface UseStaticFaceOverlayResult {
 // Static-photo counterpart to useFaceTracking.ts: instead of a per-video-frame detection loop,
 // this detects landmarks ONCE per `photoUrl` (MediaPipe IMAGE running mode, single `.detect()`
 // call) and caches them, so switching `overlayImageUrl` (trying a different frame on the same
-// photo) only redraws the canvas from the cached landmarks — no re-detect (NFR2/AC3).
+// photo) only redraws the canvas from the cached landmarks — no re-detect.
 export function useStaticFaceOverlay({
   photoUrl,
   overlayImageUrl,
   canvasRef,
 }: UseStaticFaceOverlayOptions): UseStaticFaceOverlayResult {
+  const t = useTranslations("shop.faceDetection");
   const [status, setStatus] = useState<StaticFaceOverlayStatus>("idle");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // A message key, not the text, so that an open error follows the language.
+  const [errorKey, setErrorKey] = useState<ErrorKey | null>(null);
   const photoImageRef = useRef<HTMLImageElement | null>(null);
   const overlayImageElRef = useRef<HTMLImageElement | null>(null);
   const landmarksRef = useRef<NormalizedLandmark[] | null>(null);
@@ -84,7 +94,7 @@ export function useStaticFaceOverlay({
       // "unsupported" early return; it still runs before the next paint.
       queueMicrotask(() => {
         setStatus("idle");
-        setErrorMessage(null);
+        setErrorKey(null);
       });
       return;
     }
@@ -101,7 +111,7 @@ export function useStaticFaceOverlay({
 
     async function run() {
       setStatus("loading-model");
-      setErrorMessage(null);
+      setErrorKey(null);
 
       const img = new Image();
       img.crossOrigin = "anonymous";
@@ -114,7 +124,7 @@ export function useStaticFaceOverlay({
       if (cancelled) return;
       if (!loaded) {
         setStatus("error");
-        setErrorMessage("Không thể tải ảnh để thử kính. Vui lòng thử lại.");
+        setErrorKey("photoLoadFailed");
         return;
       }
       photoImageRef.current = img;
@@ -126,7 +136,7 @@ export function useStaticFaceOverlay({
       } catch {
         if (!cancelled) {
           setStatus("error");
-          setErrorMessage("Không thể tải mô hình nhận diện khuôn mặt. Vui lòng thử lại.");
+          setErrorKey("modelFailed");
         }
         return;
       }
@@ -143,7 +153,7 @@ export function useStaticFaceOverlay({
       } catch {
         if (!cancelled) {
           setStatus("error");
-          setErrorMessage("Không thể nhận diện khuôn mặt trong ảnh này. Vui lòng thử lại.");
+          setErrorKey("photoDetectFailed");
         }
         return;
       }
@@ -153,12 +163,12 @@ export function useStaticFaceOverlay({
       const faceCount = result.faceLandmarks.length;
       if (faceCount === 0) {
         setStatus("no-face");
-        setErrorMessage("Không phát hiện khuôn mặt nào trong ảnh này.");
+        setErrorKey("noFaceInPhoto");
         return;
       }
       if (faceCount > 1) {
         setStatus("multiple-faces");
-        setErrorMessage("Phát hiện nhiều hơn 1 khuôn mặt trong ảnh này.");
+        setErrorKey("multipleFacesInPhoto");
         return;
       }
 
@@ -179,7 +189,7 @@ export function useStaticFaceOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draw/canvasRef are stable across renders; only photoUrl should re-trigger detection.
   }, [photoUrl]);
 
-  // Redraw-only on overlayImageUrl change (NFR2/AC3) — no re-detection.
+  // Redraw-only on overlayImageUrl change — no re-detection.
   useEffect(() => {
     if (!overlayImageUrl) {
       overlayImageElRef.current = null;
@@ -196,5 +206,5 @@ export function useStaticFaceOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draw is stable across renders.
   }, [overlayImageUrl, status]);
 
-  return { status, errorMessage };
+  return { status, errorMessage: errorKey && t(errorKey) };
 }

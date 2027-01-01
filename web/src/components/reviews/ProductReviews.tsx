@@ -1,7 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { Pagination } from "@/components/common/Pagination";
@@ -27,14 +31,14 @@ interface ProductReviewsProps {
   productId: string;
 }
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("vi-VN");
-}
-
 // Review block under the product detail: summary (average + 1–5 star distribution), the paginated
 // PUBLISHED list, and the logged-in user's own review form (create / edit / delete). Only buyers
 // can post — the API's 403/409 message is shown as-is.
 export function ProductReviews({ productId }: ProductReviewsProps) {
+  const t = useTranslations("shop.reviews");
+  const common = useTranslations("common.actions");
+  const stableT = useStableTranslator();
+  const format = useFormatters();
   const [page, setPage] = useState(1);
   // Bumped after every write so the summary, list and "mine" all refetch.
   const [reloadKey, setReloadKey] = useState(0);
@@ -54,7 +58,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useLocalizedState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,7 +78,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải đánh giá.");
+          setError(err instanceof ApiError ? err.message : stableT("shop.reviews.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -86,7 +90,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
     return () => {
       cancelled = true;
     };
-  }, [productId, page, reloadKey]);
+  }, [productId, page, reloadKey, stableT]);
 
   useEffect(() => {
     function handleAuthChange() {
@@ -148,11 +152,11 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
     event.preventDefault();
     const token = getAccessToken();
     if (!token) {
-      setFormError("Bạn cần đăng nhập để đánh giá.");
+      setFormError(t("logInRequired"));
       return;
     }
     if (rating < 1) {
-      setFormError("Vui lòng chọn số sao.");
+      setFormError(t("ratingRequired"));
       return;
     }
 
@@ -171,7 +175,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
       }
       afterWrite();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Không thể gửi đánh giá.");
+      setFormError(err instanceof ApiError ? err.message : t("submitFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -180,7 +184,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
   async function handleDelete() {
     const token = getAccessToken();
     if (!token) return;
-    if (!window.confirm("Xoá đánh giá của bạn?")) return;
+    if (!window.confirm(t("confirmDelete"))) return;
 
     setIsSubmitting(true);
     setFormError(null);
@@ -189,7 +193,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
       setMyReview(null);
       afterWrite();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Không thể xoá đánh giá.");
+      setFormError(err instanceof ApiError ? err.message : t("deleteFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -199,21 +203,21 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
 
   return (
     <section aria-labelledby="product-reviews-heading" className="product-reviews">
-      <h2 id="product-reviews-heading">Đánh giá sản phẩm</h2>
+      <h2 id="product-reviews-heading">{t("title")}</h2>
 
       {summary && (
         <div className="product-reviews__summary">
           <div className="product-reviews__average">
             <span className="product-reviews__average-value">
-              {summary.avgRating.toLocaleString("vi-VN", {
+              {format.number(summary.avgRating, {
                 minimumFractionDigits: 1,
                 maximumFractionDigits: 1,
               })}
             </span>
             <RatingStars rating={summary.avgRating} />
-            <span className="product-reviews__count">{summary.reviewCount} đánh giá</span>
+            <span className="product-reviews__count">{t("count", { count: summary.reviewCount })}</span>
           </div>
-          <ul className="product-reviews__distribution" aria-label="Phân bố số sao">
+          <ul className="product-reviews__distribution" aria-label={t("distribution")}>
             {STARS.map((star) => {
               const count = summary.distribution[String(star)] ?? 0;
               const percent = summary.reviewCount > 0 ? (count / summary.reviewCount) * 100 : 0;
@@ -234,18 +238,18 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
       <div className="product-reviews__mine">
         {!authenticated && (
           <p className="product-reviews__hint">
-            <Link href="/login">Đăng nhập</Link> để viết đánh giá cho sản phẩm bạn đã mua.
+            {t.rich("logInHint", { link: (chunks) => <Link href="/login">{chunks}</Link> })}
           </p>
         )}
 
         {authenticated && myReview && !isEditing && (
           <div className="product-reviews__item product-reviews__item--mine">
             <p className="product-reviews__item-head">
-              <strong>Đánh giá của bạn</strong>
+              <strong>{t("yours")}</strong>
               <RatingStars rating={myReview.rating} />
             </p>
             {myReview.status === "HIDDEN" && (
-              <p className="product-reviews__hint">Đánh giá của bạn đang bị ẩn bởi quản trị viên.</p>
+              <p className="product-reviews__hint">{t("hidden")}</p>
             )}
             {myReview.comment && <p className="product-reviews__comment">{myReview.comment}</p>}
             <div className="product-reviews__actions">
@@ -255,7 +259,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
                 onClick={startEditing}
                 disabled={isSubmitting}
               >
-                Sửa
+                {common("edit")}
               </button>
               <button
                 type="button"
@@ -263,7 +267,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
                 onClick={() => void handleDelete()}
                 disabled={isSubmitting}
               >
-                Xoá
+                {common("delete")}
               </button>
             </div>
           </div>
@@ -272,16 +276,16 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
         {showForm && (
           <form className="product-reviews__form" onSubmit={(event) => void handleSubmit(event)}>
             <p className="product-reviews__form-title">
-              {myReview ? "Sửa đánh giá của bạn" : "Viết đánh giá"}
+              {t(myReview ? "editTitle" : "writeTitle")}
             </p>
-            <div className="star-picker" role="radiogroup" aria-label="Số sao">
+            <div className="star-picker" role="radiogroup" aria-label={t("rating")}>
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
                   type="button"
                   role="radio"
                   aria-checked={rating === star}
-                  aria-label={`${star} sao`}
+                  aria-label={t("stars", { count: star })}
                   className={`star-picker__star${star <= rating ? " star-picker__star--active" : ""}`}
                   onClick={() => setRating(star)}
                 >
@@ -293,15 +297,15 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
               className="admin-form-textarea"
               rows={4}
               maxLength={COMMENT_MAX_LENGTH}
-              placeholder="Chia sẻ cảm nhận của bạn về sản phẩm (không bắt buộc)"
-              aria-label="Nội dung đánh giá"
+              placeholder={t("commentPlaceholder")}
+              aria-label={t("comment")}
               value={comment}
               onChange={(event) => setComment(event.target.value)}
             />
             {formError && <ErrorState message={formError} />}
             <div className="product-reviews__actions">
               <button type="submit" className="btn btn--primary btn--small" disabled={isSubmitting}>
-                {isSubmitting ? "Đang gửi..." : "Gửi đánh giá"}
+                {t(isSubmitting ? "submitting" : "submit")}
               </button>
               {isEditing && (
                 <button
@@ -310,7 +314,7 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
                   onClick={cancelEditing}
                   disabled={isSubmitting}
                 >
-                  Huỷ
+                  {common("cancel")}
                 </button>
               )}
             </div>
@@ -320,11 +324,11 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
         {!showForm && formError && <ErrorState message={formError} />}
       </div>
 
-      {isLoading && <LoadingState label="Đang tải đánh giá..." />}
+      {isLoading && <LoadingState label={t("loading")} />}
       {!isLoading && error && <ErrorState message={error} />}
 
       {!isLoading && !error && reviews.length === 0 && (
-        <p className="product-reviews__hint">Chưa có đánh giá nào cho sản phẩm này.</p>
+        <p className="product-reviews__hint">{t("empty")}</p>
       )}
 
       {!isLoading && !error && reviews.length > 0 && (
@@ -335,9 +339,9 @@ export function ProductReviews({ productId }: ProductReviewsProps) {
                 <strong>{review.reviewerName}</strong>
                 <RatingStars rating={review.rating} />
                 {review.isVerifiedPurchase && (
-                  <span className="product-reviews__verified">Đã mua hàng</span>
+                  <span className="product-reviews__verified">{t("verified")}</span>
                 )}
-                <span className="product-reviews__date">{formatDate(review.createdAt)}</span>
+                <span className="product-reviews__date">{format.date(review.createdAt)}</span>
               </p>
               {review.comment && <p className="product-reviews__comment">{review.comment}</p>}
             </li>

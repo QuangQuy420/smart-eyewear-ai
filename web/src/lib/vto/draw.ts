@@ -5,7 +5,7 @@ import type { GlassesPose } from "./pose";
 // for every product (no per-product override).
 export const DEFAULT_ANCHOR_Y = 0.4;
 
-// Overlay alpha when the head is turned past the max yaw (AC5).
+// Overlay alpha when the head is turned past the max yaw.
 export const TURNED_AWAY_ALPHA = 0.3;
 
 // Draws the glasses image at `pose` (un-mirrored pixel space): rotate by roll, squeeze

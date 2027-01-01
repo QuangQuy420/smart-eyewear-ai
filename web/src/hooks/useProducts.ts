@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, getProducts } from "@/lib/api";
 import type { PageMeta } from "@/types/api";
 import type { Product, ProductListParams } from "@/types/product";
@@ -17,11 +18,12 @@ interface UseProductsResult {
 }
 
 // `token` (admin pages) is sent as the Authorization header so the gateway honours
-// `includeAllStatuses` for a `product:manage` holder (AC20); storefront callers omit it.
+// `includeAllStatuses` for a `product:manage` holder; storefront callers omit it.
 export function useProducts(
   params: ProductListParams,
   token?: string | null,
 ): UseProductsResult {
+  const t = useStableTranslator();
   const [products, setProducts] = useState<Product[]>([]);
   const [meta, setMeta] = useState<PageMeta | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,7 +73,7 @@ export function useProducts(
       setProducts(response.data);
       setMeta(response.meta);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load products.");
+      setError(err instanceof ApiError ? err.message : t("common.errors.loadProducts"));
     } finally {
       setIsLoading(false);
     }
@@ -107,7 +109,7 @@ export function useProducts(
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Failed to load products.");
+          setError(err instanceof ApiError ? err.message : t("common.errors.loadProducts"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -135,6 +137,7 @@ export function useProducts(
     maxPrice,
     includeAllStatuses,
     token,
+    t,
   ]);
 
   return { products, meta, isLoading, error, refetch: run };

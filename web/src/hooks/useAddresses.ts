@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, getMyAddresses } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import type { Address } from "@/types/user";
@@ -16,6 +17,7 @@ interface UseAddressesResult {
 // pattern as useCart/useOrders. Used by CheckoutPage to let the user pick a saved address
 // instead of retyping receiver/address fields every time.
 export function useAddresses(): UseAddressesResult {
+  const t = useStableTranslator();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function useAddresses(): UseAddressesResult {
       const response = await getMyAddresses(token, { limit: 100 });
       setAddresses(response.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể tải danh sách địa chỉ.");
+      setError(err instanceof ApiError ? err.message : t("shop.address.loadFailed"));
     } finally {
       setIsLoading(false);
     }
@@ -62,7 +64,7 @@ export function useAddresses(): UseAddressesResult {
         if (!cancelled) setAddresses(response.data);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải danh sách địa chỉ.");
+          setError(err instanceof ApiError ? err.message : t("shop.address.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -74,7 +76,7 @@ export function useAddresses(): UseAddressesResult {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   return { addresses, isLoading, error, refetch: run };
 }

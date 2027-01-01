@@ -9,10 +9,8 @@ interface ImageWithFallbackProps {
   placeholderClassName: string;
 }
 
-// Seeded catalog image URLs point at a placeholder CDN domain that doesn't resolve
-// (see infra/seed/products.json), so a broken <img> is the common case today, not
-// an edge case — render the same placeholder box used for "no image at all" instead
-// of letting the browser show its broken-image glyph over the card/gallery.
+// Shows the same placeholder box as "no image at all" when the image cannot be loaded, instead of
+// the browser's broken-image icon.
 export function ImageWithFallback({
   src,
   alt,

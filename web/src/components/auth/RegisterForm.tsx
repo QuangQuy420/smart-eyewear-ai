@@ -1,6 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { useRouter } from "next/navigation";
 import { getFieldErrors, register } from "@/lib/api";
 import { useAuthForm } from "@/hooks/useAuthForm";
@@ -16,7 +18,10 @@ interface FieldErrors {
     phone?: string;
 }
 
+type Translate = ReturnType<typeof useTranslations<"shop.auth">>;
+
 function validate(
+    t: Translate,
     username: string,
     fullName: string,
     email: string,
@@ -26,33 +31,34 @@ function validate(
     const errors: FieldErrors = {};
 
     if (!username.trim()) {
-        errors.username = "Tên đăng nhập là bắt buộc.";
+        errors.username = t("usernameRequired");
     }
 
     if (!fullName.trim()) {
-        errors.fullName = "Họ và tên là bắt buộc.";
+        errors.fullName = t("fullNameRequired");
     }
 
     if (!email.trim()) {
-        errors.email = "Email là bắt buộc.";
+        errors.email = t("emailRequired");
     } else if (!EMAIL_PATTERN.test(email)) {
-        errors.email = "Email không hợp lệ.";
+        errors.email = t("emailInvalid");
     }
 
     if (!password) {
-        errors.password = "Mật khẩu là bắt buộc.";
+        errors.password = t("passwordRequired");
     } else if (password.length < 8) {
-        errors.password = "Mật khẩu phải có ít nhất 8 ký tự.";
+        errors.password = t("passwordTooShort");
     }
 
     if (confirmPassword !== password) {
-        errors.confirmPassword = "Mật khẩu xác nhận không khớp.";
+        errors.confirmPassword = t("passwordMismatch");
     }
 
     return errors;
 }
 
 export function RegisterForm() {
+    const t = useTranslations("shop.auth");
     const router = useRouter();
 
     const [username, setUsername] = useState("");
@@ -64,9 +70,9 @@ export function RegisterForm() {
         useState("");
 
     const [fieldErrors, setFieldErrors] =
-        useState<FieldErrors>({});
+        useLocalizedState<FieldErrors>({});
 
-    // Server validation errors for a known field are shown next to that field (AC65); the
+    // Server validation errors for a known field are shown next to that field; the
     // general message still comes from useAuthForm.
     async function registerWithFieldErrors(
         payload: Parameters<typeof register>[0],
@@ -99,6 +105,7 @@ export function RegisterForm() {
         event.preventDefault();
 
         const errors = validate(
+            t,
             username,
             fullName,
             email,
@@ -136,7 +143,7 @@ export function RegisterForm() {
             noValidate
         >
             <label htmlFor="register-username">
-                Tên đăng nhập
+                {t("username")}
                 <input
                     id="register-username"
                     type="text"
@@ -155,7 +162,7 @@ export function RegisterForm() {
             </label>
 
             <label htmlFor="register-full-name">
-                Họ và tên
+                {t("fullName")}
                 <input
                     id="register-full-name"
                     type="text"
@@ -174,7 +181,7 @@ export function RegisterForm() {
             </label>
 
             <label htmlFor="register-email">
-                Email
+                {t("email")}
                 <input
                     id="register-email"
                     type="email"
@@ -193,7 +200,7 @@ export function RegisterForm() {
             </label>
 
             <label htmlFor="register-phone">
-                Số điện thoại
+                {t("phone")}
                 <input
                     id="register-phone"
                     type="tel"
@@ -212,7 +219,7 @@ export function RegisterForm() {
             </label>
 
             <label htmlFor="register-password">
-                Mật khẩu
+                {t("password")}
                 <input
                     id="register-password"
                     type="password"
@@ -231,7 +238,7 @@ export function RegisterForm() {
             </label>
 
             <label htmlFor="register-confirm-password">
-                Xác nhận mật khẩu
+                {t("confirmPassword")}
                 <input
                     id="register-confirm-password"
                     type="password"
@@ -251,8 +258,8 @@ export function RegisterForm() {
 
             <button type="submit" disabled={isSubmitting}>
                 {isSubmitting
-                    ? "Đang tạo tài khoản..."
-                    : "Đăng ký"}
+                    ? t("register.submitting")
+                    : t("register.submit")}
             </button>
 
             {error && (
@@ -263,7 +270,7 @@ export function RegisterForm() {
 
             {success && (
                 <p role="status">
-                    Đăng ký thành công. Đang chuyển sang đăng nhập...
+                    {t("register.success")}
                 </p>
             )}
         </form>

@@ -1,56 +1,59 @@
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Logo } from "@/components/common/Logo";
 import { siteInfo } from "@/lib/site-info";
 
 const SHOP_LINKS = [
-  { href: "/", label: "Tất cả sản phẩm" },
-  { href: "/face-analysis", label: "Phân tích khuôn mặt" },
-  { href: "/try-on", label: "Thử kính AR" },
-  { href: "/wishlist", label: "Danh sách yêu thích" },
-];
+  { href: "/", label: "allProducts" },
+  { href: "/face-analysis", label: "faceAnalysis" },
+  { href: "/try-on", label: "tryOn" },
+  { href: "/wishlist", label: "wishlist" },
+] as const;
 
-// Policies live as FAQ items on /contact (plan Q5) — these anchors match the FAQ item ids there.
+// The policies are FAQ items on /contact; these anchors match the FAQ ids there.
 const SUPPORT_LINKS = [
-  { href: "/contact#faq-doi-tra", label: "Chính sách đổi trả" },
-  { href: "/contact#faq-bao-hanh", label: "Chính sách bảo hành" },
-  { href: "/contact#faq-van-chuyen", label: "Vận chuyển & giao hàng" },
-  { href: "/contact#faq-bao-mat-anh", label: "Bảo mật ảnh khuôn mặt" },
-  { href: "/contact#faq", label: "Câu hỏi thường gặp" },
-];
+  { href: "/contact#faq-returns", label: "returns" },
+  { href: "/contact#faq-warranty", label: "warranty" },
+  { href: "/contact#faq-shipping", label: "shipping" },
+  { href: "/contact#faq-photo-privacy", label: "photoPrivacy" },
+  { href: "/contact#faq", label: "faq" },
+] as const;
 
-// AC15: multi-column footer (brand, Mua sắm, Hỗ trợ, Liên hệ).
-// AC16 / FR12: the face-photo trust note and the copyright line are kept in the bottom bar.
 export function Footer() {
+  const t = useTranslations("shop.footer");
+  const site = useTranslations("common.site");
+  const header = useTranslations("shop.header");
+
   return (
     <footer className="site-footer">
       <div className="site-footer__grid">
         <div className="site-footer__brand">
-          <Link href="/" className="site-footer__logo" aria-label={`${siteInfo.name} — Trang chủ`}>
+          <Link href="/" className="site-footer__logo" aria-label={t("home", { name: siteInfo.name })}>
             <Logo variant="dark" />
           </Link>
-          <p className="site-footer__intro">{siteInfo.intro}</p>
+          <p className="site-footer__intro">{site("intro")}</p>
         </div>
 
-        <nav className="site-footer__column" aria-label="Mua sắm">
-          <h2 className="site-footer__heading">Mua sắm</h2>
+        <nav className="site-footer__column" aria-label={t("shopping")}>
+          <h2 className="site-footer__heading">{t("shopping")}</h2>
           <ul className="site-footer__links">
             {SHOP_LINKS.map((link) => (
               <li key={link.href}>
                 <Link href={link.href} className="site-footer__link">
-                  {link.label}
+                  {t(link.label)}
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
 
-        <nav className="site-footer__column" aria-label="Hỗ trợ">
-          <h2 className="site-footer__heading">Hỗ trợ</h2>
+        <nav className="site-footer__column" aria-label={t("support")}>
+          <h2 className="site-footer__heading">{t("support")}</h2>
           <ul className="site-footer__links">
             {SUPPORT_LINKS.map((link) => (
               <li key={link.href}>
                 <Link href={link.href} className="site-footer__link">
-                  {link.label}
+                  {t(link.label)}
                 </Link>
               </li>
             ))}
@@ -58,22 +61,30 @@ export function Footer() {
         </nav>
 
         <div className="site-footer__column">
-          <h2 className="site-footer__heading">Liên hệ</h2>
+          <h2 className="site-footer__heading">{t("contact")}</h2>
           <ul className="site-footer__links site-footer__contact">
-            <li>{siteInfo.address}</li>
+            <li>{site("address")}</li>
             <li>
-              Hotline:{" "}
-              <a href={siteInfo.hotlineHref} className="site-footer__link">
-                {siteInfo.hotline}
-              </a>
+              {header.rich("hotline", {
+                hotline: siteInfo.hotline,
+                link: (chunks) => (
+                  <a href={siteInfo.hotlineHref} className="site-footer__link">
+                    {chunks}
+                  </a>
+                ),
+              })}
             </li>
             <li>
-              Email:{" "}
-              <a href={`mailto:${siteInfo.email}`} className="site-footer__link">
-                {siteInfo.email}
-              </a>
+              {header.rich("email", {
+                email: siteInfo.email,
+                link: (chunks) => (
+                  <a href={`mailto:${siteInfo.email}`} className="site-footer__link">
+                    {chunks}
+                  </a>
+                ),
+              })}
             </li>
-            <li>{siteInfo.workingHours}</li>
+            <li>{site("workingHours")}</li>
           </ul>
         </div>
       </div>
@@ -83,10 +94,10 @@ export function Footer() {
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M12 2l8 4v6c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-4z" />
           </svg>
-          <p>Ảnh khuôn mặt của bạn không bao giờ được lưu trữ hay chia sẻ — chỉ dùng để phân tích tức thời.</p>
+          <p>{t("photoNote")}</p>
         </div>
         <p className="site-footer__copyright">
-          &copy; {new Date().getFullYear()} {siteInfo.name}. Bảo lưu mọi quyền.
+          {t("copyright", { year: String(new Date().getFullYear()), name: siteInfo.name })}
         </p>
       </div>
     </footer>

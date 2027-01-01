@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "title": "Smart Eyewear",
+    "description": "Xem kính mắt, tìm dáng khuôn mặt của bạn, và thử kính trực tiếp trên trình duyệt."
+  },
+  "language": {
+    "label": "Ngôn ngữ",
+    "en": "English",
+    "vi": "Tiếng Việt"
+  },
+  "api": {
+    "notConfigured": "Chưa cấu hình địa chỉ API. Vui lòng liên hệ quản trị viên.",
+    "unreachable": "Không thể kết nối đến máy chủ ({path}).",
+    "requestFailed": "Yêu cầu đến {path} thất bại.",
+    "missingPagination": "Phản hồi từ {path} thiếu thông tin phân trang."
+  },
+  "loading": "Đang tải...",
+  "actions": {
+    "retry": "Thử lại",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "save": "Lưu",
+    "saving": "Đang lưu...",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "deleting": "Đang xóa..."
+  },
+  "pagination": {
+    "label": "Phân trang",
+    "previous": "Trước",
+    "next": "Sau",
+    "page": "Trang {page}",
+    "pageSize": "Hiển thị <select></select> sản phẩm",
+    "pageSizeLabel": "Số sản phẩm mỗi trang"
+  },
+  "rating": "{rating} trên 5 sao",
+  "errors": {
+    "unexpected": "Đã có lỗi xảy ra.",
+    "loadProducts": "Không thể tải sản phẩm.",
+    "loadProduct": "Không thể tải thông tin sản phẩm.",
+    "loadCategories": "Không thể tải danh mục.",
+    "loadBrands": "Không thể tải thương hiệu."
+  },
+  "site": {
+    "slogan": "Kính mắt hợp dáng mặt — thử trước, mua sau.",
+    "intro": "Smart Eyewear giúp bạn chọn gọng kính hợp dáng khuôn mặt bằng AI và thử kính trực tiếp trên trình duyệt bằng công nghệ AR.",
+    "address": "123 Nguyễn Văn Cừ, Phường 4, Quận 5, TP. Hồ Chí Minh",
+    "workingHours": "8:00 – 21:00, Thứ 2 – Chủ nhật"
+  }
+}

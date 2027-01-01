@@ -8,9 +8,8 @@ interface UseAvailableFrameShapesResult {
   frameShapes: FrameShape[];
 }
 
-// Only the frame shapes that actually appear in the catalog should show up as filter
-// pills — the FrameShape enum has entries (e.g. OVAL, WAYFARER) no seeded product uses
-// yet, and a pill for those would filter to an empty grid.
+// Only the frame shapes that appear in the catalog are offered as filters. The FrameShape enum may
+// have entries that no product uses, and those would lead to an empty grid.
 export function useAvailableFrameShapes(): UseAvailableFrameShapesResult {
   const [frameShapes, setFrameShapes] = useState<FrameShape[]>([]);
 

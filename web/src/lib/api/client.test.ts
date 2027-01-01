@@ -57,14 +57,14 @@ describe("apiFetch", () => {
       statusText: "Not Found",
       json: async () => ({
         success: false,
-        message: "Không tìm thấy sản phẩm",
+        message: "Product not found",
         error: { code: "NOT_FOUND", details: null },
       }),
     });
     global.fetch = mockFetch as unknown as typeof fetch;
 
     await expect(apiFetch("/products/missing")).rejects.toMatchObject({
-      message: "Không tìm thấy sản phẩm",
+      message: "Product not found",
       status: 404,
       code: "NOT_FOUND",
     });
@@ -95,12 +95,12 @@ describe("apiFetch", () => {
     await expect(apiFetch("/products")).rejects.toMatchObject({ status: 0 });
   });
 
-  describe("401 handling (AC6)", () => {
+  describe("401 handling", () => {
     const unauthorized = {
       ok: false,
       status: 401,
       statusText: "Unauthorized",
-      json: async () => ({ success: false, message: "Phiên đăng nhập đã hết hạn" }),
+      json: async () => ({ success: false, message: "Your session has expired" }),
     };
 
     beforeEach(() => {
@@ -114,7 +114,7 @@ describe("apiFetch", () => {
       window.history.pushState({}, "", "/");
     });
 
-    it("clears the stored token and fires auth-change on a 401 for a request that sent a token (AC6)", async () => {
+    it("clears the stored token and fires auth-change on a 401 for a request that sent a token", async () => {
       global.fetch = jest.fn().mockResolvedValue(unauthorized) as unknown as typeof fetch;
       const onAuthChange = jest.fn();
       window.addEventListener("auth-change", onAuthChange);
@@ -128,7 +128,7 @@ describe("apiFetch", () => {
       expect(onAuthChange).toHaveBeenCalledTimes(1);
     });
 
-    it("keeps the token on a 401 for a request without an Authorization header (AC6)", async () => {
+    it("keeps the token on a 401 for a request without an Authorization header", async () => {
       global.fetch = jest.fn().mockResolvedValue(unauthorized) as unknown as typeof fetch;
 
       await expect(apiFetch("/auth/login", { method: "POST" })).rejects.toMatchObject({
@@ -203,7 +203,7 @@ describe("envelope helpers", () => {
       statusText: "Conflict",
       json: async () => ({
         success: false,
-        message: "Giỏ hàng đã thay đổi",
+        message: "The cart has changed",
         error: { code: "CART_CHANGED", details },
       }),
     }) as unknown as typeof fetch;
@@ -216,21 +216,21 @@ describe("envelope helpers", () => {
   });
 });
 
-describe("getFieldErrors (AC65)", () => {
-  it("maps object details { field: message } to a field → message map (AC65)", () => {
-    const error = new ApiError("Dữ liệu không hợp lệ", 400, "VALIDATION_ERROR", {
-      email: "Email đã được sử dụng",
-      phone: "Số điện thoại không hợp lệ",
+describe("getFieldErrors", () => {
+  it("maps object details { field: message } to a field → message map", () => {
+    const error = new ApiError("The data is not valid", 400, "VALIDATION_ERROR", {
+      email: "This email is already used",
+      phone: "The phone number is not valid",
     });
 
     expect(getFieldErrors(error)).toEqual({
-      email: "Email đã được sử dụng",
-      phone: "Số điện thoại không hợp lệ",
+      email: "This email is already used",
+      phone: "The phone number is not valid",
     });
   });
 
-  it("returns an empty map for string[] details, which carry no field names (AC65)", () => {
-    const error = new ApiError("Dữ liệu không hợp lệ", 400, "VALIDATION_ERROR", [
+  it("returns an empty map for string[] details, which carry no field names", () => {
+    const error = new ApiError("The data is not valid", 400, "VALIDATION_ERROR", [
       "email must be an email",
     ]);
 

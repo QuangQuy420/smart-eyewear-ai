@@ -1,80 +1,63 @@
 import type { Metadata } from "next";
+import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { siteInfo } from "@/lib/site-info";
 
-export const metadata: Metadata = {
-  title: "Giới thiệu | Smart Eyewear",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("shop.about");
+  return { title: t("metaTitle") };
+}
 
-const TECHNOLOGIES = [
-  {
-    title: "Phân tích dáng khuôn mặt bằng AI",
-    text: "Mô hình học máy nhận diện dáng khuôn mặt của bạn (oval, tròn, vuông, trái tim, kim cương, dài) từ một tấm ảnh, rồi gợi ý dáng gọng phù hợp.",
-  },
-  {
-    title: "Thử kính thực tế tăng cường (AR)",
-    text: "Camera theo dõi khuôn mặt trực tiếp trên trình duyệt và đặt gọng kính lên mắt bạn theo thời gian thực — không cần cài ứng dụng.",
-  },
-  {
-    title: "Gợi ý cá nhân hóa",
-    text: "Hệ thống kết hợp dáng khuôn mặt với sở thích mua sắm của bạn để xếp hạng những mẫu gọng đáng thử nhất.",
-  },
-  {
-    title: "Trợ lý tư vấn AI",
-    text: "Bạn có thể trò chuyện với trợ lý AI ở góc phải màn hình để được tư vấn chọn gọng theo nhu cầu, ngân sách và phong cách.",
-  },
-];
+const TECHNOLOGIES = ["faceAnalysis", "tryOn", "recommendations", "assistant"] as const;
 
-// AC13: static company introduction — about the shop, the AI/AR technology and the face-photo
-// privacy commitment. Company details come from siteInfo (AC19).
 export default function AboutPage() {
+  const t = useTranslations("shop.about");
+  const site = useTranslations("common.site");
+
   return (
     <div className="info-page">
       <section className="info-page__hero">
-        <p className="info-page__eyebrow">Về chúng tôi</p>
+        <p className="info-page__eyebrow">{t("eyebrow")}</p>
         <h1 className="info-page__title">{siteInfo.name}</h1>
-        <p className="info-page__lead">{siteInfo.slogan}</p>
-        <p className="info-page__text">{siteInfo.intro}</p>
+        <p className="info-page__lead">{site("slogan")}</p>
+        <p className="info-page__text">{site("intro")}</p>
       </section>
 
       <section className="info-page__section" aria-labelledby="about-mission">
-        <h2 id="about-mission" className="info-page__heading">Sứ mệnh</h2>
-        <p className="info-page__text">
-          Chọn kính online thường khó vì bạn không biết gọng nào hợp với khuôn mặt mình. Chúng tôi
-          muốn việc mua kính trên mạng dễ như đến cửa hàng: biết dáng mặt của mình, thử trước khi
-          mua, và nhận tư vấn tận tình.
-        </p>
+        <h2 id="about-mission" className="info-page__heading">{t("missionTitle")}</h2>
+        <p className="info-page__text">{t("mission")}</p>
       </section>
 
       <section className="info-page__section" aria-labelledby="about-tech">
-        <h2 id="about-tech" className="info-page__heading">Công nghệ AI &amp; AR</h2>
+        <h2 id="about-tech" className="info-page__heading">{t("technologyTitle")}</h2>
         <div className="info-page__cards">
           {TECHNOLOGIES.map((item) => (
-            <article key={item.title} className="info-card">
-              <h3 className="info-card__title">{item.title}</h3>
-              <p className="info-card__text">{item.text}</p>
+            <article key={item} className="info-card">
+              <h3 className="info-card__title">{t(`technology.${item}.title`)}</h3>
+              <p className="info-card__text">{t(`technology.${item}.text`)}</p>
             </article>
           ))}
         </div>
       </section>
 
       <section className="info-page__section info-page__privacy" aria-labelledby="about-privacy">
-        <h2 id="about-privacy" className="info-page__heading">Cam kết bảo mật ảnh khuôn mặt</h2>
+        <h2 id="about-privacy" className="info-page__heading">{t("privacyTitle")}</h2>
         <ul className="info-page__list">
-          <li>Ảnh khuôn mặt chỉ dùng để phân tích tức thời, không bao giờ được lưu trữ hay chia sẻ.</li>
-          <li>Hình ảnh thử kính AR được xử lý ngay trên trình duyệt của bạn, không gửi lên máy chủ.</li>
-          <li>Bạn có thể xóa lịch sử kết quả phân tích bất cứ lúc nào ngay trên trang Phân tích khuôn mặt.</li>
+          <li>{t("privacy.instant")}</li>
+          <li>{t("privacy.inBrowser")}</li>
+          <li>{t("privacy.deletable")}</li>
         </ul>
       </section>
 
       <section className="info-page__cta">
-        <h2 className="info-page__heading">Bắt đầu tìm gọng kính của bạn</h2>
+        <h2 className="info-page__heading">{t("ctaTitle")}</h2>
         <div className="info-page__cta-actions">
           <Link href="/face-analysis" className="btn btn--primary">
-            Phân tích khuôn mặt
+            {t("ctaAnalyze")}
           </Link>
           <Link href="/" className="btn btn--outline">
-            Xem sản phẩm
+            {t("ctaProducts")}
           </Link>
         </div>
       </section>

@@ -1,17 +1,16 @@
+import { useTranslations } from "next-intl";
+import { useFormatters } from "@/i18n/useFormatters";
 import type { DailyEventCount } from "@/types/admin-analytics";
-import { formatIsoDateVi } from "@/lib/format/date";
 import {
   dayTotal,
   eventTypeColorVar,
-  formatCount,
-  formatEventTypeVi,
-  formatShortDateVi,
   FUNNEL_EVENT_TYPES,
   maxDayTotal,
   niceTicks,
   seriesTotals,
   stackSegments,
 } from "./chart-utils";
+import { useChartFormatters } from "./useChartFormatters";
 
 interface BarChartProps {
   days: DailyEventCount[];
@@ -28,14 +27,17 @@ const MAX_BAR_WIDTH = 48;
 // Segments shorter than this skip the separating stroke so they don't vanish under it.
 const MIN_STROKED_SEGMENT_HEIGHT = 2;
 
-// Số event mỗi ngày (plan 2026-09-29-15, T12, AC4) — one stacked bar per day, the 5 funnel event
+// Events per day: one stacked bar per day, the 5 funnel event
 // types stacked bottom → top in funnel order with a fixed color each. Hovering a day shows its
 // per-type counts via the native <title> tooltip; the legend repeats the range total per type
 // so the numbers are readable without relying on color alone.
 export function BarChart({ days }: BarChartProps) {
+  const t = useTranslations("admin");
+  const format = useFormatters();
+  const chartFormat = useChartFormatters();
   const maxTotal = maxDayTotal(days);
   if (days.length === 0 || maxTotal === 0) {
-    return <div className="admin-table__empty">Chưa có dữ liệu trong khoảng thời gian này.</div>;
+    return <div className="admin-table__empty">{t("charts.noData")}</div>;
   }
 
   const ticks = niceTicks(maxTotal);
@@ -56,8 +58,8 @@ export function BarChart({ days }: BarChartProps) {
         {FUNNEL_EVENT_TYPES.map((type) => (
           <li key={type} className="admin-chart__legend-item">
             <span className="admin-chart__swatch" style={{ background: eventTypeColorVar(type) }} />
-            {formatEventTypeVi(type)}
-            <span className="admin-chart__legend-value">{formatCount(totals[type])}</span>
+            {t(`eventType.${type}`)}
+            <span className="admin-chart__legend-value">{chartFormat.count(totals[type])}</span>
           </li>
         ))}
       </ul>
@@ -67,9 +69,11 @@ export function BarChart({ days }: BarChartProps) {
           className="admin-chart__svg"
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label={`Biểu đồ số event theo ngày từ ${formatIsoDateVi(firstDay)} đến ${formatIsoDateVi(
-            lastDay,
-          )}, tổng ${formatCount(grandTotal)} event`}
+          aria-label={t("charts.barLabel", {
+            from: format.isoDay(firstDay),
+            to: format.isoDay(lastDay),
+            total: chartFormat.count(grandTotal),
+          })}
         >
           {ticks.map((tick) => (
             <g key={tick}>
@@ -81,7 +85,7 @@ export function BarChart({ days }: BarChartProps) {
                 y2={yOf(tick)}
               />
               <text className="admin-chart__axis-label" x={MARGIN.left - 6} y={yOf(tick)} textAnchor="end" dominantBaseline="middle">
-                {formatCount(tick)}
+                {chartFormat.count(tick)}
               </text>
             </g>
           ))}
@@ -90,11 +94,14 @@ export function BarChart({ days }: BarChartProps) {
             const slotX = MARGIN.left + index * slotWidth;
             const barX = slotX + (slotWidth - barWidth) / 2;
             const tooltip = [
-              formatIsoDateVi(day.date),
-              ...FUNNEL_EVENT_TYPES.map(
-                (type) => `${formatEventTypeVi(type)}: ${formatCount(day.counts[type] ?? 0)}`,
+              format.isoDay(day.date),
+              ...FUNNEL_EVENT_TYPES.map((type) =>
+                t("charts.tooltipRow", {
+                  label: t(`eventType.${type}`),
+                  value: chartFormat.count(day.counts[type] ?? 0),
+                }),
               ),
-              `Tổng: ${formatCount(dayTotal(day))}`,
+              t("charts.tooltipTotal", { value: chartFormat.count(dayTotal(day)) }),
             ].join("\n");
 
             return (
@@ -133,7 +140,7 @@ export function BarChart({ days }: BarChartProps) {
                     y={HEIGHT - MARGIN.bottom + 16}
                     textAnchor="middle"
                   >
-                    {formatShortDateVi(day.date)}
+                    {chartFormat.shortDay(day.date)}
                   </text>
                 )}
               </g>

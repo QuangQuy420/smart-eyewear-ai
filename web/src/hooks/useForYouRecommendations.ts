@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, getForYouRecommendations } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import type { RecommendedProduct } from "@/types/recommendation";
-
-const LOAD_ERROR_MESSAGE = "Không thể tải danh sách gợi ý dành cho bạn.";
 
 interface UseForYouRecommendationsResult {
   items: RecommendedProduct[];
@@ -14,10 +13,12 @@ interface UseForYouRecommendationsResult {
   refetch: () => Promise<void>;
 }
 
-// "Dành cho bạn" is always for the logged-in user — reads the access token itself (mirrors
+// The "For you" list is always for the logged-in user: reads the access token itself (like
 // useCart.ts) and skips the fetch when there is none, since GET /recommendations/for-you requires
-// auth. Refetches on "auth-change" so login/logout shows/hides the list without a reload.
+// auth. Refetches on "auth-change" so login/logout shows/hides the list without a reload, and when the language changes, because the
+// server writes the reasons.
 export function useForYouRecommendations(limit?: number): UseForYouRecommendationsResult {
+  const t = useStableTranslator();
   const [items, setItems] = useState<RecommendedProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export function useForYouRecommendations(limit?: number): UseForYouRecommendatio
     } catch (err) {
       if (!isStale()) {
         setItems([]);
-        setError(err instanceof ApiError ? err.message : LOAD_ERROR_MESSAGE);
+        setError(err instanceof ApiError ? err.message : t("shop.recommendation.forYouLoadFailed"));
       }
     } finally {
       if (!isStale()) setIsLoading(false);
@@ -81,7 +82,7 @@ export function useForYouRecommendations(limit?: number): UseForYouRecommendatio
       } catch (err) {
         if (!isStale()) {
           setItems([]);
-          setError(err instanceof ApiError ? err.message : LOAD_ERROR_MESSAGE);
+          setError(err instanceof ApiError ? err.message : t("shop.recommendation.forYouLoadFailed"));
         }
       } finally {
         if (!isStale()) setIsLoading(false);
@@ -100,7 +101,7 @@ export function useForYouRecommendations(limit?: number): UseForYouRecommendatio
       cancelled = true;
       window.removeEventListener("auth-change", handleAuthChange);
     };
-  }, [limit]);
+  }, [limit, t]);
 
   return { items, isLoading, error, refetch: run };
 }

@@ -26,7 +26,7 @@ export type ImageKind = "GALLERY" | "TRY_ON";
 
 export type ProductSort = "newest" | "price_asc" | "price_desc" | "rating";
 
-// Face shape taxonomy (khuôn mặt shapes) — used only by Product.faceShapes (which face shapes a
+// Face shape taxonomy — used only by Product.faceShapes (which face shapes a
 // product suits). A different taxonomy from FrameShape above — do not conflate the two, mirrors
 // product-service's FaceShape enum (src/db/enums/face-shape.enum.ts).
 export type FaceShapeTag = "ROUND" | "SQUARE" | "OVAL" | "HEART" | "DIAMOND" | "OBLONG";
@@ -72,7 +72,9 @@ export interface Product {
   sku: string;
   name: string;
   slug: string;
+  // English text, and the optional Vietnamese one.
   description: string | null;
+  descriptionVi?: string | null;
   faceFitNote: string | null;
   frameShape: FrameShape;
   genderTarget: GenderTarget;
@@ -128,6 +130,7 @@ export interface CreateProductPayload {
   frameWidthMm?: number | null;
   basePrice: number;
   description?: string | null;
+  descriptionVi?: string | null;
   faceFitNote?: string | null;
   faceShapes?: FaceShapeTag[];
   status?: ProductStatus;

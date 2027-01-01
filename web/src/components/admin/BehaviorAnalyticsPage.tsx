@@ -1,33 +1,29 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { BarChart } from "@/components/admin/charts/BarChart";
 import { DistributionBars } from "@/components/admin/charts/DistributionBars";
 import { FunnelChart } from "@/components/admin/charts/FunnelChart";
-import {
-  formatCount,
-  formatEventTypeVi,
-  FUNNEL_EVENT_TYPES,
-} from "@/components/admin/charts/chart-utils";
+import { FUNNEL_EVENT_TYPES } from "@/components/admin/charts/chart-utils";
+import { useChartFormatters } from "@/components/admin/charts/useChartFormatters";
 import { ErrorState } from "@/components/common/ErrorState";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
 import { LoadingState } from "@/components/common/LoadingState";
 import { useAdminAnalytics } from "@/hooks/useAdminAnalytics";
-import { formatIsoDateVi } from "@/lib/format/date";
+import { useFormatters } from "@/i18n/useFormatters";
 import type { AnalyticsSource, FunnelEventType } from "@/types/admin-analytics";
 
 const RANGE_OPTIONS = [7, 30, 90];
 
-const SOURCE_OPTIONS: { value: AnalyticsSource; label: string }[] = [
-  { value: "real", label: "Thật" },
-  { value: "simulator", label: "Mô phỏng" },
-  { value: "all", label: "Tất cả" },
-];
+const SOURCE_OPTIONS: AnalyticsSource[] = ["real", "simulator", "all"];
 
-// Hành vi người dùng (plan 2026-09-29-15, T14, AC4-AC7, AC10) — read-only behavior analytics:
-// events per day, the Xem → Mua funnel, top-10 products for one event type and the face-shape
+// Read-only behavior analytics: events per day, the View → Purchase funnel, top-10 products for one event type and the face-shape
 // distribution, all for the last 7/30/90 days (Vietnam calendar days on the server side).
 export function BehaviorAnalyticsPage() {
+  const t = useTranslations("admin");
+  const format = useFormatters();
+  const chartFormat = useChartFormatters();
   const [days, setDays] = useState(30);
   const [source, setSource] = useState<AnalyticsSource>("real");
   const [eventType, setEventType] = useState<FunnelEventType>("VIEW");
@@ -41,13 +37,13 @@ export function BehaviorAnalyticsPage() {
   return (
     <>
       <header className="admin-header">
-        <div className="admin-header__title">Hành vi người dùng</div>
+        <div className="admin-header__title">{t("analytics.title")}</div>
         <div className="admin-header__avatar">AD</div>
       </header>
 
       <section className="admin-content">
         <div className="admin-toolbar admin-analytics__toolbar">
-          <div className="admin-analytics__ranges" role="group" aria-label="Khoảng thời gian">
+          <div className="admin-analytics__ranges" role="group" aria-label={t("analytics.range")}>
             {RANGE_OPTIONS.map((option) => (
               <button
                 key={option}
@@ -56,28 +52,28 @@ export function BehaviorAnalyticsPage() {
                 aria-pressed={option === days}
                 onClick={() => setDays(option)}
               >
-                {option} ngày
+                {t("analytics.lastDays", { count: option })}
               </button>
             ))}
           </div>
 
           <label htmlFor="admin-analytics-source" className="orders-page__filter admin-analytics__filter">
-            Nguồn dữ liệu
+            {t("analytics.source")}
             <select
               id="admin-analytics-source"
               value={source}
               onChange={(event) => setSource(event.target.value as AnalyticsSource)}
             >
               {SOURCE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+                <option key={option} value={option}>
+                  {t(`analytics.sources.${option}`)}
                 </option>
               ))}
             </select>
           </label>
 
           <label htmlFor="admin-analytics-event-type" className="orders-page__filter admin-analytics__filter">
-            Loại event (Top 10 sản phẩm)
+            {t("analytics.eventTypeFilter")}
             <select
               id="admin-analytics-event-type"
               value={eventType}
@@ -85,7 +81,7 @@ export function BehaviorAnalyticsPage() {
             >
               {FUNNEL_EVENT_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {formatEventTypeVi(type)}
+                  {t(`eventType.${type}`)}
                 </option>
               ))}
             </select>
@@ -96,51 +92,52 @@ export function BehaviorAnalyticsPage() {
             className="btn btn--outline btn--small admin-analytics__refresh"
             onClick={() => void refetch()}
           >
-            Làm mới
+            {t("analytics.refresh")}
           </button>
         </div>
 
         {/* First load: full loading state. Reloads keep the loaded sections (and the controls
             the admin just used) mounted and only show a small inline status. */}
-        {isLoading && !hasData && <LoadingState label="Đang tải dữ liệu hành vi..." />}
+        {isLoading && !hasData && <LoadingState label={t("analytics.loading")} />}
         {!isLoading && error && <ErrorState message={error} />}
 
         {daily && funnel && topProducts && faceShapes && (
           <div className="admin-analytics__body" aria-busy={isLoading}>
             <p className="admin-analytics__range" aria-live="polite">
-              Từ {formatIsoDateVi(daily.from)} đến {formatIsoDateVi(daily.to)}
-              {isLoading && <span className="admin-analytics__reloading"> · Đang tải…</span>}
+              {t("analytics.shownRange", {
+                from: format.isoDay(daily.from),
+                to: format.isoDay(daily.to),
+              })}
+              {isLoading && <span className="admin-analytics__reloading"> · {t("analytics.reloading")}</span>}
             </p>
 
             <div className="admin-analytics__section">
-              <h2 className="admin-analytics__title">Số event theo ngày</h2>
+              <h2 className="admin-analytics__title">{t("analytics.eventsPerDay")}</h2>
               <BarChart days={daily.days} />
             </div>
 
             <div className="admin-analytics__section">
-              <h2 className="admin-analytics__title">Phễu chuyển đổi</h2>
+              <h2 className="admin-analytics__title">{t("analytics.funnel")}</h2>
               <p className="admin-analytics__note">
-                Mỗi bước là số người dùng khác nhau có ít nhất một event loại đó trong khoảng thời
-                gian đã chọn. Các bước được đếm độc lập, không bắt buộc đi theo thứ tự, nên tỉ lệ có
-                thể lớn hơn 100%.
+                {t("analytics.funnelNote")}
               </p>
               <FunnelChart steps={funnel.steps} />
             </div>
 
             <div className="admin-analytics__section">
               <h2 className="admin-analytics__title">
-                Top 10 sản phẩm · {formatEventTypeVi(topProducts.eventType)}
+                {t("analytics.topProducts", { eventType: t(`eventType.${topProducts.eventType}`) })}
               </h2>
 
               <div className="admin-table">
                 <div className="admin-table__row admin-table__row--top-products admin-table__row--head">
                   <span>#</span>
                   <span></span>
-                  <span>Sản phẩm</span>
-                  <span>Số event</span>
+                  <span>{t("analytics.product")}</span>
+                  <span>{t("analytics.eventCount")}</span>
                 </div>
                 {topProducts.items.map((item, index) => {
-                  const name = item.name ?? "Sản phẩm đã gỡ";
+                  const name = item.name ?? t("analytics.removedProduct");
                   return (
                     <div
                       key={item.productId}
@@ -161,21 +158,23 @@ export function BehaviorAnalyticsPage() {
                         <div className="admin-table__name">{name}</div>
                         {item.slug && <div className="admin-table__tag">{item.slug}</div>}
                       </div>
-                      <span>{formatCount(item.count)}</span>
+                      <span>{chartFormat.count(item.count)}</span>
                     </div>
                   );
                 })}
                 {topProducts.items.length === 0 && (
-                  <div className="admin-table__empty">Chưa có dữ liệu trong khoảng thời gian này.</div>
+                  <div className="admin-table__empty">{t("charts.noData")}</div>
                 )}
               </div>
             </div>
 
             <div className="admin-analytics__section">
-              <h2 className="admin-analytics__title">Phân bố dáng mặt</h2>
+              <h2 className="admin-analytics__title">{t("analytics.faceShapes")}</h2>
               <p className="admin-analytics__note">
-                Tính từ {formatCount(faceShapes.total)} lần phân tích khuôn mặt trong khoảng thời gian
-                đã chọn. Bộ lọc nguồn dữ liệu không áp dụng cho biểu đồ này.
+                {t("analytics.faceShapesNote", {
+                  count: faceShapes.total,
+                  value: chartFormat.count(faceShapes.total),
+                })}
               </p>
               <DistributionBars items={faceShapes.items} total={faceShapes.total} />
             </div>

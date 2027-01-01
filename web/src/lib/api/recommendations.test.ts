@@ -29,7 +29,7 @@ describe("recommendations api client", () => {
     jest.restoreAllMocks();
   });
 
-  it("getForYouRecommendations GETs /recommendations/for-you with the bearer token + query and returns data (AC13)", async () => {
+  it("getForYouRecommendations GETs /recommendations/for-you with the bearer token + query and returns data", async () => {
     const payload: ForYouResponse = {
       items: [],
       faceShape: "OVAL",
@@ -52,7 +52,7 @@ describe("recommendations api client", () => {
     expect(result).toEqual(payload);
   });
 
-  it("getRecommendations sends the bearer token only when one is passed (AC3)", async () => {
+  it("getRecommendations sends the bearer token only when one is passed", async () => {
     const page = {
       success: true,
       message: "OK",

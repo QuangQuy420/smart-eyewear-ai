@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -18,7 +19,7 @@ import { HeroCarousel } from "./HeroCarousel";
 import { ProductFilters } from "./ProductFilters";
 import { ProductGrid } from "./ProductGrid";
 
-// FR2/T7: how long to wait after the last keystroke before pushing the search term to the URL.
+// How long to wait after the last keystroke before pushing the search term to the URL.
 const SEARCH_DEBOUNCE_MS = 300;
 
 // Products per page on the home catalog, kept in the URL as `?limit=` (the default stays out of it).
@@ -47,6 +48,8 @@ interface FilterUpdate {
 // Reads/writes filters via the URL search params so filtered views are shareable/bookmarkable
 // and the browser back button works as expected.
 export function ProductListPage() {
+  const t = useTranslations("shop.home");
+  const productText = useTranslations("shop.product");
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -88,14 +91,14 @@ export function ProductListPage() {
 
   const [searchInput, setSearchInput] = useState(search ?? "");
   // Tracks the last `search` URL param value we've synced `searchInput` from, so we can react to
-  // it changing from outside a keystroke here (e.g. browser back/forward — NFR4) without an
+  // it changing from outside a keystroke here (e.g. browser back/forward) without an
   // effect. This is React's documented "adjust state during render" pattern, not a plain
   // setState-in-effect (which cascades an extra render for no benefit).
   const [syncedSearch, setSyncedSearch] = useState(search);
   // Terms this input pushed to the URL ("" for none) that the URL has not reflected yet. When the
   // URL catches up with one of our own pushes, the input keeps whatever the user typed meanwhile
-  // instead of being reset to the (now older) pushed term — fast typing never loses characters
-  // (AC61). Any other change (back / forward, a link) still overwrites the input.
+  // instead of being reset to the (now older) pushed term — fast typing never loses
+  // characters. Any other change (back / forward, a link) still overwrites the input.
   const [pendingSearches, setPendingSearches] = useState<string[]>([]);
   if (search !== syncedSearch) {
     setSyncedSearch(search);
@@ -196,18 +199,13 @@ export function ProductListPage() {
     <>
       <section className="hero">
         <div className="hero__content">
-          <p className="hero__eyebrow">Bộ sưu tập kính mắt</p>
+          <p className="hero__eyebrow">{t("eyebrow")}</p>
           <h1 id="catalog-heading" className="hero__title">
-            Tìm gọng kính
-            <br />
-            phù hợp với khuôn mặt bạn
+            {t.rich("title", { br: () => <br /> })}
           </h1>
-          <p className="hero__subtext">
-            Tải lên 1 ảnh chân dung, chúng tôi sẽ phân tích dáng khuôn mặt của bạn và gợi ý những
-            gọng kính phù hợp nhất — sau đó thử ngay trên trình duyệt trước khi mua.
-          </p>
+          <p className="hero__subtext">{t("intro")}</p>
           <Link href="/face-analysis" className="btn btn--primary">
-            Bắt đầu phân tích khuôn mặt
+            {t("startAnalysis")}
           </Link>
         </div>
         <div className="hero__visual">
@@ -219,7 +217,7 @@ export function ProductListPage() {
 
       <section aria-labelledby="all-products-heading">
         <h2 id="all-products-heading" className="catalog__title">
-          Tất cả sản phẩm
+          {t("allProducts")}
         </h2>
         <div className="search-field">
           <svg
@@ -238,8 +236,8 @@ export function ProductListPage() {
           <input
             type="search"
             className="search-input"
-            aria-label="Tìm sản phẩm"
-            placeholder="Tìm theo tên hoặc kiểu gọng kính"
+            aria-label={t("searchLabel")}
+            placeholder={t("searchPlaceholder")}
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
           />
@@ -272,7 +270,7 @@ export function ProductListPage() {
             })
           }
         />
-        {isLoading && <LoadingState label="Đang tải sản phẩm..." />}
+        {isLoading && <LoadingState label={productText("loading")} />}
         {!isLoading && error && <ErrorState message={error} />}
         {!isLoading && !error && <ProductGrid products={products} />}
         {!isLoading && !error && meta && (

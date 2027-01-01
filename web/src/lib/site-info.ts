@@ -1,19 +1,13 @@
-// Company / contact details shown in the header top bar, footer, /about, /contact and the admin
-// footer — declared once here so they are edited in one place (AC19). Placeholder values for the
-// demo shop (plan Q3); replace them with the real company details.
-
+// Company details that are the same in every language, in one place for the header, the footer, the
+// contact page and the admin footer. The translated ones (slogan, address, working hours) are in
+// messages/<locale>/common.json under `site`. These are sample values for the demo shop.
 export const siteInfo = {
   name: "Smart Eyewear",
-  slogan: "Kính mắt hợp dáng mặt — thử trước, mua sau.",
-  intro:
-    "Smart Eyewear giúp bạn chọn gọng kính hợp dáng khuôn mặt bằng AI và thử kính trực tiếp trên trình duyệt bằng công nghệ AR.",
-  address: "123 Nguyễn Văn Cừ, Phường 4, Quận 5, TP. Hồ Chí Minh",
   hotline: "1900 6868",
   // `tel:` form of the hotline (digits only).
   hotlineHref: "tel:19006868",
   email: "hotro@smarteyewear.vn",
   supportEmail: "kythuat@smarteyewear.vn",
-  workingHours: "8:00 – 21:00, Thứ 2 – Chủ nhật",
-  // Card brands only — checkout also offers bank transfer (PAYMENT_METHOD_LABELS_VI).
+  // Card brands only. Checkout also offers bank transfer.
   paymentMethods: ["Visa", "Mastercard", "JCB"],
 } as const;

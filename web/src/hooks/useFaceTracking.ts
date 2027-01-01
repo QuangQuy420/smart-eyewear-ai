@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FaceLandmarker, FaceLandmarkerResult } from "@mediapipe/tasks-vision";
 import { drawGlasses, TURNED_AWAY_ALPHA } from "@/lib/vto/draw";
@@ -32,6 +33,13 @@ export interface FaceTrackingStats {
   delegate: MediaPipeDelegate | null;
   yawDeg: number;
 }
+
+type ErrorKey =
+  | "camera.unsupported"
+  | "camera.deniedForTryOn"
+  | "camera.startFailedReload"
+  | "camera.playFailed"
+  | "faceDetection.modelFailed";
 
 interface UseFaceTrackingOptions {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -84,9 +92,8 @@ function downloadText(filename: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
 }
 
-// Isolates all MediaPipe + <canvas> rendering logic in one place (coder.md §4: "keep the
-// MediaPipe/Canvas rendering logic isolated in its own hook/module — don't tangle real-time
-// frame-processing code into general UI components"). TryOnPage/the route only reads `status`.
+// All MediaPipe + <canvas> rendering logic in one place, so real-time frame processing stays out of
+// the UI components. TryOnPage only reads the result.
 export function useFaceTracking({
   videoRef,
   canvasRef,
@@ -97,8 +104,10 @@ export function useFaceTracking({
   widthFactor = DEFAULT_WIDTH_FACTOR,
   debug = false,
 }: UseFaceTrackingOptions): UseFaceTrackingResult {
+  const t = useTranslations("shop");
   const [status, setStatus] = useState<FaceTrackingStatus>("idle");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // A message key, not the text: the error follows the language without restarting the camera.
+  const [errorKey, setErrorKey] = useState<ErrorKey | null>(null);
   const [stats, setStats] = useState<FaceTrackingStats | null>(null);
   const [isBenchmarking, setIsBenchmarking] = useState(false);
   const overlayImageRef = useRef<HTMLImageElement | null>(null);
@@ -164,7 +173,7 @@ export function useFaceTracking({
       // body (react-hooks/set-state-in-effect) — it still runs before the next paint.
       queueMicrotask(() => {
         setStatus("unsupported");
-        setErrorMessage("Trình duyệt này không hỗ trợ truy cập camera.");
+        setErrorKey("camera.unsupported");
       });
       return;
     }
@@ -189,7 +198,7 @@ export function useFaceTracking({
     };
 
     // Releases the camera as soon as the session cannot go on (error shown), instead of
-    // leaving the camera light on until unmount (AC62).
+    // leaving the camera light on until unmount.
     function stopStream() {
       if (stream) stream.getTracks().forEach((track) => track.stop());
       stream = null;
@@ -197,7 +206,7 @@ export function useFaceTracking({
 
     async function start() {
       setStatus("requesting-camera");
-      setErrorMessage(null);
+      setErrorKey(null);
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
@@ -206,9 +215,7 @@ export function useFaceTracking({
       } catch {
         if (!cancelled) {
           setStatus("camera-denied");
-          setErrorMessage(
-            "Không thể truy cập camera. Vui lòng cho phép quyền camera để thử kính AR.",
-          );
+          setErrorKey("camera.deniedForTryOn");
         }
         return;
       }
@@ -224,7 +231,7 @@ export function useFaceTracking({
         // and never leave the status on "requesting-camera".
         stopStream();
         setStatus("error");
-        setErrorMessage("Không thể khởi động camera. Vui lòng tải lại trang.");
+        setErrorKey("camera.startFailedReload");
         return;
       }
       video.srcObject = stream;
@@ -234,7 +241,7 @@ export function useFaceTracking({
         if (!cancelled) {
           stopStream();
           setStatus("error");
-          setErrorMessage("Không thể phát video từ camera. Vui lòng tải lại trang và thử lại.");
+          setErrorKey("camera.playFailed");
         }
         return;
       }
@@ -250,7 +257,7 @@ export function useFaceTracking({
         if (!cancelled) {
           stopStream();
           setStatus("error");
-          setErrorMessage("Không thể tải mô hình nhận diện khuôn mặt. Vui lòng thử lại.");
+          setErrorKey("faceDetection.modelFailed");
         }
         return;
       }
@@ -268,7 +275,7 @@ export function useFaceTracking({
         // Never leave the status on "loading-model" with the camera still running.
         stopStream();
         setStatus("error");
-        setErrorMessage("Không thể khởi động camera. Vui lòng tải lại trang.");
+        setErrorKey("camera.startFailedReload");
         return;
       }
 
@@ -325,7 +332,7 @@ export function useFaceTracking({
           return;
         }
 
-        // Same video frame as last time → nothing new to detect or draw (AC11).
+        // Same video frame as last time → nothing new to detect or draw.
         if (video.currentTime === lastVideoTime) {
           rafId = requestAnimationFrame(renderFrame);
           return;
@@ -374,7 +381,7 @@ export function useFaceTracking({
           let out;
           if (rawPose) {
             // A gap longer than the hold window means the filters' history is stale — reset so
-            // the glasses don't "slide" from the old position (AC8).
+            // the glasses don't "slide" from the old position.
             if (tracker.isLost(t0)) {
               smoother?.reset();
               recorder?.raw.reset();
@@ -449,5 +456,11 @@ export function useFaceTracking({
     };
   }, [enabled, videoRef, canvasRef]);
 
-  return { status, errorMessage, stats: debug ? stats : null, isBenchmarking, startBenchmark };
+  return {
+    status,
+    errorMessage: errorKey && t(errorKey),
+    stats: debug ? stats : null,
+    isBenchmarking,
+    startBenchmark,
+  };
 }

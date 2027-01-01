@@ -17,7 +17,7 @@ describe("RollingStats", () => {
   });
 });
 
-describe("jitter (AC10)", () => {
+describe("jitter", () => {
   it("is 0 for a constant series and the std dev otherwise", () => {
     expect(jitter([pose(5), pose(5), pose(5)])).toEqual({ cx: 0, cy: 0, width: 0 });
     expect(jitter([pose(0), pose(2)]).cx).toBeCloseTo(1, 10);
@@ -31,7 +31,7 @@ const frames: BenchmarkFrame[] = [
   { tMs: 99, latencyMs: 40, faceFound: true, raw: pose(4), ema: pose(1), oneEuro: pose(1) },
 ];
 
-describe("summarize (AC10)", () => {
+describe("summarize", () => {
   it("computes fps, latency percentiles, face ratio and jitter per filter", () => {
     const summary = summarize(frames, 2);
 
@@ -46,7 +46,7 @@ describe("summarize (AC10)", () => {
   });
 });
 
-describe("toCsv (AC10)", () => {
+describe("toCsv", () => {
   it("writes a header and one row per frame, empty cells for a missing pose", () => {
     const lines = toCsv(frames.slice(0, 2)).split("\n");
 

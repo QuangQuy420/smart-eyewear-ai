@@ -1,10 +1,5 @@
-// Mirrors order-service's saga-log admin DTOs (api-gateway forwards these through unchanged,
-// same envelope) — see order-service/src/main/java/com/tttn/orderservice/dto/response/
-// SagaLogDayResponse.java, OrderLogSummaryResponse.java, OrderSagaLogResponse.java, plus
-// com.tttn.orderservice.entity.OrderSagaLog's SagaLogStage/SagaLogLevel enums. See plan
-// FR14-FR16, T21/T29.
+// Same fields as order-service's saga log responses; api-gateway passes them through unchanged.
 
-// Mirrors com.tttn.orderservice.entity.OrderSagaLog.SagaLogStage.
 export type SagaLogStage =
   | "CREATED"
   | "STOCK_RESERVE_REQUESTED"
@@ -22,26 +17,23 @@ export type SagaLogStage =
   | "DEAD_LETTERED"
   | "OUTBOX_FAILED";
 
-// Mirrors com.tttn.orderservice.entity.OrderSagaLog.SagaLogLevel.
 export type SagaLogLevel = "INFO" | "WARN";
 
-// Mirrors com.tttn.orderservice.enums.SagaLogService — which service an entry's event was sent
-// from (sourceService) or to (targetService).
+// The service an entry's event was sent from (sourceService) or to (targetService).
 export type SagaLogService =
   | "ORDER_SERVICE"
   | "PRODUCT_SERVICE"
   | "PAYMENT_SERVICE"
   | "MESSAGE_BROKER";
 
-// Mirrors SagaLogDayResponse — one row per calendar day (Asia/Ho_Chi_Minh, NFR6) that has at
-// least one saga-log entry. `date` is an ISO date string ("yyyy-MM-dd").
+// One row per calendar day (Asia/Ho_Chi_Minh) that has at least one saga-log entry. `date` is an ISO date string ("yyyy-MM-dd").
 export interface SagaLogDay {
   date: string;
   totalCount: number;
   hasWarning: boolean;
 }
 
-// Mirrors OrderLogSummaryResponse — one row per order with saga-log activity on a selected day.
+// One row per order with saga-log activity on a selected day.
 export interface OrderLogSummary {
   orderId: string;
   orderCode: string;
@@ -50,8 +42,7 @@ export interface OrderLogSummary {
   lastOccurredAt: string;
 }
 
-// Mirrors OrderSagaLogResponse — a single entry in one order's full saga timeline (not limited
-// to the selected day — see FR16).
+// A single entry in one order's full saga timeline (not limited to the selected day).
 export interface OrderSagaLog {
   stage: SagaLogStage;
   level: SagaLogLevel;

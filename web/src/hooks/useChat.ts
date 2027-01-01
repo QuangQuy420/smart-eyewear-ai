@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
+import { useStableTranslator, type StableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, sendChat } from "@/lib/api";
 import type { ChatMessage, ChatProduct } from "@/types/chat";
 
@@ -18,9 +20,9 @@ interface UseChatResult {
   reset: () => void;
 }
 
-// AC5: kept per browser tab (sessionStorage), never in a database.
+// Kept per browser tab (sessionStorage), never in a database.
 const STORAGE_KEY = "smart-eyewear:chat:v1";
-// Server limits (plan "Ràng buộc"): at most 20 messages per call, each at most 1000 chars.
+// Server limits: at most 20 messages per call, each at most 1000 chars.
 const MAX_HISTORY = 20;
 export const CHAT_MAX_LENGTH = 1000;
 
@@ -53,26 +55,23 @@ function writeStoredMessages(messages: ChatEntry[]): void {
   }
 }
 
-// AC7/AC8: own Vietnamese text for rate limit, AI unavailable and network failure; anything else
-// shows the gateway's Vietnamese message.
-function toChatErrorMessage(error: unknown): string {
+// Own text for rate limit, AI unavailable and network failure; anything else shows the server's
+// message.
+function toChatErrorMessage(error: unknown, t: StableTranslator): string {
   if (error instanceof ApiError) {
-    if (error.status === 429) return "Bạn gửi tin nhắn quá nhanh. Vui lòng thử lại sau ít phút.";
-    if (error.status === 503) {
-      return "Trợ lý tư vấn đang tạm thời không khả dụng. Vui lòng thử lại sau.";
-    }
-    if (error.status === 0) {
-      return "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.";
-    }
+    if (error.status === 429) return t("shop.chat.tooFast");
+    if (error.status === 503) return t("shop.chat.unavailable");
+    if (error.status === 0) return t("shop.chat.offline");
     if (error.message) return error.message;
   }
-  return "Trợ lý tư vấn không thể trả lời lúc này. Vui lòng thử lại.";
+  return t("shop.chat.failed");
 }
 
 export function useChat(): UseChatResult {
+  const t = useStableTranslator();
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedState<string | null>(null);
   // True once the stored history has been read — until then the initial empty state must not be
   // written back, or it would wipe the saved conversation.
   const [hydrated, setHydrated] = useState(false);
@@ -123,7 +122,7 @@ export function useChat(): UseChatResult {
       ]);
     } catch (err) {
       if (requestId !== latestRequestId.current) return;
-      setError(toChatErrorMessage(err));
+      setError(toChatErrorMessage(err, t));
     } finally {
       // A superseded request (after reset) must not clear the flag of a newer one; reset()
       // already cleared it for this one.

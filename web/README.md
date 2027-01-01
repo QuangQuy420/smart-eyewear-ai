@@ -1,35 +1,45 @@
 # web
 
-**Storefront** — Next.js + TypeScript. Catalog browsing, auth UI, photo upload, face-shape
-result, recommendations, and **virtual try-on (AR)** running client-side. Light admin (stretch).
-
-> The Next.js app (`package.json`, app files) is initialised with the implementation;
-> this repo currently holds the folder structure only.
-
-## Responsibilities
-- Storefront: product list/detail, cart, checkout, order history.
-- Auth UI (register/login, session handling).
-- Upload page → face analysis result + measurements.
-- "Recommended for your face" section (calls `recommendation-service`).
-- Virtual try-on: MediaPipe Tasks Vision (JS) in the browser, overlay frames on the webcam
-  feed in real time (Canvas 2D MVP → Three.js 3D stretch).
+Storefront, virtual try-on and admin area. Next.js 16, React 19, TypeScript.
 
 ## Structure
+
 ```
 src/
-  app/            # Next.js routes/pages (catalog, detail, cart, checkout, upload, try-on, admin)
-  components/     # reusable UI components (incl. the try-on component)
+  app/            # routes: (shop) and (admin) groups
+  components/     # UI components
+  hooks/          # data fetching, face tracking, behavior tracking
+  i18n/           # language setup, labels, price and date formats
   lib/
-    api/          # API client layer — talks ONLY to the gateway (single base URL)
-  hooks/          # React hooks (auth/session, data fetching)
-  types/          # shared TypeScript types (mirror infra/contracts)
-public/           # static assets (frame PNGs / .glb models for try-on)
+    api/          # API client, talks only to the gateway
+    vto/          # try-on math
+  types/          # types that mirror infra/contracts
+messages/         # texts: en/ and vi/, one file per area (common, labels, shop, admin)
+public/           # static assets (frame images)
+```
+
+```bash
+npm ci
+npm run dev       # needs the backend, see ../infra/README.md
+npm run lint && npm test
 ```
 
 ## Notes
 - All requests go through the gateway: `NEXT_PUBLIC_API_BASE_URL` (see [`.env.example`](.env.example)).
 - **Webcam requires `localhost` or HTTPS** — open the app at `http://localhost:3000`.
 - Real-time AR runs entirely client-side (no per-frame server round-trip).
+
+## Languages
+English (default) and Vietnamese, with [next-intl](https://next-intl.dev). The language is not part
+of the URL: the switcher saves it in the `NEXT_LOCALE` cookie, and the API client sends it to the
+backend as `Accept-Language`.
+
+- To add a text, add the same key to `messages/en/*.json` and `messages/vi/*.json`, then read it
+  with `useTranslations("shop.cart")`. `npm test` checks that both languages have the same keys.
+- `useLabels()` translates backend values (order status, frame shape, color, ...), and
+  `useFormatters()` formats prices, numbers and dates.
+- In effects that fetch data, use `useStableTranslator()`: the data loads again only when the
+  language changes. Keep server messages in `useLocalizedState()`, which drops them on a change.
 
 ## Virtual try-on
 Pipeline (`src/lib/vto/*` pure math, `src/hooks/useFaceTracking.ts` live loop):

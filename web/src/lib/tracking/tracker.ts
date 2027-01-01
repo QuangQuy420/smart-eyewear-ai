@@ -26,7 +26,7 @@ let hasWarned = false;
 function warnOnce(error: unknown): void {
   if (hasWarned) return;
   hasWarned = true;
-  console.warn("Không gửi được sự kiện theo dõi hành vi.", error);
+  console.warn("Cannot send behavior tracking events.", error);
 }
 
 // One id per browser tab, kept in sessionStorage so it survives in-tab navigation/reloads.

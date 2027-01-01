@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDebugFlag } from "@/hooks/useDebugFlag";
 import type { RecommendedProduct } from "@/types/recommendation";
@@ -15,9 +16,10 @@ interface ForYouCarouselProps {
 // products or fewer everything fits, so the arrow buttons are not rendered.
 const CARDS_PER_VIEW = 4;
 
-// Home "Dành cho bạn": one horizontal row of RecommendationCards (CSS scroll-snap, no library,
+// The "For you" list on the home page: one horizontal row of RecommendationCards (CSS scroll-snap, no library,
 // no auto-play). The arrows scroll by one full view; each is disabled at its end of the track.
 export function ForYouCarousel({ products, heading }: ForYouCarouselProps) {
+  const t = useTranslations("shop.recommendation");
   // `?debug=1` shows the Preference/FaceFit score bars on each card (same as RecommendationGrid).
   const showScores = useDebugFlag();
   const trackRef = useRef<HTMLDivElement>(null);
@@ -64,7 +66,7 @@ export function ForYouCarousel({ products, heading }: ForYouCarouselProps) {
             <button
               type="button"
               className="for-you__arrow"
-              aria-label="Sản phẩm trước"
+              aria-label={t("previous")}
               onClick={() => scrollByView(-1)}
               disabled={!canScrollPrev}
             >
@@ -73,7 +75,7 @@ export function ForYouCarousel({ products, heading }: ForYouCarouselProps) {
             <button
               type="button"
               className="for-you__arrow"
-              aria-label="Sản phẩm tiếp theo"
+              aria-label={t("next")}
               onClick={() => scrollByView(1)}
               disabled={!canScrollNext}
             >

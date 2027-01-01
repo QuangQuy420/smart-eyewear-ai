@@ -1,7 +1,10 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
 import { AddToCartModal } from "@/components/cart/AddToCartModal";
 import { ErrorState } from "@/components/common/ErrorState";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
@@ -11,26 +14,24 @@ import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { useProductBySlug } from "@/hooks/useProduct";
 import { useTrackProductView } from "@/hooks/useTrackProductView";
 import { getColorSwatch } from "@/lib/format/color";
-import { formatPriceVnd } from "@/lib/format/price";
-import {
-  formatFrameShapeVi,
-  GENDER_TARGET_LABELS_VI,
-  MATERIAL_TYPE_LABELS_VI,
-} from "@/lib/labels";
 
 interface ProductDetailPageProps {
   slug: string;
 }
 
 export function ProductDetailPage({ slug }: ProductDetailPageProps) {
+  const t = useTranslations("shop.product");
+  const locale = useLocale();
+  const format = useFormatters();
+  const labels = useLabels();
   const { product, isLoading, error } = useProductBySlug(slug);
-  // Plan 05 (AC5): one VIEW after 2 s on the page — must run before the early returns below.
+  // One VIEW after 2 s on the page. Must run before the early returns below.
   useTrackProductView(product?.id ?? null);
   const [isAddToCartOpen, setIsAddToCartOpen] = useState(false);
-  // FR6/AC7: which swatch the customer picked, if any — drives which image group is shown below.
+  // Which swatch the customer picked, if any — drives which image group is shown below.
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
 
-  // "Đánh giá" on a completed order links here with `#product-reviews-heading`. The reviews block
+  // The review button of a completed order links here with `#product-reviews-heading`. The reviews block
   // only mounts after the client fetch, so the browser's own hash scroll finds nothing — scroll
   // once the product has loaded.
   const loadedProductId = product?.id ?? null;
@@ -39,12 +40,20 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
     document.getElementById("product-reviews-heading")?.scrollIntoView();
   }, [loadedProductId]);
 
-  if (isLoading) return <LoadingState label="Đang tải sản phẩm..." />;
+  if (isLoading) return <LoadingState label={t("loadingOne")} />;
   if (error) return <ErrorState message={error} />;
-  if (!product) return <ErrorState message="Không tìm thấy sản phẩm." />;
+  if (!product) return <ErrorState message={t("notFound")} />;
 
-  // FR7: one swatch per distinct variant.color, in first-seen order — colorHex takes priority
-  // over the legacy name->hex lookup (AC13: colorHex null falls back to getColorSwatch).
+  const description =
+    locale === "vi"
+      ? product.descriptionVi || product.description
+      : product.description || product.descriptionVi;
+  const material = product.materialType
+    ? labels.materialType(product.materialType)
+    : product.material;
+
+  // One swatch per distinct variant.color, in first-seen order. A variant without a colorHex gets
+  // the swatch known for the color name.
   const colors: { color: string; hex: string; isKnown: boolean }[] = [];
   const seenColors = new Set<string>();
   for (const variant of product.variants) {
@@ -56,7 +65,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
     colors.push({ color: variant.color, hex: swatch.hex, isKnown: swatch.isKnown });
   }
 
-  // FR6/AC7: when a color is selected, prefer images belonging to a variant of that color;
+  // When a color is selected, prefer images belonging to a variant of that color;
   // fall back to the base product's own images (variantId === null) when that variant has none.
   const selectedVariantIds = selectedColor
     ? new Set(
@@ -83,13 +92,13 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M19 12H5M12 19l-7-7 7-7" />
         </svg>
-        Về trang danh mục
+        {t("backToCatalog")}
       </Link>
 
       <div className="product-detail__layout">
-        <section aria-label="Hình ảnh sản phẩm" className="product-detail__gallery">
+        <section aria-label={t("images")} className="product-detail__gallery">
           {sortedImages.length === 0 ? (
-            <p>Chưa có hình ảnh nào.</p>
+            <p>{t("noImages")}</p>
           ) : (
             <>
               {mainImage && (
@@ -120,38 +129,28 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
 
         <div className="product-detail__info">
           <h1 id="product-heading">{product.name}</h1>
-          <p className="product-detail__shape">{formatFrameShapeVi(product.frameShape)}</p>
-          <p className="product-detail__price">{formatPriceVnd(product.basePrice)}</p>
-          {product.description && (
-            <p className="product-detail__description">{product.description}</p>
-          )}
+          <p className="product-detail__shape">{labels.frameShape(product.frameShape)}</p>
+          <p className="product-detail__price">{format.price(product.basePrice)}</p>
+          {description && <p className="product-detail__description">{description}</p>}
 
-          {/* FR7 focuses on the swatch row replacing the old variant list; brand/category/
-              gender/material aren't in the design mock but nothing calls for dropping them, so
-              they're kept as a compact secondary attributes list (same conservative call as the
-              plan's own Q6 on the footer copyright line). */}
           <dl className="product-detail__attributes">
-            <dt>Thương hiệu</dt>
+            <dt>{t("brand")}</dt>
             <dd>{product.brand.name}</dd>
-            <dt>Danh mục</dt>
-            <dd>{product.category.name}</dd>
-            <dt>Giới tính</dt>
-            <dd>{GENDER_TARGET_LABELS_VI[product.genderTarget]}</dd>
-            {/* Free-text `material` stays the display value; the enum label is the fallback. */}
-            {(product.material || product.materialType) && (
+            <dt>{t("category")}</dt>
+            <dd>{labels.category(product.category)}</dd>
+            <dt>{t("gender")}</dt>
+            <dd>{labels.gender(product.genderTarget)}</dd>
+            {material && (
               <>
-                <dt>Chất liệu</dt>
-                <dd>
-                  {product.material ||
-                    (product.materialType && MATERIAL_TYPE_LABELS_VI[product.materialType])}
-                </dd>
+                <dt>{t("material")}</dt>
+                <dd>{material}</dd>
               </>
             )}
             {product.lensWidthMm != null &&
               product.bridgeWidthMm != null &&
               product.templeLengthMm != null && (
                 <>
-                  <dt>Kích thước gọng</dt>
+                  <dt>{t("frameSize")}</dt>
                   <dd>
                     {product.lensWidthMm}-{product.bridgeWidthMm}-{product.templeLengthMm}
                   </dd>
@@ -159,10 +158,10 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
               )}
           </dl>
 
-          <section aria-label="Màu sắc có sẵn">
-            <p className="product-detail__colors-label">Màu gọng kính</p>
+          <section aria-label={t("availableColors")}>
+            <p className="product-detail__colors-label">{t("frameColor")}</p>
             {colors.length === 0 ? (
-              <p>Chưa có phiên bản màu nào.</p>
+              <p>{t("noColors")}</p>
             ) : (
               <ul className="product-detail__swatches">
                 {colors.map(({ color, hex, isKnown }) => {
@@ -174,11 +173,11 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
                         className={`swatch swatch--selectable${isSelected ? " swatch--selected" : ""}`}
                         style={{ backgroundColor: hex }}
                         aria-pressed={isSelected}
-                        aria-label={color}
-                        title={color}
+                        aria-label={labels.color(color)}
+                        title={labels.color(color)}
                         onClick={() => setSelectedColor(isSelected ? null : color)}
                       />
-                      {!isKnown && <span className="swatch-label">{color}</span>}
+                      {!isKnown && <span className="swatch-label">{labels.color(color)}</span>}
                     </li>
                   );
                 })}
@@ -190,17 +189,15 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
             <Link
               href={`/products/${product.slug}/try-on`}
               className="btn btn--primary"
-              aria-label="Thử kính AR"
             >
-              Thử kính AR
+              {t("tryOn")}
             </Link>
             <button
               type="button"
               className="btn btn--outline"
               onClick={() => setIsAddToCartOpen(true)}
-              aria-label="Thêm vào giỏ hàng"
             >
-              Thêm vào giỏ hàng
+              {t("addToCart")}
             </button>
             <WishlistButton productId={product.id} className="wishlist-button--large" />
           </div>

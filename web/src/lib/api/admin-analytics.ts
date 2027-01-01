@@ -1,4 +1,4 @@
-// Admin "Model AI" + "Hành vi người dùng" calls (plan 2026-09-29-15, T11). Calls api-gateway's
+// Admin "AI models" and "User behavior" calls. Calls api-gateway's
 // admin-analytics.controller.ts (@Controller('api/admin/ai') / ('api/admin/analytics')), which
 // requires `order:manage` and forwards to face-processing-service / recommendation-service
 // /admin/*. The gateway DTOs use forbidNonWhitelisted, so each function sends ONLY the query
@@ -57,7 +57,7 @@ export function getPreferenceModelInfo(token: string): Promise<PreferenceModelIn
   return adminGet<PreferenceModelInfo>(token, "/admin/ai/preference-model");
 }
 
-// Model versions (plan 2026-11-30-admin-ai-model-versions, T21) — list / detail / one report PNG
+// Model versions — list / detail / one report PNG
 // (base64 in JSON, so it goes through the authenticated gateway) / switch the served version.
 const FACE_SHAPE_MODELS_PATH = "/admin/ai/face-shape-models";
 const PREFERENCE_MODELS_PATH = "/admin/ai/preference-models";

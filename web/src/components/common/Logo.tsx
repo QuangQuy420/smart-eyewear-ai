@@ -5,9 +5,9 @@ interface LogoProps {
   className?: string;
 }
 
-// Brand mark (glasses icon) + visible "Smart Eyewear" wordmark (AC9). The icon is decorative
+// Brand mark (glasses icon) + visible "Smart Eyewear" wordmark. The icon is decorative
 // (aria-hidden), so a wrapping link's accessible name is the wordmark text. Same mark as
-// src/app/icon.svg (favicon, AC10) — keep the two in sync.
+// src/app/icon.svg (favicon) — keep the two in sync.
 export function Logo({ variant = "light", className }: LogoProps) {
   return (
     <span className={`logo logo--${variant}${className ? ` ${className}` : ""}`}>

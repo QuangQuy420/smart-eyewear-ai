@@ -1,11 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { useProductBySlug } from "@/hooks/useProduct";
-import { formatPriceVnd } from "@/lib/format/price";
+import { renderWithIntl } from "@/test/intl";
 import type { Product } from "@/types/product";
 import { ProductDetailPage } from "./ProductDetailPage";
 
 jest.mock("@/hooks/useProduct", () => ({ useProductBySlug: jest.fn() }));
-// The ❤ button and the reviews block call the wishlist/review APIs (and useRouter).
+// The wishlist button and the reviews block call the wishlist/review APIs (and useRouter).
 jest.mock("@/hooks/useWishlist", () => ({
   useWishlist: () => ({ isLiked: () => false, toggle: jest.fn() }),
 }));
@@ -24,7 +24,8 @@ const sampleProduct: Product = {
   frameShape: "AVIATOR",
   genderTarget: "UNISEX",
   material: "Metal",
-  basePrice: 129.5,
+  materialType: "TITANIUM",
+  basePrice: 1_290_000,
   status: "PUBLISHED",
   brand: { id: "b1", name: "RayShade", logoUrl: null },
   category: { id: "c1", name: "Sunglasses", slug: "sunglasses" },
@@ -42,9 +43,9 @@ describe("ProductDetailPage", () => {
   it("shows a loading indicator while the product is being fetched", () => {
     mockedUseProduct.mockReturnValue({ product: null, isLoading: true, error: null });
 
-    render(<ProductDetailPage slug="p1" />);
+    renderWithIntl(<ProductDetailPage slug="p1" />);
 
-    expect(screen.getByRole("status")).toHaveTextContent(/đang tải/i);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading the product...");
   });
 
   it("shows an error message when the fetch fails", () => {
@@ -54,7 +55,7 @@ describe("ProductDetailPage", () => {
       error: "Product not found",
     });
 
-    render(<ProductDetailPage slug="missing" />);
+    renderWithIntl(<ProductDetailPage slug="missing" />);
 
     expect(screen.getByRole("alert")).toHaveTextContent("Product not found");
   });
@@ -62,14 +63,11 @@ describe("ProductDetailPage", () => {
   it("renders the product's name, price, a color swatch and its main image once loaded", () => {
     mockedUseProduct.mockReturnValue({ product: sampleProduct, isLoading: false, error: null });
 
-    render(<ProductDetailPage slug="p1" />);
+    renderWithIntl(<ProductDetailPage slug="p1" />);
 
     expect(screen.getByRole("heading", { name: "Aviator Classic" })).toBeInTheDocument();
-    // Compare raw textContent directly (bypassing RTL's whitespace-normalizing string matcher)
-    // since Intl.NumberFormat's exact space character before "₫" is ICU-version-dependent.
-    expect(
-      screen.getByText((_content, element) => element?.textContent === formatPriceVnd(129.5)),
-    ).toBeInTheDocument();
+    expect(screen.getByText("₫1,290,000")).toBeInTheDocument();
+    expect(screen.getByText("Titanium")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Gold" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Aviator Classic" })).toHaveAttribute("src", "/img.jpg");
   });
@@ -81,10 +79,10 @@ describe("ProductDetailPage", () => {
       error: null,
     });
 
-    render(<ProductDetailPage slug="p1" />);
+    renderWithIntl(<ProductDetailPage slug="p1" />);
 
-    expect(screen.getByText("Chưa có hình ảnh nào.")).toBeInTheDocument();
-    expect(screen.getByText("Chưa có phiên bản màu nào.")).toBeInTheDocument();
+    expect(screen.getByText("No images yet.")).toBeInTheDocument();
+    expect(screen.getByText("No colors available yet.")).toBeInTheDocument();
   });
 
   it("renders one swatch per distinct variant color, with a text fallback for unmapped names", () => {
@@ -107,7 +105,7 @@ describe("ProductDetailPage", () => {
       error: null,
     });
 
-    render(<ProductDetailPage slug="p1" />);
+    renderWithIntl(<ProductDetailPage slug="p1" />);
 
     // Two variants share the "Gold" color, so only one swatch renders for it (deduplicated).
     expect(screen.getAllByRole("button", { name: "Gold" })).toHaveLength(1);
@@ -115,6 +113,31 @@ describe("ProductDetailPage", () => {
     // just a colored circle with no accessible name.
     expect(screen.getByRole("button", { name: "Rose Quartz" })).toBeInTheDocument();
     expect(screen.getByText("Rose Quartz")).toBeInTheDocument();
+  });
+
+  it("shows the Vietnamese description and labels in Vietnamese", () => {
+    mockedUseProduct.mockReturnValue({
+      product: { ...sampleProduct, descriptionVi: "Gọng phi công cổ điển." },
+      isLoading: false,
+      error: null,
+    });
+
+    renderWithIntl(<ProductDetailPage slug="p1" />, { locale: "vi" });
+
+    expect(screen.getByText("Gọng phi công cổ điển.")).toBeInTheDocument();
+    expect(screen.queryByText("A timeless aviator frame.")).not.toBeInTheDocument();
+    expect(screen.getByText("Titan")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vàng" })).toBeInTheDocument();
+    // Intl puts a non-breaking space before "₫"; the matcher normalizes it.
+    expect(screen.getByText("1.290.000 ₫")).toBeInTheDocument();
+  });
+
+  it("falls back to the English description when there is no Vietnamese one", () => {
+    mockedUseProduct.mockReturnValue({ product: sampleProduct, isLoading: false, error: null });
+
+    renderWithIntl(<ProductDetailPage slug="p1" />, { locale: "vi" });
+
+    expect(screen.getByText("A timeless aviator frame.")).toBeInTheDocument();
   });
 
   it("renders a gallery with a main image and a thumbnail row for the remaining images", () => {
@@ -131,7 +154,7 @@ describe("ProductDetailPage", () => {
       error: null,
     });
 
-    render(<ProductDetailPage slug="p1" />);
+    renderWithIntl(<ProductDetailPage slug="p1" />);
 
     const images = screen.getAllByRole("img", { name: "Aviator Classic" });
     expect(images).toHaveLength(3);
@@ -154,7 +177,7 @@ describe("ProductDetailPage", () => {
       error: null,
     });
 
-    render(<ProductDetailPage slug="p1" />);
+    renderWithIntl(<ProductDetailPage slug="p1" />);
 
     const [mainImage, thumbnailImage] = screen.getAllByRole("img", { name: "Aviator Classic" });
     fireEvent.error(mainImage);

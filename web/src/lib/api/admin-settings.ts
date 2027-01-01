@@ -1,6 +1,5 @@
-// Admin-only checkout-saga reconciliation settings (T13, AC1/AC2/AC4) — retry interval, stuck
-// threshold, and max attempts for order-service's SagaReconciliationJob. Follows the
-// authHeaders/apiFetch pattern of admin-saga-logs.ts. Calls api-gateway's
+// Admin-only settings of order-service's checkout-saga reconciliation job: retry interval, stuck
+// threshold and max attempts. Calls api-gateway's
 // AdminSagaSettingsController (api-gateway/src/routes/orders.controller.ts,
 // @Controller('api/admin/saga-settings')), which forwards to order-service's
 // /api/v1/admin/saga-settings routes, guarded by JwtGuard + PermissionsGuard +
@@ -9,7 +8,7 @@
 import { authHeaders } from "./auth-headers";
 import { apiFetchData } from "./client";
 
-// Mirrors order-service's ReconciliationSettingsResponse, returned by both GET and PUT.
+// Returned by both GET and PUT.
 export interface SagaSettings {
   intervalMs: number;
   stuckThresholdMinutes: number;

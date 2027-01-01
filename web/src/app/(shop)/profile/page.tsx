@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { AddressBook } from "@/components/account/AddressBook";
 import { useAddresses } from "@/hooks/useAddresses";
 import {
@@ -13,7 +16,7 @@ import { getAccessToken } from "@/lib/auth/session";
 import type { UserProfile } from "@/types/user";
 import { ApiError } from "@/lib/api";
 
-// Same rules as user-service's UpdateProfileRequest (AC65).
+// Same rules as user-service's UpdateProfileRequest.
 const PHONE_PATTERN = /^0\d{9}$/;
 
 interface ProfileFieldErrors {
@@ -23,19 +26,25 @@ interface ProfileFieldErrors {
     dateOfBirth?: string;
 }
 
-function validateProfile(fullName: string, phone: string): ProfileFieldErrors {
+type Translate = ReturnType<typeof useTranslations<"shop.profile">>;
+
+function validateProfile(t: Translate, fullName: string, phone: string): ProfileFieldErrors {
     const errors: ProfileFieldErrors = {};
     const name = fullName.trim();
     if (name && (name.length < 2 || name.length > 50)) {
-        errors.fullName = "Họ tên phải từ 2 đến 50 ký tự.";
+        errors.fullName = t("fullNameLength");
     }
     if (phone.trim() && !PHONE_PATTERN.test(phone.trim())) {
-        errors.phone = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.";
+        errors.phone = t("phoneInvalid");
     }
     return errors;
 }
 
 export default function ProfilePage() {
+    const t = useTranslations("shop.profile");
+    const common = useTranslations("common.actions");
+    const auth = useTranslations("shop.auth");
+    const stableT = useStableTranslator();
     const router = useRouter();
     const {
         addresses,
@@ -54,11 +63,17 @@ export default function ProfilePage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
-    const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
-    const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
+    const [error, setError] = useLocalizedState("");
+    const [message, setMessage] = useLocalizedState("");
+    const [fieldErrors, setFieldErrors] = useLocalizedState<ProfileFieldErrors>({});
+
+    // After a change of language only a failed load runs again: a loaded profile has no text from the
+    // server, and loading it again would undo unsaved changes in the form.
+    const loadedRef = useRef(false);
 
     useEffect(() => {
+        if (loadedRef.current) return;
+
         async function loadProfile() {
             const token = getAccessToken();
 
@@ -71,6 +86,7 @@ export default function ProfilePage() {
                 const response = await getMyProfile(token);
                 const user = response.data;
 
+                loadedRef.current = true;
                 setProfile(user);
                 setFullName(user.fullName ?? "");
                 setPhone(user.phone ?? "");
@@ -80,7 +96,7 @@ export default function ProfilePage() {
                 setError(
                     err instanceof ApiError
                         ? err.message
-                        : "Không thể tải thông tin người dùng.",
+                        : stableT("shop.profile.loadFailed"),
                 );
             } finally {
                 setLoading(false);
@@ -88,7 +104,7 @@ export default function ProfilePage() {
         }
 
         void loadProfile();
-    }, [router]);
+    }, [router, setError, stableT]);
 
     async function handleUpdateProfile(
         event: FormEvent<HTMLFormElement>,
@@ -102,7 +118,7 @@ export default function ProfilePage() {
             return;
         }
 
-        const errors = validateProfile(fullName, phone);
+        const errors = validateProfile(t, fullName, phone);
         setFieldErrors(errors);
         setError("");
         setMessage("");
@@ -119,7 +135,7 @@ export default function ProfilePage() {
             });
 
             setProfile(response.data);
-            setMessage("Cập nhật thông tin thành công.");
+            setMessage(t("saved"));
         } catch (err) {
             const serverErrors = getFieldErrors(err);
             setFieldErrors({
@@ -131,7 +147,7 @@ export default function ProfilePage() {
             setError(
                 err instanceof ApiError
                     ? err.message
-                    : "Cập nhật thông tin thất bại.",
+                    : t("saveFailed"),
             );
         } finally {
             setSaving(false);
@@ -141,7 +157,7 @@ export default function ProfilePage() {
     if (loading) {
         return (
             <main className="profile-page">
-                <p>Đang tải thông tin...</p>
+                <p>{t("loading")}</p>
             </main>
         );
     }
@@ -149,7 +165,7 @@ export default function ProfilePage() {
     if (!profile) {
         return (
             <main className="profile-page">
-                <p>{error || "Không tìm thấy thông tin người dùng."}</p>
+                <p>{error || t("notFound")}</p>
             </main>
         );
     }
@@ -159,13 +175,13 @@ export default function ProfilePage() {
             <section className="profile-summary">
                 <div>
                     <p className="profile-summary__eyebrow">
-                        Tài khoản của bạn
+                        {t("eyebrow")}
                     </p>
 
-                    <h1>Thông tin cá nhân</h1>
+                    <h1>{t("title")}</h1>
 
                     <p className="profile-summary__description">
-                        Quản lý thông tin liên hệ và hồ sơ cá nhân.
+                        {t("subtitle")}
                     </p>
                 </div>
 
@@ -185,16 +201,16 @@ export default function ProfilePage() {
             </section>
 
             <section className="profile-details">
-                <h2>Thông tin tài khoản</h2>
+                <h2>{t("account")}</h2>
 
                 <div className="profile-details__grid">
                     <div className="profile-detail">
-                        <span>Tên đăng nhập</span>
+                        <span>{auth("username")}</span>
                         <strong>{profile.username}</strong>
                     </div>
 
                     <div className="profile-detail">
-                        <span>Email</span>
+                        <span>{auth("email")}</span>
                         <strong>{profile.email}</strong>
                     </div>
                 </div>
@@ -203,9 +219,9 @@ export default function ProfilePage() {
             <section className="profile-edit">
                 <div className="profile-section-heading">
                     <div>
-                        <h2>Cập nhật hồ sơ</h2>
+                        <h2>{t("editTitle")}</h2>
                         <p>
-                            Thay đổi thông tin cá nhân của bạn.
+                            {t("editSubtitle")}
                         </p>
                     </div>
                 </div>
@@ -215,7 +231,7 @@ export default function ProfilePage() {
                     onSubmit={handleUpdateProfile}
                 >
                     <label>
-                        Họ và tên
+                        {auth("fullName")}
                         <input
                             type="text"
                             value={fullName}
@@ -229,7 +245,7 @@ export default function ProfilePage() {
                     </label>
 
                     <label>
-                        Số điện thoại
+                        {auth("phone")}
                         <input
                             type="tel"
                             value={phone}
@@ -243,7 +259,7 @@ export default function ProfilePage() {
                     </label>
 
                     <label>
-                        Ngày sinh
+                        {t("dateOfBirth")}
                         <input
                             type="date"
                             value={dateOfBirth}
@@ -257,7 +273,7 @@ export default function ProfilePage() {
                     </label>
 
                     <label className="profile-form__full">
-                        URL ảnh đại diện
+                        {t("avatarUrl")}
                         <input
                             type="url"
                             value={avatarUrl}
@@ -273,8 +289,8 @@ export default function ProfilePage() {
                     <div className="profile-form__actions">
                         <button type="submit" disabled={saving}>
                             {saving
-                                ? "Đang lưu..."
-                                : "Lưu thay đổi"}
+                                ? common("saving")
+                                : t("save")}
                         </button>
                     </div>
 
@@ -293,8 +309,8 @@ export default function ProfilePage() {
             <section className="profile-edit">
                 <div className="profile-section-heading">
                     <div>
-                        <h2>Sổ địa chỉ</h2>
-                        <p>Quản lý các địa chỉ giao hàng đã lưu, dùng để chọn nhanh khi thanh toán.</p>
+                        <h2>{t("addressBook")}</h2>
+                        <p>{t("addressBookHint")}</p>
                     </div>
                 </div>
 

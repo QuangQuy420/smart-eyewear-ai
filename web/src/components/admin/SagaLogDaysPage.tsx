@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, getSagaLogDays } from "@/lib/api";
@@ -8,17 +9,17 @@ import { LoadingState } from "@/components/common/LoadingState";
 import { Pagination } from "@/components/common/Pagination";
 import { usePageParam } from "@/hooks/usePageParam";
 import { getAccessToken } from "@/lib/auth/session";
-import { formatIsoDateVi } from "@/lib/format/date";
+import { useFormatters } from "@/i18n/useFormatters";
 import type { SagaLogDay } from "@/types/saga-log";
 
 const PAGE_SIZE = 20;
 
-// Nhật ký xử lý đơn hàng — day list (T30, FR18, AC11). Mirrors AdminOrdersPage.tsx's table layout:
-// one row per day that has at least one saga-log entry, most recent first (already ordered
-// that way by order-service — see OrderSagaLogService.getLogDays()). Days with at least one
-// WARN-level entry (`hasWarning`) are highlighted so an operator immediately sees which days
-// need attention.
+// Order processing log, day list: one row per day that has at least one saga-log entry, most
+// recent first (the order order-service returns). Days with at least one WARN-level entry
+// (`hasWarning`) are highlighted so an operator immediately sees which days need attention.
 export function SagaLogDaysPage() {
+  const t = useTranslations("admin");
+  const format = useFormatters();
   const [days, setDays] = useState<SagaLogDay[]>([]);
   const [page, setPage] = usePageParam();
   const [totalPages, setTotalPages] = useState(1);
@@ -32,7 +33,7 @@ export function SagaLogDaysPage() {
       const token = getAccessToken();
       if (!token) {
         if (!cancelled) {
-          setError("Vui lòng đăng nhập lại.");
+          setError(t("common.loginRequired"));
           setIsLoading(false);
         }
         return;
@@ -48,7 +49,7 @@ export function SagaLogDaysPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải nhật ký đơn hàng.");
+          setError(err instanceof ApiError ? err.message : t("sagaLogs.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -60,25 +61,25 @@ export function SagaLogDaysPage() {
     return () => {
       cancelled = true;
     };
-  }, [page]);
+  }, [page, t]);
 
   return (
     <>
       <header className="admin-header">
-        <div className="admin-header__title">Nhật ký xử lý đơn hàng</div>
+        <div className="admin-header__title">{t("sagaLogs.title")}</div>
         <div className="admin-header__avatar">AD</div>
       </header>
 
       <section className="admin-content">
-        {isLoading && <LoadingState label="Đang tải nhật ký..." />}
+        {isLoading && <LoadingState label={t("sagaLogs.loading")} />}
         {!isLoading && error && <ErrorState message={error} />}
 
         {!isLoading && !error && (
           <div className="admin-table">
             <div className="admin-table__row admin-table__row--saga-days admin-table__row--head">
-              <span>Ngày</span>
-              <span>Tổng số bản ghi</span>
-              <span>Cảnh báo</span>
+              <span>{t("sagaLogs.days.date")}</span>
+              <span>{t("sagaLogs.days.entries")}</span>
+              <span>{t("sagaLogs.days.warning")}</span>
             </div>
             {days.map((day) => (
               <Link
@@ -88,23 +89,23 @@ export function SagaLogDaysPage() {
                   day.hasWarning ? " admin-table__row--warning" : ""
                 }`}
               >
-                <span className="admin-table__name">{formatIsoDateVi(day.date)}</span>
+                <span className="admin-table__name">{format.isoDay(day.date)}</span>
                 <span>{day.totalCount}</span>
                 <span>
                   {day.hasWarning ? (
                     <span className="admin-status-badge admin-status-badge--warning">
-                      Có cảnh báo
+                      {t("sagaLogs.days.hasWarning")}
                     </span>
                   ) : (
                     <span className="admin-status-badge admin-status-badge--active">
-                      Bình thường
+                      {t("sagaLogs.days.normal")}
                     </span>
                   )}
                 </span>
               </Link>
             ))}
             {days.length === 0 && (
-              <div className="admin-table__empty">Chưa có nhật ký đơn hàng nào.</div>
+              <div className="admin-table__empty">{t("sagaLogs.days.empty")}</div>
             )}
           </div>
         )}

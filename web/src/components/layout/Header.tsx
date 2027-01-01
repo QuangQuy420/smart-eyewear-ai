@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "@/hooks/useCart";
+import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { Logo } from "@/components/common/Logo";
 import { ApiError, getMyProfile } from "@/lib/api";
 import { defaultAdminPath } from "@/lib/auth/admin-access";
@@ -13,14 +15,25 @@ import {
 } from "@/lib/auth/session";
 import { siteInfo } from "@/lib/site-info";
 
+const NAV_LINKS = [
+    { href: "/", label: "products" },
+    { href: "/face-analysis", label: "faceAnalysis" },
+    { href: "/try-on", label: "tryOn" },
+    { href: "/wishlist", label: "wishlist" },
+    { href: "/about", label: "about" },
+    { href: "/contact", label: "contact" },
+] as const;
+
 // "/" only matches the exact catalog root; every other tab also covers its sub-routes
-// (e.g. "/admin/orders" should still highlight "Quản trị").
+// (e.g. "/admin/orders" should still highlight "Admin").
 function isNavLinkActive(pathname: string, href: string): boolean {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function Header() {
+    const t = useTranslations("shop.header");
+    const site = useTranslations("common.site");
     const router = useRouter();
     const pathname = usePathname();
     const menuRef = useRef<HTMLDivElement>(null);
@@ -32,7 +45,7 @@ export function Header() {
     const [authenticated, setAuthenticated] = useState(false);
 
     // Permissions are only known once we've fetched the profile — null covers both "not
-    // logged in" and "not fetched yet", so the Admin tab (FR7) stays hidden until we're sure.
+    // logged in" and "not fetched yet", so the Admin tab stays hidden until we're sure.
     const [permissions, setPermissions] = useState<string[] | null>(null);
 
     // Same fallback convention as profile/page.tsx: fullName if set, else username.
@@ -45,7 +58,7 @@ export function Header() {
     // calls for a logged-out user.
     const { totalQuantity } = useCart();
 
-    // First admin page the user's permissions open (AC7); null hides the "Quản trị" link.
+    // First admin page the user's permissions open; null hides the "Admin" link.
     const adminHref = permissions ? defaultAdminPath(permissions) : null;
 
     useEffect(() => {
@@ -65,7 +78,7 @@ export function Header() {
                     setDisplayName(response.data.fullName || response.data.username);
                 })
                 // A 401 (expired / revoked token) is handled by apiFetch: it clears the token,
-                // which fires `auth-change` and re-runs this sync as signed out (AC6).
+                // which fires `auth-change` and re-runs this sync as signed out.
                 .catch((error) => {
                     if (!(error instanceof ApiError)) throw error;
                     setPermissions(null);
@@ -108,28 +121,37 @@ export function Header() {
 
     return (
         // The wrapper (not .site-header) is sticky, so the top info bar and the 3-column header
-        // grid stay together without adding a 4th grid child (AC11).
+        // grid stay together without adding a 4th grid child.
         <div className="site-header-wrap">
         <div className="site-topbar">
             <div className="site-topbar__inner">
-                <p className="site-topbar__slogan">{siteInfo.slogan}</p>
+                <p className="site-topbar__slogan">{site("slogan")}</p>
                 <ul className="site-topbar__info">
                     <li>
-                        Hotline:{" "}
-                        <a href={siteInfo.hotlineHref} className="site-topbar__link">
-                            {siteInfo.hotline}
-                        </a>
+                        {t.rich("hotline", {
+                            hotline: siteInfo.hotline,
+                            link: (chunks) => (
+                                <a href={siteInfo.hotlineHref} className="site-topbar__link">
+                                    {chunks}
+                                </a>
+                            ),
+                        })}
                     </li>
                     <li className="site-topbar__item--secondary">
-                        Email:{" "}
-                        <a href={`mailto:${siteInfo.email}`} className="site-topbar__link">
-                            {siteInfo.email}
-                        </a>
+                        {t.rich("email", {
+                            email: siteInfo.email,
+                            link: (chunks) => (
+                                <a href={`mailto:${siteInfo.email}`} className="site-topbar__link">
+                                    {chunks}
+                                </a>
+                            ),
+                        })}
                     </li>
                     <li className="site-topbar__item--secondary">
-                        Giờ làm việc: {siteInfo.workingHours}
+                        {t("workingHours", { hours: site("workingHours") })}
                     </li>
                 </ul>
+                <LanguageSwitcher className="language-switcher--dark" />
             </div>
         </div>
         <header className="site-header">
@@ -137,54 +159,20 @@ export function Header() {
                 <Logo />
             </Link>
 
-            <nav className="site-nav" aria-label="Điều hướng chính">
-                <Link
-                    href="/"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/") ? "page" : undefined}
-                >
-                    Sản phẩm
-                </Link>
-
-                <Link
-                    href="/face-analysis"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/face-analysis") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/face-analysis") ? "page" : undefined}
-                >
-                    Phân tích khuôn mặt
-                </Link>
-
-                <Link
-                    href="/try-on"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/try-on") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/try-on") ? "page" : undefined}
-                >
-                    Thử Kính
-                </Link>
-
-                <Link
-                    href="/wishlist"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/wishlist") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/wishlist") ? "page" : undefined}
-                >
-                    Yêu thích
-                </Link>
-
-                <Link
-                    href="/about"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/about") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/about") ? "page" : undefined}
-                >
-                    Giới thiệu
-                </Link>
-
-                <Link
-                    href="/contact"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/contact") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/contact") ? "page" : undefined}
-                >
-                    Liên hệ &amp; FAQ
-                </Link>
+            <nav className="site-nav" aria-label={t("mainNavigation")}>
+                {NAV_LINKS.map(({ href, label }) => {
+                    const active = isNavLinkActive(pathname, href);
+                    return (
+                        <Link
+                            key={href}
+                            href={href}
+                            className={`site-nav__link${active ? " site-nav__link--active" : ""}`}
+                            aria-current={active ? "page" : undefined}
+                        >
+                            {t(label)}
+                        </Link>
+                    );
+                })}
 
                 {authenticated && adminHref && (
                     <Link
@@ -192,7 +180,7 @@ export function Header() {
                         className={`site-nav__link${isNavLinkActive(pathname, "/admin") ? " site-nav__link--active" : ""}`}
                         aria-current={isNavLinkActive(pathname, "/admin") ? "page" : undefined}
                     >
-                        Quản trị
+                        {t("admin")}
                     </Link>
                 )}
             </nav>
@@ -217,7 +205,7 @@ export function Header() {
               </span>
 
                             <span className="account-menu__label">
-                {displayName ?? "Tài khoản"}
+                {displayName ?? t("account")}
               </span>
 
                             <svg
@@ -252,7 +240,7 @@ export function Header() {
                   <span className="account-menu__icon">
                     👤
                   </span>
-                                    Thông tin cá nhân
+                                    {t("profile")}
                                 </Link>
 
                                 <Link
@@ -264,7 +252,7 @@ export function Header() {
                   <span className="account-menu__icon">
                     📦
                   </span>
-                                    Đơn hàng của tôi
+                                    {t("orders")}
                                 </Link>
 
                                 <Link
@@ -276,7 +264,7 @@ export function Header() {
                   <span className="account-menu__icon">
                     🔒
                   </span>
-                                    Đổi mật khẩu
+                                    {t("changePassword")}
                                 </Link>
 
                                 <div className="account-menu__divider" />
@@ -290,7 +278,7 @@ export function Header() {
                   <span className="account-menu__icon">
                     ↪
                   </span>
-                                    Đăng xuất
+                                    {t("logOut")}
                                 </button>
                             </div>
                         )}
@@ -301,14 +289,14 @@ export function Header() {
                             href="/login"
                             className="site-nav__link"
                         >
-                            Đăng nhập
+                            {t("logIn")}
                         </Link>
 
                         <Link
                             href="/register"
                             className="header-register-button"
                         >
-                            Đăng ký
+                            {t("signUp")}
                         </Link>
                     </div>
                 )}
@@ -316,7 +304,7 @@ export function Header() {
                 <Link
                     href="/cart"
                     className="cart-icon-button"
-                    aria-label="Giỏ hàng"
+                    aria-label={t("cart")}
                 >
                     <svg
                         width="18"

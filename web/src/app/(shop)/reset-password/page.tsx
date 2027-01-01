@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { resetPassword, ApiError } from "@/lib/api";
 
 export default function ResetPasswordPage() {
@@ -14,6 +16,7 @@ export default function ResetPasswordPage() {
 }
 
 function ResetPasswordForm() {
+    const t = useTranslations("shop.auth");
     const searchParams = useSearchParams();
 
     const tokenFromUrl = searchParams.get("token") ?? "";
@@ -24,8 +27,8 @@ function ResetPasswordForm() {
         useState("");
 
     const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
+    const [error, setError] = useLocalizedState("");
+    const [message, setMessage] = useLocalizedState("");
 
     async function handleSubmit(
         event: FormEvent<HTMLFormElement>,
@@ -36,17 +39,17 @@ function ResetPasswordForm() {
         setMessage("");
 
         if (!token.trim()) {
-            setError("Vui lòng nhập mã đặt lại mật khẩu.");
+            setError(t("reset.codeRequired"));
             return;
         }
 
         if (newPassword.length < 8) {
-            setError("Mật khẩu mới phải có ít nhất 8 ký tự.");
+            setError(t("newPasswordTooShort"));
             return;
         }
 
         if (newPassword !== confirmPassword) {
-            setError("Mật khẩu xác nhận không khớp.");
+            setError(t("passwordMismatch"));
             return;
         }
 
@@ -63,13 +66,13 @@ function ResetPasswordForm() {
 
             setMessage(
                 response.message ??
-                "Đặt lại mật khẩu thành công.",
+                t("reset.success"),
             );
         } catch (err) {
             setError(
                 err instanceof ApiError
                     ? err.message
-                    : "Không thể đặt lại mật khẩu.",
+                    : t("reset.failed"),
             );
         } finally {
             setSubmitting(false);
@@ -80,15 +83,15 @@ function ResetPasswordForm() {
         <main className="auth-page">
             <section className="auth-card">
                 <p className="auth-card__eyebrow">
-                    Bảo mật tài khoản
+                    {t("security")}
                 </p>
 
                 <h1 className="auth-card__title">
-                    Đặt lại mật khẩu
+                    {t("reset.title")}
                 </h1>
 
                 <p className="auth-card__subtitle">
-                    Nhập mã đặt lại mật khẩu và mật khẩu mới.
+                    {t("reset.subtitle")}
                 </p>
 
                 <form
@@ -97,7 +100,7 @@ function ResetPasswordForm() {
                     noValidate
                 >
                     <label htmlFor="reset-token">
-                        Mã đặt lại mật khẩu
+                        {t("reset.code")}
                         <input
                             id="reset-token"
                             type="text"
@@ -110,7 +113,7 @@ function ResetPasswordForm() {
                     </label>
 
                     <label htmlFor="reset-new-password">
-                        Mật khẩu mới
+                        {t("newPassword")}
                         <input
                             id="reset-new-password"
                             type="password"
@@ -124,7 +127,7 @@ function ResetPasswordForm() {
                     </label>
 
                     <label htmlFor="reset-confirm-password">
-                        Xác nhận mật khẩu mới
+                        {t("confirmNewPassword")}
                         <input
                             id="reset-confirm-password"
                             type="password"
@@ -139,8 +142,8 @@ function ResetPasswordForm() {
 
                     <button type="submit" disabled={submitting}>
                         {submitting
-                            ? "Đang cập nhật..."
-                            : "Đặt lại mật khẩu"}
+                            ? t("updating")
+                            : t("reset.submit")}
                     </button>
 
                     {message && (
@@ -156,7 +159,7 @@ function ResetPasswordForm() {
 
                 <div className="auth-card__footer">
                     <Link href="/login">
-                        Quay lại đăng nhập
+                        {t("backToLogin")}
                     </Link>
                 </div>
             </section>

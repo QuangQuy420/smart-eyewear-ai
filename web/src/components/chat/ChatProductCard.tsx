@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
-import { formatPriceVnd } from "@/lib/format/price";
+import { useFormatters } from "@/i18n/useFormatters";
 import type { ChatProduct } from "@/types/chat";
 
 interface ChatProductCardProps {
@@ -8,9 +8,10 @@ interface ChatProductCardProps {
   onSelect?: () => void;
 }
 
-// AC3: compact product card under an assistant reply (image, name, price) linking to the product
+// Compact product card under an assistant reply (image, name, price) linking to the product
 // detail page. Same thumbnail pick as RecommendationCard.
 export function ChatProductCard({ product, onSelect }: ChatProductCardProps) {
+  const format = useFormatters();
   const thumbnail = product.images.find((image) => image.isThumbnail) ?? product.images[0];
 
   return (
@@ -28,7 +29,7 @@ export function ChatProductCard({ product, onSelect }: ChatProductCardProps) {
       <span className="chat-product__body">
         <span className="chat-product__brand">{product.brand?.name}</span>
         <span className="chat-product__name">{product.name}</span>
-        <span className="chat-product__price">{formatPriceVnd(product.basePrice)}</span>
+        <span className="chat-product__price">{format.price(product.basePrice)}</span>
       </span>
     </Link>
   );

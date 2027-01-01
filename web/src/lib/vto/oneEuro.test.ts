@@ -9,7 +9,7 @@ function run(filter: OneEuroFilter, input: (i: number) => number, frames: number
   return out;
 }
 
-describe("OneEuroFilter (AC6)", () => {
+describe("OneEuroFilter", () => {
   it("returns a constant input unchanged", () => {
     const filter = new OneEuroFilter({ minCutoff: 1, beta: 0.007, dCutoff: 1 });
 
@@ -51,7 +51,7 @@ describe("OneEuroFilter (AC6)", () => {
   });
 });
 
-describe("PoseSmoother (AC6)", () => {
+describe("PoseSmoother", () => {
   const pose: GlassesPose = { cx: 100, cy: 200, width: 300, roll: 0.1, yaw: 0.2, visible: true };
 
   it("is the identity in raw mode", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import {
     ApiError,
@@ -9,21 +10,21 @@ import {
     listRoles,
     updateRole,
 } from "@/lib/api";
+import { labelOr } from "@/components/admin/admin-labels";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { Pagination } from "@/components/common/Pagination";
 import { usePageParam } from "@/hooks/usePageParam";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { getAccessToken } from "@/lib/auth/session";
 import type { Permission, Role } from "@/types/user";
 
 const PAGE_SIZE = 20;
 
-// Roles admin page (T21, AC1) — list/create/edit/delete a role with a permission checkbox
-// grid, modeled on admin/products/page.tsx's search+table layout. The create/edit form is
-// a modal (reusing the .modal/.modal-overlay classes from AddToCartModal.tsx) rather than a
-// separate route, since a role is just {name, description, permissionIds} — small enough
-// not to need its own page the way the product form does.
+// List, create, edit and delete roles with a permission checkbox grid. The form is a modal, not a
+// route like the product form, because a role is only {name, description, permissionIds}.
 export default function AdminRolesPage() {
+    const t = useTranslations("admin");
     const [roles, setRoles] = useState<Role[]>([]);
     const [page, setPage] = usePageParam();
     const [totalPages, setTotalPages] = useState(1);
@@ -34,7 +35,7 @@ export default function AdminRolesPage() {
 
     const [editingRole, setEditingRole] = useState<Role | null | undefined>(undefined);
     const [deletingId, setDeletingId] = useState<string | null>(null);
-    const [actionError, setActionError] = useState<string | null>(null);
+    const [actionError, setActionError] = useLocalizedState<string | null>(null);
 
     // `run` is called directly after a create/edit/delete completes (no unmount race to
     // guard against there). The mount-time effect below duplicates this body inside its own
@@ -47,7 +48,7 @@ export default function AdminRolesPage() {
 
         const token = getAccessToken();
         if (!token) {
-            setLoadError("Vui lòng đăng nhập lại.");
+            setLoadError(t("common.loginRequired"));
             setIsLoading(false);
             return;
         }
@@ -63,7 +64,7 @@ export default function AdminRolesPage() {
             setPermissions(permissionsResponse.data);
         } catch (err) {
             setLoadError(
-                err instanceof ApiError ? err.message : "Không thể tải danh sách vai trò.",
+                err instanceof ApiError ? err.message : t("roles.loadFailed"),
             );
         } finally {
             setIsLoading(false);
@@ -80,7 +81,7 @@ export default function AdminRolesPage() {
             const token = getAccessToken();
             if (!token) {
                 if (!cancelled) {
-                    setLoadError("Vui lòng đăng nhập lại.");
+                    setLoadError(t("common.loginRequired"));
                     setIsLoading(false);
                 }
                 return;
@@ -101,7 +102,7 @@ export default function AdminRolesPage() {
                     setLoadError(
                         err instanceof ApiError
                             ? err.message
-                            : "Không thể tải danh sách vai trò.",
+                            : t("roles.loadFailed"),
                     );
                 }
             } finally {
@@ -114,7 +115,7 @@ export default function AdminRolesPage() {
         return () => {
             cancelled = true;
         };
-    }, [page]);
+    }, [page, t]);
 
     const term = searchInput.trim().toLowerCase();
     const filteredRoles = useMemo(
@@ -125,7 +126,7 @@ export default function AdminRolesPage() {
     async function handleDelete(role: Role) {
         if (
             !window.confirm(
-                `Xoá vai trò "${role.name}"? Hành động này không thể hoàn tác.`,
+                t("roles.confirmDelete", { name: role.name }),
             )
         ) {
             return;
@@ -133,7 +134,7 @@ export default function AdminRolesPage() {
 
         const token = getAccessToken();
         if (!token) {
-            setActionError("Vui lòng đăng nhập lại.");
+            setActionError(t("common.loginRequired"));
             return;
         }
 
@@ -141,14 +142,14 @@ export default function AdminRolesPage() {
         setDeletingId(role.id);
         try {
             await deleteRole(token, role.id);
-            // Deleting the only row of a later page: go back one page (that change reloads) (AC67).
+            // Deleting the only row of a later page: go back one page (that change reloads).
             if (roles.length === 1 && page > 1) setPage(page - 1);
             else await run();
         } catch (err) {
             setActionError(
                 err instanceof ApiError
                     ? err.message
-                    : "Xoá vai trò thất bại.",
+                    : t("roles.deleteFailed"),
             );
         } finally {
             setDeletingId(null);
@@ -158,7 +159,7 @@ export default function AdminRolesPage() {
     return (
         <>
             <header className="admin-header">
-                <div className="admin-header__title">Quản lý vai trò</div>
+                <div className="admin-header__title">{t("roles.title")}</div>
                 <div className="admin-header__avatar">AD</div>
             </header>
 
@@ -181,8 +182,8 @@ export default function AdminRolesPage() {
                         <input
                             type="search"
                             className="search-input"
-                            aria-label="Tìm vai trò"
-                            placeholder="Tìm vai trò…"
+                            aria-label={t("roles.search")}
+                            placeholder={t("roles.searchPlaceholder")}
                             value={searchInput}
                             onChange={(event) => setSearchInput(event.target.value)}
                         />
@@ -192,20 +193,20 @@ export default function AdminRolesPage() {
                         className="btn btn--primary"
                         onClick={() => setEditingRole(null)}
                     >
-                        + Thêm vai trò
+                        + {t("roles.add")}
                     </button>
                 </div>
 
                 {actionError && <ErrorState message={actionError} />}
 
-                {isLoading && <LoadingState label="Đang tải vai trò..." />}
+                {isLoading && <LoadingState label={t("roles.loading")} />}
                 {!isLoading && loadError && <ErrorState message={loadError} />}
                 {!isLoading && !loadError && (
                     <div className="admin-table">
                         <div className="admin-table__row admin-table__row--roles admin-table__row--head">
-                            <span>Tên vai trò</span>
-                            <span>Mô tả</span>
-                            <span>Quyền</span>
+                            <span>{t("roles.name")}</span>
+                            <span>{t("roles.description")}</span>
+                            <span>{t("roles.permissions")}</span>
                             <span></span>
                         </div>
                         {filteredRoles.map((role) => (
@@ -217,13 +218,13 @@ export default function AdminRolesPage() {
                                 <span>
                                     {role.permissions.length > 0
                                         ? role.permissions.map((p) => p.code).join(", ")
-                                        : "Không có quyền nào"}
+                                        : t("roles.noPermissions")}
                                 </span>
                                 <div className="admin-table__actions">
                                     <button
                                         type="button"
                                         className="admin-icon-btn"
-                                        aria-label={`Sửa ${role.name}`}
+                                        aria-label={t("common.editItem", { name: role.name })}
                                         onClick={() => setEditingRole(role)}
                                     >
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -234,7 +235,7 @@ export default function AdminRolesPage() {
                                     <button
                                         type="button"
                                         className="admin-icon-btn admin-icon-btn--danger"
-                                        aria-label={`Xoá ${role.name}`}
+                                        aria-label={t("common.deleteItem", { name: role.name })}
                                         disabled={deletingId === role.id}
                                         onClick={() => handleDelete(role)}
                                     >
@@ -248,7 +249,7 @@ export default function AdminRolesPage() {
                         ))}
                         {filteredRoles.length === 0 && (
                             <div className="admin-table__empty">
-                                Không tìm thấy vai trò nào khớp với &quot;{searchInput}&quot;.
+                                {t("roles.noMatch", { search: searchInput })}
                             </div>
                         )}
                     </div>
@@ -281,6 +282,7 @@ interface RoleFormModalProps {
 }
 
 function RoleFormModal({ role, permissions, onClose, onSaved }: RoleFormModalProps) {
+    const t = useTranslations("admin");
     const isEditing = role !== null;
 
     const [name, setName] = useState(role?.name ?? "");
@@ -288,7 +290,7 @@ function RoleFormModal({ role, permissions, onClose, onSaved }: RoleFormModalPro
     const [selectedPermissionIds, setSelectedPermissionIds] = useState<Set<string>>(
         () => new Set(role?.permissions.map((p) => p.id) ?? []),
     );
-    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [submitError, setSubmitError] = useLocalizedState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     function togglePermission(id: string) {
@@ -306,13 +308,13 @@ function RoleFormModal({ role, permissions, onClose, onSaved }: RoleFormModalPro
     async function handleSubmit() {
         const trimmedName = name.trim();
         if (!trimmedName) {
-            setSubmitError("Vui lòng nhập tên vai trò.");
+            setSubmitError(t("roles.nameRequired"));
             return;
         }
 
         const token = getAccessToken();
         if (!token) {
-            setSubmitError("Bạn cần đăng nhập lại để thực hiện thao tác này.");
+            setSubmitError(t("common.loginRequiredForAction"));
             return;
         }
 
@@ -336,7 +338,7 @@ function RoleFormModal({ role, permissions, onClose, onSaved }: RoleFormModalPro
             setSubmitError(
                 err instanceof ApiError
                     ? err.message
-                    : "Không thể lưu vai trò. Vui lòng thử lại.",
+                    : t("roles.saveFailed"),
             );
         } finally {
             setIsSubmitting(false);
@@ -354,68 +356,76 @@ function RoleFormModal({ role, permissions, onClose, onSaved }: RoleFormModalPro
             >
                 <div className="modal__header">
                     <h2 id="role-form-heading">
-                        {isEditing ? "Sửa vai trò" : "Thêm vai trò"}
+                        {isEditing ? t("roles.edit") : t("roles.add")}
                     </h2>
                     <button
                         type="button"
                         className="modal__close"
                         onClick={onClose}
-                        aria-label="Đóng"
+                        aria-label={t("common.close")}
                     >
                         ×
                     </button>
                 </div>
 
                 <div className="admin-form-field">
-                    <label htmlFor="role-name">Tên vai trò</label>
+                    <label htmlFor="role-name">{t("roles.name")}</label>
                     <input
                         id="role-name"
                         type="text"
                         className="admin-form-input"
                         value={name}
                         onChange={(event) => setName(event.target.value)}
-                        placeholder="VD: STAFF"
+                        placeholder={t("roles.namePlaceholder")}
                     />
                 </div>
 
                 <div className="admin-form-field">
-                    <label htmlFor="role-description">Mô tả</label>
+                    <label htmlFor="role-description">{t("roles.description")}</label>
                     <textarea
                         id="role-description"
                         className="admin-form-textarea"
                         value={description}
                         onChange={(event) => setDescription(event.target.value)}
-                        placeholder="Mô tả ngắn về vai trò này"
+                        placeholder={t("roles.descriptionPlaceholder")}
                         rows={2}
                     />
                 </div>
 
-                <section aria-label="Chọn quyền" className="modal__section">
-                    <p className="modal__section-label">Quyền</p>
+                <section aria-label={t("roles.choosePermissions")} className="modal__section">
+                    <p className="modal__section-label">{t("roles.permissions")}</p>
                     {permissions.length === 0 ? (
-                        <p>Chưa có quyền nào trong hệ thống.</p>
+                        <p>{t("roles.noPermissionsInSystem")}</p>
                     ) : (
                         <ul className="admin-permission-grid">
-                            {permissions.map((permission) => (
-                                <li key={permission.id} className="admin-permission-item">
-                                    <label className="admin-permission-checkbox">
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedPermissionIds.has(permission.id)}
-                                            onChange={() => togglePermission(permission.id)}
-                                        />
-                                        <span>
-                                            <strong>{permission.code}</strong>
-                                            {permission.description && (
-                                                <span className="admin-permission-item__description">
-                                                    {" "}
-                                                    — {permission.description}
-                                                </span>
-                                            )}
-                                        </span>
-                                    </label>
-                                </li>
-                            ))}
+                            {permissions.map((permission) => {
+                                const permissionDescription = labelOr(
+                                    t,
+                                    "permission",
+                                    permission.code,
+                                    permission.description ?? "",
+                                );
+                                return (
+                                    <li key={permission.id} className="admin-permission-item">
+                                        <label className="admin-permission-checkbox">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedPermissionIds.has(permission.id)}
+                                                onChange={() => togglePermission(permission.id)}
+                                            />
+                                            <span>
+                                                <strong>{permission.code}</strong>
+                                                {permissionDescription && (
+                                                    <span className="admin-permission-item__description">
+                                                        {" "}
+                                                        — {permissionDescription}
+                                                    </span>
+                                                )}
+                                            </span>
+                                        </label>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     )}
                 </section>
@@ -433,7 +443,7 @@ function RoleFormModal({ role, permissions, onClose, onSaved }: RoleFormModalPro
                         onClick={onClose}
                         disabled={isSubmitting}
                     >
-                        Hủy
+                        {t("common.cancel")}
                     </button>
                     <button
                         type="button"
@@ -441,7 +451,7 @@ function RoleFormModal({ role, permissions, onClose, onSaved }: RoleFormModalPro
                         onClick={handleSubmit}
                         disabled={isSubmitting}
                     >
-                        {isSubmitting ? "Đang lưu..." : "Lưu vai trò"}
+                        {isSubmitting ? t("common.saving") : t("roles.save")}
                     </button>
                 </div>
             </div>

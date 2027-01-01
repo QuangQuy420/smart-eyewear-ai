@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, deleteProduct } from "@/lib/api";
@@ -9,24 +10,26 @@ import { LoadingState } from "@/components/common/LoadingState";
 import { Pagination } from "@/components/common/Pagination";
 import { usePageParam } from "@/hooks/usePageParam";
 import { useProducts } from "@/hooks/useProducts";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { getAccessToken } from "@/lib/auth/session";
-import { formatFrameShapeVi } from "@/lib/labels";
-import { formatPriceVnd } from "@/lib/format/price";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
 
-// Admin product list (T17, AC1/AC4) — matches Admin Products.dc.html: stat cards (no AR stat,
-// intentionally dropped, see plan Summary), search-by-name, and a table with edit/delete actions.
 const SEARCH_DEBOUNCE_MS = 300;
 
 export default function AdminProductsPage() {
+  const t = useTranslations("admin");
+  const labels = useLabels();
+  const format = useFormatters();
   const [searchInput, setSearchInput] = useState("");
   // The search term actually sent to the API, trailing the input by SEARCH_DEBOUNCE_MS.
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useLocalizedState<string | null>(null);
 
   const [page, setPage] = usePageParam();
-  // Search runs on the whole catalog server-side (AC64); token + includeAllStatuses so DRAFT /
-  // ARCHIVED products are listed and counted for a `product:manage` holder (AC20, AC69).
+  // Search runs on the whole catalog server-side; token + includeAllStatuses so DRAFT /
+  // ARCHIVED products are listed and counted for a `product:manage` holder.
   const { products, meta, isLoading, error, refetch } = useProducts(
     { includeAllStatuses: true, page, search: search || undefined },
     getAccessToken(),
@@ -43,24 +46,24 @@ export default function AdminProductsPage() {
     if (page > 1) setPage(1);
   }
 
-  // "Tổng sản phẩm" is the whole catalog (meta.total); the on-sale split only covers the page
+  // The total is the whole catalog (meta.total); the on-sale split only covers the page
   // currently loaded, since the list is paginated.
   const stats = useMemo(() => {
     const onSale = products.filter((p) => p.status === "PUBLISHED").length;
     const outOfStock = products.length - onSale;
     return [
-      { label: "Tổng sản phẩm", value: meta?.total ?? products.length },
-      { label: "Đang bán", value: onSale },
-      { label: "Hết hàng", value: outOfStock },
+      { label: t("products.stats.total"), value: meta?.total ?? products.length },
+      { label: t("products.stats.onSale"), value: onSale },
+      { label: t("products.stats.outOfStock"), value: outOfStock },
     ];
-  }, [products, meta]);
+  }, [products, meta, t]);
 
   async function handleDelete(id: string, name: string) {
-    if (!window.confirm(`Xoá sản phẩm "${name}"? Hành động này không thể hoàn tác.`)) return;
+    if (!window.confirm(t("products.confirmDelete", { name }))) return;
 
     const token = getAccessToken();
     if (!token) {
-      setDeleteError("Vui lòng đăng nhập lại.");
+      setDeleteError(t("common.loginRequired"));
       return;
     }
 
@@ -68,11 +71,11 @@ export default function AdminProductsPage() {
     setDeletingId(id);
     try {
       await deleteProduct(id, token);
-      // Deleting the only row of a later page: go back one page (that change refetches) (AC67).
+      // Deleting the only row of a later page: go back one page (that change refetches).
       if (products.length === 1 && page > 1) setPage(page - 1);
       else await refetch();
     } catch (err) {
-      setDeleteError(err instanceof ApiError ? err.message : "Xoá sản phẩm thất bại.");
+      setDeleteError(err instanceof ApiError ? err.message : t("products.deleteFailed"));
     } finally {
       setDeletingId(null);
     }
@@ -81,7 +84,7 @@ export default function AdminProductsPage() {
   return (
     <>
       <header className="admin-header">
-        <div className="admin-header__title">Quản lý sản phẩm</div>
+        <div className="admin-header__title">{t("products.title")}</div>
         <div className="admin-header__avatar">AD</div>
       </header>
 
@@ -90,7 +93,7 @@ export default function AdminProductsPage() {
           {stats.map((stat) => (
             <div key={stat.label} className="admin-stat-card">
               <div className="admin-stat-card__label">{stat.label}</div>
-              <div className="admin-stat-card__value">{stat.value}</div>
+              <div className="admin-stat-card__value">{format.number(stat.value)}</div>
             </div>
           ))}
         </div>
@@ -113,30 +116,30 @@ export default function AdminProductsPage() {
             <input
               type="search"
               className="search-input"
-              aria-label="Tìm sản phẩm"
-              placeholder="Tìm sản phẩm…"
+              aria-label={t("products.search")}
+              placeholder={t("products.searchPlaceholder")}
               value={searchInput}
               onChange={(event) => handleSearchChange(event.target.value)}
             />
           </div>
           <Link href="/admin/products/new" className="btn btn--primary">
-            + Thêm sản phẩm
+            + {t("products.add")}
           </Link>
         </div>
 
         {deleteError && <ErrorState message={deleteError} />}
 
-        {isLoading && <LoadingState label="Đang tải sản phẩm..." />}
+        {isLoading && <LoadingState label={t("products.loading")} />}
         {!isLoading && error && <ErrorState message={error} />}
         {!isLoading && !error && (
           <div className="admin-table">
             <div className="admin-table__row admin-table__row--products admin-table__row--head">
               <span></span>
-              <span>Sản phẩm</span>
-              <span>SKU</span>
-              <span>Kiểu dáng</span>
-              <span>Giá</span>
-              <span>Trạng thái</span>
+              <span>{t("products.columns.product")}</span>
+              <span>{t("products.columns.sku")}</span>
+              <span>{t("products.columns.shape")}</span>
+              <span>{t("products.columns.price")}</span>
+              <span>{t("products.columns.status")}</span>
               <span></span>
             </div>
             {products.map((product) => {
@@ -159,16 +162,16 @@ export default function AdminProductsPage() {
                     <div className="admin-table__tag">{product.brand.name}</div>
                   </div>
                   <span className="admin-table__sku">{product.sku}</span>
-                  <span className="admin-table__shape">{formatFrameShapeVi(product.frameShape)}</span>
-                  <span className="admin-table__price">{formatPriceVnd(product.basePrice)}</span>
+                  <span className="admin-table__shape">{labels.frameShape(product.frameShape)}</span>
+                  <span className="admin-table__price">{format.price(product.basePrice)}</span>
                   <span className={`admin-status-badge${isOnSale ? " admin-status-badge--active" : ""}`}>
-                    {isOnSale ? "Đang bán" : product.status === "DRAFT" ? "Bản nháp" : "Hết hàng"}
+                    {t(`products.status.${product.status}`)}
                   </span>
                   <div className="admin-table__actions">
                     <Link
                       href={`/admin/products/${product.id}/edit`}
                       className="admin-icon-btn"
-                      aria-label={`Sửa ${product.name}`}
+                      aria-label={t("common.editItem", { name: product.name })}
                     >
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M12 20h9" />
@@ -178,7 +181,7 @@ export default function AdminProductsPage() {
                     <button
                       type="button"
                       className="admin-icon-btn admin-icon-btn--danger"
-                      aria-label={`Xoá ${product.name}`}
+                      aria-label={t("common.deleteItem", { name: product.name })}
                       disabled={deletingId === product.id}
                       onClick={() => handleDelete(product.id, product.name)}
                     >
@@ -193,9 +196,7 @@ export default function AdminProductsPage() {
             })}
             {products.length === 0 && (
               <div className="admin-table__empty">
-                {search
-                  ? <>Không tìm thấy sản phẩm nào khớp với &quot;{search}&quot;.</>
-                  : "Chưa có sản phẩm nào."}
+                {search ? t("products.noMatch", { search }) : t("products.empty")}
               </div>
             )}
           </div>

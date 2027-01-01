@@ -49,7 +49,7 @@ describe("admin-analytics api client", () => {
     jest.restoreAllMocks();
   });
 
-  it("GETs the face-shape and preference model cards with the bearer token (AC1, AC2)", async () => {
+  it("GETs the face-shape and preference model cards with the bearer token", async () => {
     const card = { method: "rule", modelVersion: "rule-v0" };
     const mockFetch = mockOk(card);
 
@@ -71,7 +71,7 @@ describe("admin-analytics api client", () => {
     );
   });
 
-  it("sends from/to/source to events/daily and funnel (AC4, AC5)", async () => {
+  it("sends from/to/source to events/daily and funnel", async () => {
     let mockFetch = mockOk({ days: [] });
     await getDailyEventCounts("t", { ...range, source: "simulator" });
     let url = calledUrl(mockFetch);
@@ -85,7 +85,7 @@ describe("admin-analytics api client", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ ...range, source: "all" });
   });
 
-  it("sends eventType and limit only to top-products (AC6)", async () => {
+  it("sends eventType and limit only to top-products", async () => {
     const mockFetch = mockOk({ items: [] });
     await getTopProducts("t", { ...range, source: "real", eventType: "PURCHASE", limit: 10 });
     const url = calledUrl(mockFetch);
@@ -98,7 +98,7 @@ describe("admin-analytics api client", () => {
     });
   });
 
-  it("never sends source to face-shapes, even if one is passed (AC7)", async () => {
+  it("never sends source to face-shapes, even if one is passed", async () => {
     const mockFetch = mockOk({ total: 0, items: [] });
     // The type forbids `source`; the cast mimics a caller spreading a wider params object.
     await getFaceShapeDistribution("t", { ...range, source: "real" } as typeof range);
@@ -138,7 +138,7 @@ describe("admin-analytics api client", () => {
       () => getPreferenceModelFile("token-123", VERSION, "metrics_bar.png"),
       `/admin/ai/preference-models/${VERSION}/files/metrics_bar.png`,
     ],
-  ] as const)("%s GETs %s with the bearer token (AC1, AC2, AC5, AC8, AC9, AC10)", async (_name, call, path) => {
+  ] as const)("%s GETs %s with the bearer token", async (_name, call, path) => {
     const data = { ok: true };
     const mockFetch = mockOk(data);
 
@@ -155,7 +155,7 @@ describe("admin-analytics api client", () => {
   it.each([
     ["activateFaceShapeModel", activateFaceShapeModel, "/admin/ai/face-shape-models/active"],
     ["activatePreferenceModel", activatePreferenceModel, "/admin/ai/preference-models/active"],
-  ] as const)("%s PUTs { version } to %s with the bearer token (AC12)", async (_name, fn, path) => {
+  ] as const)("%s PUTs { version } to %s with the bearer token", async (_name, fn, path) => {
     const list = { mode: "model", activeVersion: VERSION, items: [] };
     const mockFetch = mockOk(list);
 
@@ -172,13 +172,13 @@ describe("admin-analytics api client", () => {
     expect(JSON.parse(init.body as string)).toEqual({ version: VERSION });
   });
 
-  it("throws ApiError with the gateway's Vietnamese message on 400 (AC11)", async () => {
+  it("throws ApiError with the gateway's message on 400", async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 400,
       json: async () => ({
         success: false,
-        message: "Khoảng thời gian tối đa là 90 ngày.",
+        message: "The period can be at most 90 days.",
         error: { code: "VALIDATION_ERROR" },
       }),
     }) as unknown as typeof fetch;
@@ -187,7 +187,7 @@ describe("admin-analytics api client", () => {
     await expect(promise).rejects.toBeInstanceOf(ApiError);
     await expect(promise).rejects.toMatchObject({
       status: 400,
-      message: "Khoảng thời gian tối đa là 90 ngày.",
+      message: "The period can be at most 90 days.",
     });
   });
 });

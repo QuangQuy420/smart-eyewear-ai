@@ -1,7 +1,7 @@
 import { authHeaders } from "./auth-headers";
 
 describe("authHeaders", () => {
-  it("returns a Bearer Authorization header for the token (AC4)", () => {
+  it("returns a Bearer Authorization header for the token", () => {
     expect(authHeaders("abc")).toEqual({ Authorization: "Bearer abc" });
   });
 });

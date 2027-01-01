@@ -21,7 +21,7 @@ export interface GlassesPoseOptions {
 }
 
 // Width factor = drawn frame width / outer-eye-corner distance. Products with a frame width use
-// frameWidthMm / 90 clamped to [1.3, 1.8]; otherwise 1.55 (plan Q2).
+// frameWidthMm / 90 clamped to [1.3, 1.8]; otherwise 1.55.
 export const DEFAULT_WIDTH_FACTOR = 1.55;
 export const MIN_WIDTH_FACTOR = 1.3;
 export const MAX_WIDTH_FACTOR = 1.8;

@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useEffect, useState, type ReactNode } from "react";
+import { useFormatters } from "@/i18n/useFormatters";
 import { getTransferInfo } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
-import { formatPriceVnd } from "@/lib/format/price";
 import type { TransferInfo } from "@/types/order";
 
 const REFRESH_INTERVAL_MS = 5000;
+
+const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
 
 interface TransferPanelProps {
   orderId: string;
@@ -16,6 +19,8 @@ interface TransferPanelProps {
 // Shown while a bank-transfer order waits for the money: the QR, the account to pay to, and how
 // long the order is kept. OrderDetailPage polls the order and removes this panel once it is paid.
 export function TransferPanel({ orderId, deadline }: TransferPanelProps) {
+  const t = useTranslations("shop.transfer");
+  const format = useFormatters();
   const [info, setInfo] = useState<TransferInfo | null>(null);
   const [qrFailed, setQrFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -56,20 +61,17 @@ export function TransferPanel({ orderId, deadline }: TransferPanelProps) {
 
   if (secondsLeft === 0) {
     return (
-      <section className="order-detail__section" aria-label="Chuyển khoản">
-        <h2>Đã hết thời gian chuyển khoản</h2>
-        <p>
-          Vui lòng không chuyển khoản nữa, đơn sẽ tự hủy sau ít phút. Nếu bạn vừa chuyển tiền, hãy
-          chờ ngân hàng báo về.
-        </p>
+      <section className="order-detail__section" aria-label={t("label")}>
+        <h2>{t("expiredTitle")}</h2>
+        <p>{t("expiredText")}</p>
       </section>
     );
   }
 
   if (!info) {
     return (
-      <section className="order-detail__section" aria-label="Chuyển khoản">
-        <p role="status">Đang tạo mã chuyển khoản...</p>
+      <section className="order-detail__section" aria-label={t("label")}>
+        <p role="status">{t("loading")}</p>
       </section>
     );
   }
@@ -85,51 +87,56 @@ export function TransferPanel({ orderId, deadline }: TransferPanelProps) {
 
   return (
     <section className="order-detail__section" aria-labelledby="transfer-heading">
-      <h2 id="transfer-heading">Quét mã để chuyển khoản</h2>
+      <h2 id="transfer-heading">{t("title")}</h2>
       <div className="transfer-panel">
         {qrFailed ? (
           <p className="transfer-panel__qr-missing">
-            Không tải được mã QR. Bạn hãy chuyển khoản theo thông tin bên cạnh.
+            {t("qrMissing")}
           </p>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element -- external QR image, never cached
           <img
             className="transfer-panel__qr"
             src={info.qrUrl}
-            alt={`Mã QR chuyển ${formatPriceVnd(info.remainingAmount)}, nội dung ${info.transferContent}`}
+            alt={t("qrAlt", {
+              amount: format.price(info.remainingAmount),
+              content: info.transferContent,
+            })}
             onError={() => setQrFailed(true)}
           />
         )}
         <div>
-          <p>Ngân hàng: {info.bank}</p>
-          <p>Số tài khoản: {info.accountNumber}</p>
-          {info.accountHolder && <p>Chủ tài khoản: {info.accountHolder}</p>}
+          <p>{t("bank", { bank: info.bank })}</p>
+          <p>{t("accountNumber", { number: info.accountNumber })}</p>
+          {info.accountHolder && <p>{t("accountHolder", { name: info.accountHolder })}</p>}
           <p>
-            Số tiền: <strong>{formatPriceVnd(info.remainingAmount)}</strong>
+            {t.rich("amount", { amount: format.price(info.remainingAmount), strong })}
           </p>
           <p>
-            Nội dung: <strong>{info.transferContent}</strong>{" "}
+            {t.rich("content", { content: info.transferContent, strong })}{" "}
             <button
               type="button"
               className="btn btn--outline btn--small"
               onClick={() => void copyContent(info.transferContent)}
             >
-              {copied ? "Đã sao chép" : "Sao chép"}
+              {t(copied ? "copied" : "copy")}
             </button>
           </p>
-          <p>Giữ nguyên nội dung chuyển khoản để đơn được xác nhận tự động.</p>
+          <p>{t("keepContent")}</p>
           {info.receivedAmount > 0 && (
             <p role="status">
-              Đã nhận {formatPriceVnd(info.receivedAmount)} trên tổng {formatPriceVnd(info.amount)}.
-              Vui lòng chuyển thêm phần còn thiếu.
+              {t("partlyPaid", {
+                received: format.price(info.receivedAmount),
+                total: format.price(info.amount),
+              })}
             </p>
           )}
           {secondsLeft !== null && (
             <p>
-              Thời gian còn lại:{" "}
-              <strong>
-                {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-              </strong>
+              {t.rich("timeLeft", {
+                time: `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`,
+                strong,
+              })}
             </p>
           )}
         </div>

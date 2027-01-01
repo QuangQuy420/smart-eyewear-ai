@@ -1,73 +1,40 @@
 import type { Metadata } from "next";
+import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import { siteInfo } from "@/lib/site-info";
 
-export const metadata: Metadata = {
-  title: "Liên hệ & FAQ | Smart Eyewear",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("shop.contact");
+  return { title: t("metaTitle") };
+}
 
-// FAQ ids are the footer's "Hỗ trợ" anchors (/contact#faq-doi-tra, ...) — keep them in sync with
-// SUPPORT_LINKS in components/layout/Footer.tsx. Policies are FAQ items here, not separate pages
-// (plan Q5).
+// Also the anchors used in the footer (/contact#faq-returns, ...): keep them in sync with
+// SUPPORT_LINKS in components/layout/Footer.tsx.
 const FAQ_ITEMS = [
-  {
-    id: "faq-doi-tra",
-    question: "Chính sách đổi trả như thế nào?",
-    answer:
-      "Bạn được đổi hoặc trả gọng kính trong vòng 7 ngày kể từ khi nhận hàng nếu sản phẩm còn nguyên tem, hộp và chưa lắp tròng. Vui lòng liên hệ hotline hoặc email kèm mã đơn hàng để được hỗ trợ.",
-  },
-  {
-    id: "faq-bao-hanh",
-    question: "Gọng kính được bảo hành bao lâu?",
-    answer:
-      "Mọi gọng kính được bảo hành 12 tháng cho lỗi từ nhà sản xuất (gãy bản lề, bong sơn, lỏng ốc). Bảo hành không áp dụng cho hư hỏng do va đập hoặc sử dụng sai cách.",
-  },
-  {
-    id: "faq-van-chuyen",
-    question: "Thời gian giao hàng và phí vận chuyển?",
-    answer:
-      "Đơn hàng được giao trong 1–3 ngày ở nội thành TP. Hồ Chí Minh và Hà Nội, 3–5 ngày ở các tỉnh thành khác. Bạn có thể theo dõi trạng thái đơn trong mục \"Đơn hàng của tôi\".",
-  },
-  {
-    id: "faq-bao-mat-anh",
-    question: "Ảnh khuôn mặt của tôi có bị lưu lại không?",
-    answer:
-      "Không. Ảnh chụp khi phân tích khuôn mặt chỉ được dùng để phân tích tức thời và không bao giờ được lưu trữ hay chia sẻ. Khi thử kính AR, hình ảnh từ camera được xử lý ngay trên trình duyệt của bạn.",
-  },
-  {
-    id: "faq-chat-ai",
-    question: "Trợ lý tư vấn AI hoạt động thế nào?",
-    answer:
-      "Trợ lý AI dùng dịch vụ Gemini của Google để trả lời và chỉ gợi ý những gọng kính đang có trong cửa hàng. Nội dung tin nhắn được gửi tới Google để tạo câu trả lời, vì vậy bạn đừng nhập thông tin cá nhân nhạy cảm. Lịch sử trò chuyện chỉ lưu trong tab trình duyệt và mất khi bạn đóng tab.",
-  },
-  {
-    id: "faq-chon-gong",
-    question: "Làm sao biết gọng kính nào hợp với khuôn mặt tôi?",
-    answer:
-      "Hãy dùng tính năng Phân tích khuôn mặt để biết dáng mặt của bạn và nhận gợi ý gọng phù hợp, sau đó thử kính AR trực tiếp bằng camera trước khi đặt mua.",
-  },
-  {
-    id: "faq-thanh-toan",
-    question: "Cửa hàng hỗ trợ những phương thức thanh toán nào?",
-    answer: `Hiện tại cửa hàng nhận thanh toán qua thẻ (${siteInfo.paymentMethods.join(", ")}) hoặc chuyển khoản ngân hàng bằng mã QR.`,
-  },
-];
+  "returns",
+  "warranty",
+  "shipping",
+  "photo-privacy",
+  "ai-chat",
+  "choosing-frames",
+  "payment",
+] as const;
 
-// AC14: contact details (from siteInfo, AC19) + an FAQ list whose items open/close with native
-// <details> (no client JS needed).
+// The FAQ items open and close with native <details>, so the page needs no client JS.
 export default function ContactPage() {
+  const t = useTranslations("shop.contact");
+  const site = useTranslations("common.site");
+
   return (
     <div className="info-page">
       <section className="info-page__hero">
-        <p className="info-page__eyebrow">Liên hệ</p>
-        <h1 className="info-page__title">Chúng tôi luôn sẵn sàng hỗ trợ bạn</h1>
-        <p className="info-page__text">
-          Cần tư vấn chọn gọng hay hỗ trợ đơn hàng? Hãy liên hệ với {siteInfo.name} qua các kênh
-          dưới đây.
-        </p>
+        <p className="info-page__eyebrow">{t("eyebrow")}</p>
+        <h1 className="info-page__title">{t("title")}</h1>
+        <p className="info-page__text">{t("intro", { name: siteInfo.name })}</p>
       </section>
 
       <section className="info-page__section" aria-labelledby="contact-info">
-        <h2 id="contact-info" className="info-page__heading">Thông tin liên hệ</h2>
+        <h2 id="contact-info" className="info-page__heading">{t("infoTitle")}</h2>
         <div className="contact-info">
           <div className="contact-info__item">
             <span className="contact-info__icon" aria-hidden="true">
@@ -77,9 +44,9 @@ export default function ContactPage() {
               </svg>
             </span>
             <div className="contact-info__body">
-              <h3 className="contact-info__label">Địa chỉ</h3>
-              <p className="contact-info__value">{siteInfo.address}</p>
-              <p className="contact-info__note">Ghé cửa hàng để thử kính trực tiếp</p>
+              <h3 className="contact-info__label">{t("address")}</h3>
+              <p className="contact-info__value">{site("address")}</p>
+              <p className="contact-info__note">{t("addressNote")}</p>
             </div>
           </div>
           <div className="contact-info__item">
@@ -89,11 +56,11 @@ export default function ContactPage() {
               </svg>
             </span>
             <div className="contact-info__body">
-              <h3 className="contact-info__label">Hotline</h3>
+              <h3 className="contact-info__label">{t("hotline")}</h3>
               <p className="contact-info__value">
                 <a href={siteInfo.hotlineHref}>{siteInfo.hotline}</a>
               </p>
-              <p className="contact-info__note">Tư vấn miễn phí trong giờ làm việc</p>
+              <p className="contact-info__note">{t("hotlineNote")}</p>
             </div>
           </div>
           <div className="contact-info__item">
@@ -104,11 +71,11 @@ export default function ContactPage() {
               </svg>
             </span>
             <div className="contact-info__body">
-              <h3 className="contact-info__label">Email</h3>
+              <h3 className="contact-info__label">{t("email")}</h3>
               <p className="contact-info__value">
                 <a href={`mailto:${siteInfo.email}`}>{siteInfo.email}</a>
               </p>
-              <p className="contact-info__note">Phản hồi trong vòng 24 giờ</p>
+              <p className="contact-info__note">{t("emailNote")}</p>
             </div>
           </div>
           <div className="contact-info__item">
@@ -119,21 +86,23 @@ export default function ContactPage() {
               </svg>
             </span>
             <div className="contact-info__body">
-              <h3 className="contact-info__label">Giờ làm việc</h3>
-              <p className="contact-info__value">{siteInfo.workingHours}</p>
-              <p className="contact-info__note">Mở cửa tất cả các ngày trong tuần</p>
+              <h3 className="contact-info__label">{t("workingHours")}</h3>
+              <p className="contact-info__value">{site("workingHours")}</p>
+              <p className="contact-info__note">{t("workingHoursNote")}</p>
             </div>
           </div>
         </div>
       </section>
 
       <section id="faq" className="info-page__section" aria-labelledby="faq-heading">
-        <h2 id="faq-heading" className="info-page__heading">Câu hỏi thường gặp</h2>
+        <h2 id="faq-heading" className="info-page__heading">{t("faqTitle")}</h2>
         <div className="faq-list">
           {FAQ_ITEMS.map((item) => (
-            <details key={item.id} id={item.id} className="faq-item">
-              <summary className="faq-item__question">{item.question}</summary>
-              <p className="faq-item__answer">{item.answer}</p>
+            <details key={item} id={`faq-${item}`} className="faq-item">
+              <summary className="faq-item__question">{t(`faq.${item}.question`)}</summary>
+              <p className="faq-item__answer">
+                {t(`faq.${item}.answer`, { cards: siteInfo.paymentMethods.join(", ") })}
+              </p>
             </details>
           ))}
         </div>

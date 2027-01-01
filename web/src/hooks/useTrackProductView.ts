@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { track } from "@/lib/tracking/tracker";
 
-// A product page counts as "viewed" only after this dwell time (AC5).
+// A product page counts as "viewed" only after this dwell time.
 const VIEW_DWELL_MS = 2000;
 
 // Sends one VIEW once the product page has been open for 2 s; leaving (unmount or switching

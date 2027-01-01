@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 export type CameraCaptureStatus =
@@ -11,6 +12,8 @@ export type CameraCaptureStatus =
   | "unsupported"
   | "error";
 
+type ErrorKey = "unsupported" | "deniedForPhoto" | "startFailed";
+
 interface UseCameraCaptureResult {
   status: CameraCaptureStatus;
   errorMessage: string | null;
@@ -20,15 +23,16 @@ interface UseCameraCaptureResult {
   retake: () => void;
 }
 
-// Isolates all getUserMedia + <canvas> capture logic in one place (coder.md §4: keep
-// camera/canvas logic out of UI components). Modeled on useFaceTracking.ts's lifecycle/cleanup,
-// but simpler: no MediaPipe/model loading, no per-frame detection loop — just camera-open and a
-// single-frame grab on demand (plan T1).
+// All getUserMedia + <canvas> capture logic in one place, out of the UI components. Same lifecycle
+// and cleanup as useFaceTracking.ts, but simpler: no model and no per-frame loop, just opening the
+// camera and grabbing a single frame on demand.
 export function useCameraCapture(
   videoRef: React.RefObject<HTMLVideoElement | null>,
 ): UseCameraCaptureResult {
+  const t = useTranslations("shop.camera");
   const [status, setStatus] = useState<CameraCaptureStatus>("idle");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // A message key, not the text, so that an open error follows the language.
+  const [errorKey, setErrorKey] = useState<ErrorKey | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   // Bumped by every start()/stop() call. A start() only applies its result if its own token is
   // still current when its async work resolves — otherwise a superseded call (e.g. React Strict
@@ -43,12 +47,12 @@ export function useCameraCapture(
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setStatus("unsupported");
-      setErrorMessage("Trình duyệt này không hỗ trợ truy cập camera.");
+      setErrorKey("unsupported");
       return;
     }
 
     setStatus("requesting-camera");
-    setErrorMessage(null);
+    setErrorKey(null);
 
     let stream: MediaStream;
     try {
@@ -56,7 +60,7 @@ export function useCameraCapture(
     } catch {
       if (token === startTokenRef.current) {
         setStatus("camera-denied");
-        setErrorMessage("Không thể truy cập camera. Vui lòng cho phép quyền camera để chụp ảnh.");
+        setErrorKey("deniedForPhoto");
       }
       return;
     }
@@ -73,7 +77,7 @@ export function useCameraCapture(
       stream.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       setStatus("error");
-      setErrorMessage("Không thể khởi động camera. Vui lòng thử lại.");
+      setErrorKey("startFailed");
       return;
     }
 
@@ -85,7 +89,7 @@ export function useCameraCapture(
       streamRef.current = null;
       if (token === startTokenRef.current) {
         setStatus("error");
-        setErrorMessage("Không thể khởi động camera. Vui lòng thử lại.");
+        setErrorKey("startFailed");
       }
       return;
     }
@@ -102,7 +106,7 @@ export function useCameraCapture(
   }
 
   // The only thing that ends the stream — called by the page on cancel, on confirm-success, and
-  // on unmount, never automatically inside capture() (T1/NFR2). Safe to call more than once.
+  // on unmount, never automatically inside capture(). Safe to call more than once.
   // Also invalidates any in-flight start() so it can't resurrect a stream after this runs.
   function stop() {
     startTokenRef.current++;
@@ -113,26 +117,23 @@ export function useCameraCapture(
     const video = videoRef.current;
     if (video) video.srcObject = null;
     setStatus("idle");
-    setErrorMessage(null);
+    setErrorKey(null);
   }
 
-  // Draws the current <video> frame onto an internal canvas, center-cropped to 3:4 (AC11) and
-  // mirrored via a horizontal flip on the draw (per the confirmed follow-up decision — the saved
-  // photo must match the mirrored live preview pixel-for-pixel, not just visually via CSS).
-  // Transitions to "captured" but does NOT stop the stream, so "Chụp lại" needs no new
-  // permission prompt (AC4).
+  // Draws the current <video> frame onto an internal canvas, center-cropped to 3:4 and
+  // mirrored, so the saved photo matches the mirrored live preview. Goes to "captured" but does
+  // NOT stop the stream, so a retake needs no new permission prompt.
   async function capture(): Promise<File> {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      throw new Error("Camera chưa sẵn sàng để chụp ảnh.");
+      throw new Error("The camera is not ready.");
     }
 
     const videoWidth = video.videoWidth;
     const videoHeight = video.videoHeight;
 
     // Center-crop the video's native frame down to a 3:4 (width:height) box before drawing —
-    // a plain full-frame drawImage would distort or letterbox instead of cropping (per the
-    // plan's Risks & dependencies note).
+    // a plain full-frame drawImage would distort or letterbox instead of cropping.
     const targetRatio = 3 / 4;
     let cropWidth = videoWidth;
     let cropHeight = videoHeight;
@@ -148,7 +149,7 @@ export function useCameraCapture(
     canvas.width = cropWidth;
     canvas.height = cropHeight;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Không thể chụp ảnh từ camera.");
+    if (!ctx) throw new Error("Cannot capture a frame from the camera.");
 
     // Mirror the draw (negative scale) so the captured still matches what the user saw in the
     // mirrored live preview — a CSS-only mirror on <video> does not affect what drawImage/toBlob
@@ -160,21 +161,20 @@ export function useCameraCapture(
     const blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob(resolve, "image/jpeg", 0.92);
     });
-    if (!blob) throw new Error("Không thể chụp ảnh từ camera.");
+    if (!blob) throw new Error("Cannot capture a frame from the camera.");
 
     setStatus("captured");
     return new File([blob], "camera-capture.jpg", { type: "image/jpeg" });
   }
 
-  // "Chụp lại": discards the captured still and goes back to the live feed. The stream was never
-  // stopped by capture(), so this is just a status change — no new start()/permission prompt
-  // (AC4).
+  // Discards the captured still and goes back to the live feed. capture() never stopped the stream,
+  // so this is only a status change.
   function retake() {
     setStatus("streaming");
   }
 
   // Safety net: stop the stream if the component unmounts while the camera is still running,
-  // even if the page forgot to call stop() on every exit path (NFR2).
+  // even if the page forgot to call stop() on every exit path.
   useEffect(() => {
     return () => {
       if (streamRef.current) {
@@ -184,5 +184,5 @@ export function useCameraCapture(
     };
   }, []);
 
-  return { status, errorMessage, start, stop, capture, retake };
+  return { status, errorMessage: errorKey && t(errorKey), start, stop, capture, retake };
 }

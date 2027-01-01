@@ -1,11 +1,12 @@
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState } from "react";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
 import { AddToCartModal } from "@/components/cart/AddToCartModal";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
 import { RatingStars } from "@/components/reviews/RatingStars";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
-import { formatPriceVnd } from "@/lib/format/price";
-import { formatFrameShapeVi } from "@/lib/labels";
 import type { Product } from "@/types/product";
 
 interface ProductCardProps {
@@ -13,6 +14,9 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
+  const t = useTranslations("shop.product");
+  const format = useFormatters();
+  const labels = useLabels();
   const thumbnail = product.images.find((image) => image.isThumbnail) ?? product.images[0];
   const [isAddToCartOpen, setIsAddToCartOpen] = useState(false);
 
@@ -31,31 +35,29 @@ export function ProductCard({ product }: ProductCardProps) {
         )}
         <div className="product-card__body">
           <h3 className="product-card__name">{product.name}</h3>
-          <p className="product-card__shape">{formatFrameShapeVi(product.frameShape)}</p>
+          <p className="product-card__shape">{labels.frameShape(product.frameShape)}</p>
           {product.reviewCount != null && product.reviewCount > 0 && (
             <p className="product-card__rating">
               <RatingStars rating={product.avgRating ?? 0} />
               <span className="product-card__rating-count">({product.reviewCount})</span>
             </p>
           )}
-          <p className="product-card__price">{formatPriceVnd(product.basePrice)}</p>
+          <p className="product-card__price">{format.price(product.basePrice)}</p>
         </div>
       </Link>
       <div className="product-card__actions">
         <Link
           href={`/products/${product.slug}/try-on`}
           className="btn btn--primary btn--small"
-          aria-label="Thử kính AR"
         >
-          Thử kính AR
+          {t("tryOn")}
         </Link>
         <button
           type="button"
           className="btn btn--outline btn--small"
           onClick={() => setIsAddToCartOpen(true)}
-          aria-label="Thêm vào giỏ hàng"
         >
-          Thêm vào giỏ hàng
+          {t("addToCart")}
         </button>
         <WishlistButton productId={product.id} />
       </div>

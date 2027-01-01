@@ -30,7 +30,7 @@ export function removeAccessToken(): void {
 // is not redirected, so e.g. the `?token=` of /reset-password is not lost.
 const SIGNED_OUT_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
 
-// Central handler for an expired or revoked token (AC6): called by apiFetch when a request that
+// Central handler for an expired or revoked token: called by apiFetch when a request that
 // carried `Bearer <token>` got 401. Clears the token (fires `auth-change`, so the Header switches
 // to the signed-out state) and sends the user to /login. Does nothing unless `token` is still the
 // stored one — so a late 401 from an in-flight request can neither delete a token from a newer

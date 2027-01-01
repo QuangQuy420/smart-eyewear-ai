@@ -15,7 +15,7 @@ export interface ApiResponse<T> {
 }
 
 // Error body: `error.code` is a stable UPPER_SNAKE code (e.g. NOT_FOUND, CART_CHANGED),
-// `message` is the Vietnamese text shown to the user.
+// `message` is the text shown to the user, in the language of the Accept-Language header.
 export interface ApiErrorBody {
   success: false;
   message: string;

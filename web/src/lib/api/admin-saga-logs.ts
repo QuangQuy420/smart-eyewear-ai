@@ -1,6 +1,5 @@
-// Admin-only saga-log calls (T29) — read-only "nhật ký đơn hàng" for the checkout saga
-// (reconciliation resends, dead-letters, saga milestones — see plan FR14-FR16). Follows the
-// authHeaders/apiFetch pattern of admin-orders.ts. Calls api-gateway's
+// Admin-only, read-only order log of the checkout saga (reconciliation resends, dead-letters,
+// saga milestones). `errorDetail` arrives in the language of the request. Calls api-gateway's
 // AdminSagaLogsController (api-gateway/src/routes/saga-logs.controller.ts,
 // @Controller('api/admin/saga-logs')), which forwards to order-service's
 // /api/v1/admin/saga-logs/* routes, guarded by the same JwtGuard + PermissionsGuard +

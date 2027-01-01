@@ -20,7 +20,7 @@ import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchData, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
 
-// Admin reads (AC20): with a token of a `product:manage` holder, the gateway forwards
+// Admin reads: with a token of a `product:manage` holder, the gateway forwards
 // `includeAllStatuses=true` so DRAFT / ARCHIVED products show up; for anyone else it drops the
 // flag. Without a token the call is anonymous, as on the storefront.
 export interface ProductReadOptions {

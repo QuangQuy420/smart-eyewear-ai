@@ -1,34 +1,38 @@
 import type { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Playfair_Display, Work_Sans } from "next/font/google";
 import "./globals.css";
 
-// NFR3: loaded via next/font/google (not a runtime <link> fetch) and exposed as CSS variables so
-// globals.css can reference them from any class, not just page-scoped ones.
+// Exposed as CSS variables so that globals.css can use them in any class.
 const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
+  subsets: ["latin", "vietnamese"],
   weight: ["500", "600", "700"],
   variable: "--font-playfair",
 });
 
 const workSans = Work_Sans({
-  subsets: ["latin"],
+  subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600"],
   variable: "--font-worksans",
 });
 
-export const metadata: Metadata = {
-  title: "Smart Eyewear",
-  description: "Xem kính mắt, tìm dáng khuôn mặt của bạn, và thử kính trực tiếp trên trình duyệt.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("common.meta");
+  return { title: t("title"), description: t("description") };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
   return (
-    <html lang="vi" className={`${playfairDisplay.variable} ${workSans.variable}`}>
-      <body>{children}</body>
+    <html lang={locale} className={`${playfairDisplay.variable} ${workSans.variable}`}>
+      <body>
+        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+      </body>
     </html>
   );
 }

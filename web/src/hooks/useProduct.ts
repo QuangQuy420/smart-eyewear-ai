@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, getProductById, getProductBySlug, type ProductReadOptions } from "@/lib/api";
 import type { Product } from "@/types/product";
 
@@ -19,27 +20,37 @@ function useProductResource(
   fetchProduct: (key: string) => Promise<Product>,
   optionsKey = "",
 ): UseProductResult {
+  const t = useStableTranslator();
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const resourceKey = `${key}|${optionsKey}`;
+  const loadedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     // No key yet (camera-first try-on landing state) — nothing to fetch. `product`/`error`
     // already default to null and no current caller reads `isLoading` while key is null (see
     // TryOnPage's `activeSlug &&` guards), so there's nothing to reset here.
     if (key === null) return;
+    // A product comes with its text in both languages, so after a change of language only a failed
+    // load runs again (its message is in the old language).
+    if (loadedKeyRef.current === resourceKey) return;
 
     let cancelled = false;
 
     async function run() {
+      loadedKeyRef.current = null;
       setIsLoading(true);
       setError(null);
       try {
         const result = await fetchProduct(key as string);
-        if (!cancelled) setProduct(result);
+        if (!cancelled) {
+          setProduct(result);
+          loadedKeyRef.current = resourceKey;
+        }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải thông tin sản phẩm.");
+          setError(err instanceof ApiError ? err.message : t("common.errors.loadProduct"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -52,15 +63,15 @@ function useProductResource(
       cancelled = true;
     };
     // fetchProduct is one of the module-level api functions below, bound to the options that
-    // `optionsKey` mirrors — only the key and those options can change between renders.
+    // `optionsKey` mirrors, so only the key, those options and the language can change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, optionsKey]);
+  }, [resourceKey, t]);
 
   return { product, isLoading, error };
 }
 
 // Fetches by uuid — admin pages and cart flows, which hold real product ids. Admin pages pass
-// `{ token, includeAllStatuses: true }` so DRAFT / ARCHIVED products load too (AC20).
+// `{ token, includeAllStatuses: true }` so DRAFT / ARCHIVED products load too.
 export function useProduct(
   id: string | null,
   options: ProductReadOptions = {},
@@ -73,8 +84,7 @@ export function useProduct(
   );
 }
 
-// Fetches by slug — the public shop routes (`/products/[slug]`), where the URL segment is
-// the product's slug, not its uuid.
+// Fetches by slug, for the public shop routes (`/products/[slug]`).
 export function useProductBySlug(slug: string | null): UseProductResult {
   return useProductResource(slug, getProductBySlug);
 }

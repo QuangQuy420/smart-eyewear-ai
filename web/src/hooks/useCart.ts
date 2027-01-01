@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, getCart } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import type { Cart } from "@/types/cart";
@@ -26,14 +27,15 @@ interface UseCartResult {
 // own getAccessToken() use) rather than requiring every caller to pass one in. Skips the fetch
 // entirely when there's no token (logged-out), since cart endpoints require auth.
 export function useCart(): UseCartResult {
+  const t = useStableTranslator();
   const [cart, setCart] = useState<Cart | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Only the newest fetch may write state: a slower, older response (e.g. two quick cart edits)
-  // must not overwrite a newer cart (AC71).
+  // must not overwrite a newer cart.
   const requestSeqRef = useRef(0);
   // After the first load, refetches run in the background: `isLoading` stays false so pages
-  // like CheckoutPage keep their form (and its unsaved input) mounted (AC60).
+  // like CheckoutPage keep their form (and its unsaved input) mounted.
   const hasLoadedRef = useRef(false);
   const unmountedRef = useRef(false);
 
@@ -63,13 +65,13 @@ export function useCart(): UseCartResult {
       }
     } catch (err) {
       if (!isStale()) {
-        setError(err instanceof ApiError ? err.message : "Không thể tải giỏ hàng.");
+        setError(err instanceof ApiError ? err.message : t("shop.cart.loadFailed"));
       }
     } finally {
       // A stale call leaves `isLoading` to the newer call, which always settles it.
       if (!isStale()) setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     unmountedRef.current = false;

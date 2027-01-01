@@ -11,10 +11,8 @@ import type { Paginated } from "@/types/api";
 import { authHeaders } from "./auth-headers";
 import { apiFetchData, apiFetchPage } from "./client";
 
-// Calls api-gateway's orders proxy (api-gateway/src/routes/orders.controller.ts's
-// OrdersController, @Controller('api/orders')), which forwards to order-service's
-// /api/v1/users/{userId}/... using the userId from the caller's verified JWT — never passed
-// from here. See plan T5/T6/T10.
+// api-gateway forwards these to order-service with the userId from the caller's verified JWT, so it
+// is never passed from here.
 
 // idempotencyKey: api-gateway forwards the Idempotency-Key header to order-service, which
 // returns the original order (instead of placing a second one) when the same key is retried.

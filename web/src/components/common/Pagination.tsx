@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+
 interface PaginationProps {
   page: number;
   totalPages: number;
@@ -19,20 +21,22 @@ function buildPageItems(page: number, totalPages: number): (number | "ellipsis")
   return items;
 }
 
-// Shared page switcher (Trước / 1 2 3 … / Sau) for every paginated list. Renders nothing when
+// Shared page switcher (Previous / 1 2 3 … / Next) for every paginated list. Renders nothing when
 // there is only one page. `page` is 1-based, matching the API's `meta.page`.
 export function Pagination({ page, totalPages, onPageChange }: PaginationProps) {
+  const t = useTranslations("common.pagination");
+
   if (totalPages <= 1) return null;
 
   return (
-    <nav className="pagination" aria-label="Phân trang">
+    <nav className="pagination" aria-label={t("label")}>
       <button
         type="button"
         className="pagination__button"
         onClick={() => onPageChange(page - 1)}
         disabled={page <= 1}
       >
-        Trước
+        {t("previous")}
       </button>
       {buildPageItems(page, totalPages).map((item, index) =>
         item === "ellipsis" ? (
@@ -46,7 +50,7 @@ export function Pagination({ page, totalPages, onPageChange }: PaginationProps) 
             className={`pagination__button${item === page ? " pagination__button--active" : ""}`}
             onClick={() => onPageChange(item)}
             aria-current={item === page ? "page" : undefined}
-            aria-label={`Trang ${item}`}
+            aria-label={t("page", { page: item })}
           >
             {item}
           </button>
@@ -58,7 +62,7 @@ export function Pagination({ page, totalPages, onPageChange }: PaginationProps) 
         onClick={() => onPageChange(page + 1)}
         disabled={page >= totalPages}
       >
-        Sau
+        {t("next")}
       </button>
     </nav>
   );

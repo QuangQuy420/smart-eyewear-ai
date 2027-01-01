@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  /* Warm boutique palette + font stacks (see .design/*.dc.html) — defined once here so
+  /* Warm boutique palette + font stacks, defined once here so
      .site-header/.site-footer and the product-page classes all share one source of truth. */
   --color-bg: #f7f3ec;
   --color-surface: #fefcf9;
@@ -433,7 +433,7 @@ main {
   margin-top: auto;
 }
 
-/* Two rows: "Thử kính AR" (the link) on its own row, add-to-cart + wishlist below it. */
+/* Two rows: the AR try-on link on its own row, add-to-cart + wishlist below it. */
 .product-card__actions {
   flex-wrap: wrap;
 }
@@ -456,7 +456,7 @@ main {
   color: var(--color-text);
 }
 
-/* "Dành cho bạn" carousel (ForYouCarousel.tsx): one row, 4 cards per view on wide screens. */
+/* "For you" carousel (ForYouCarousel.tsx): one row, 4 cards per view on wide screens. */
 .for-you__header {
   display: flex;
   align-items: center;
@@ -527,7 +527,7 @@ main {
   }
 }
 
-/* Home catalog: pagination + "Hiển thị [8] sản phẩm" picker (PageSizeSelect.tsx). */
+/* Home catalog: pagination + page size picker (PageSizeSelect.tsx). */
 .catalog__footer {
   display: flex;
   flex-wrap: wrap;
@@ -749,7 +749,7 @@ main {
   color: var(--color-text-secondary);
 }
 
-/* Small inline swatch (T29) — cart/order rows next to the "Màu: ..." text, not a standalone
+/* Small inline swatch: cart/order rows next to the color name, not a standalone
    selectable control like .swatch--selectable above. */
 .swatch--inline {
   width: 14px;
@@ -794,7 +794,7 @@ main {
   font-size: 0.8rem;
 }
 
-/* Admin area (see .design/Admin Products.dc.html, .design/Product Edit.dc.html) — dark sidebar
+/* Admin area: dark sidebar
    shell + list/form layout. Reuses the same color tokens/fonts as the public storefront above. */
 .admin-shell {
   display: flex;
@@ -989,7 +989,7 @@ main {
   align-items: start;
 }
 
-/* Nhật ký xử lý đơn hàng (saga logs) admin screens — day list / order list within a day / one
+/* Order processing log (saga logs) admin screens: day list / order list within a day / one
    order's detail table (source service, target service, error). */
 .admin-table__row--saga-days {
   grid-template-columns: 1.4fr 1fr 1fr;
@@ -1110,6 +1110,7 @@ main {
 }
 
 .admin-status-badge {
+  white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 600;
   padding: 0.25rem 0.6rem;
@@ -1124,7 +1125,7 @@ main {
   color: #4a5a52;
 }
 
-/* Nhật ký đơn hàng (saga logs) — WARN level / hasWarning highlight, same warning color as
+/* Saga logs: WARN level / hasWarning highlight, same warning color as
    .order-detail__failure-note so "something needs attention" reads consistently across admin. */
 .admin-status-badge--warning {
   background: rgba(169, 40, 40, 0.14);
@@ -1166,7 +1167,7 @@ main {
   font-size: 0.875rem;
 }
 
-/* Product edit/create form (.design/Product Edit.dc.html) */
+/* Product edit/create form */
 .admin-form-header {
   display: flex;
   align-items: center;
@@ -1313,9 +1314,8 @@ main {
   padding: 1.125rem;
 }
 
-/* ProductImageManager (T23) — replaces the old fixed 4-slot uploader (.admin-image-slot*) with
-   an append-only grid of existing images plus a single multi-file upload control. Reused for
-   both the base product's image group and each variant's own image group. */
+/* ProductImageManager: an append-only grid of existing images plus a single multi-file upload
+   control. Used for both the base product's image group and each variant's own image group. */
 .product-image-manager__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -1456,7 +1456,7 @@ main {
   border-color: var(--color-text);
 }
 
-/* Permission checkbox grid — RoleFormModal on /admin/roles (T21) */
+/* Permission checkbox grid — RoleFormModal on /admin/roles */
 .admin-permission-grid {
   display: grid;
   gap: 0.625rem;
@@ -1487,11 +1487,11 @@ main {
   color: var(--color-text-muted);
 }
 
-/* Face analysis page (.design/Try Face Analysis.dc.html) */
+/* Face analysis page */
 .face-analysis {
-  /* Widened from 900px (T6) — the new two-column result layout (.face-analysis__result-layout)
-     left too little room for the left column at 900px; 1050px matches the other page shells of
-     this shape (.cart-page/.checkout-page/.orders-page/.order-detail below). */
+  /* The two-column result layout (.face-analysis__result-layout) leaves too little room for the
+     left column at 900px; 1050px matches the other page shells of this shape
+     (.cart-page/.checkout-page/.orders-page/.order-detail below). */
   max-width: 1050px;
   margin: 0 auto;
 }
@@ -1564,7 +1564,7 @@ main {
 }
 
 /* Same box model as .face-analysis__file-button (padding/font-size/border-radius) so the two
-   "Chọn ảnh" entry points line up as a consistent pair — outline instead of solid fill to read as
+   ways to give a photo line up as a consistent pair — outline instead of solid fill to read as
    the secondary option. Not `.btn--small` (its `flex: 1` stretched this button to fill the row). */
 .face-analysis__camera-button {
   background: transparent;
@@ -1591,6 +1591,11 @@ main {
   border: 1.5px dashed rgba(43, 36, 32, 0.28);
   border-radius: 8px;
   padding: 0.5rem;
+}
+
+.face-analysis__card--dragging .face-analysis__preview-frame {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 
 .face-analysis__preview-box {
@@ -1622,7 +1627,7 @@ main {
 
 /* Live camera capture (FaceCameraCapture.tsx) — same 3:4 shape as .face-analysis__preview-box
    (not .try-on__video-frame's 4:3), so the live feed, the captured review still, and the final
-   analyzed photo all render with no visual jump between steps (AC11). Reuses the absolute-
+   analyzed photo all render with no visual jump between steps. Reuses the absolute-
    positioned mirrored video/action-button layout technique from .try-on__video-frame/.try-on__actions. */
 .face-analysis__camera-frame {
   position: relative;
@@ -1962,9 +1967,8 @@ main {
 }
 
 /* Top row once a result (fresh analysis or a selected history item) is active — photo on the
-   left, recommended frames on the right, so "Thử lên ảnh này" is reachable without scrolling
-   (FR4/AC7/AC8). Shape/confidence + measurements render below this, full-width (see
-   FaceAnalysisPage.tsx). Collapses to a single column under 900px (NFR3), the same breakpoint
+   left, recommended frames on the right, so trying on a frame needs no scrolling. Shape/confidence + measurements render below this, full-width (see
+   FaceAnalysisPage.tsx). Collapses to a single column under 900px, the same breakpoint
    convention already used elsewhere in this file (e.g. .checkout-page__layout).
 
    Matching the recommend card's height to the photo column and scrolling it internally when the
@@ -2003,7 +2007,7 @@ main {
 
 @media (max-width: 900px) {
   /* The recommend column already sits after the result column in DOM/JSX order, so collapsing
-     to a single column here needs no reordering to keep FR5/AC9's original stacked order. Below
+     to a single column here needs no reordering to keep the stacked order. Below
      this width the two columns no longer share a row, so FaceAnalysisPage.tsx skips applying the
      measured max-height and the list grows naturally instead. */
   .face-analysis__result-layout {
@@ -2017,7 +2021,7 @@ main {
 
 .site-header {
   display: grid;
-  grid-template-columns: minmax(190px, 1fr) auto minmax(190px, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 1.5rem;
   min-height: 72px;
@@ -2067,6 +2071,7 @@ main {
   font-size: 0.9rem;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.2s ease;
 }
@@ -2545,9 +2550,25 @@ main {
 
 /* Responsive storefront header and profile */
 
-/* 1180px (not 900px): with 6–7 nav tabs the 3-column row no longer fits below this width, so
-   the nav moves to its own scrollable second row earlier. */
-@media (max-width: 1180px) {
+/* Just enough room for all tabs in Vietnamese, the longer language, next to the account menu. */
+@media (min-width: 1241px) and (max-width: 1400px) {
+  .site-header,
+  .site-nav {
+    gap: 1rem;
+  }
+
+  .site-nav__link {
+    font-size: 0.86rem;
+  }
+
+  .account-menu__label {
+    max-width: 90px;
+  }
+}
+
+/* With 6–7 nav tabs the 3-column row no longer fits below this width, so the nav moves to its
+   own scrollable second row. */
+@media (max-width: 1240px) {
   .site-header {
     grid-template-columns: 1fr auto;
   }
@@ -2604,18 +2625,21 @@ main {
     display: none;
   }
 
-  .auth-actions .site-nav__link {
-    display: none;
+  .site-header__actions,
+  .auth-actions {
+    gap: 0.5rem;
   }
 
   .header-register-button {
     min-height: 38px;
-    padding-inline: 0.85rem;
+    padding-inline: 0.75rem;
     font-size: 0.82rem;
+    white-space: nowrap;
   }
 
   .cart-icon-button {
-    display: none;
+    width: 38px;
+    height: 38px;
   }
 
   main {
@@ -2636,6 +2660,17 @@ main {
 
   .profile-page .auth-form button {
     width: 100%;
+  }
+}
+
+/* No room for both links next to the logo and the cart. The login page links to the sign up page. */
+@media (max-width: 420px) {
+  .site-header {
+    column-gap: 0.5rem;
+  }
+
+  .header-register-button {
+    display: none;
   }
 }
 
@@ -3170,8 +3205,7 @@ main {
 
 /* ==========================================================================
    Cart, checkout and order history
-   No .dc.html mockup exists for these — styled as an extension of the
-   existing storefront language: .product-card's surface/border/radius,
+   An extension of the existing storefront language: .product-card's surface/border/radius,
    .auth-form's input treatment, .admin-table's row/list rhythm.
    ========================================================================== */
 
@@ -3894,8 +3928,8 @@ main {
   font-size: 0.95rem;
 }
 
-/* AC7 — distinct callout for why a CANCELLED order was cancelled (e.g. a payment failure
-   reason), so it isn't buried as a generic "Đã hủy" line in the status history. */
+/* Distinct callout for why a CANCELLED order was cancelled (e.g. a payment failure reason), so it
+   isn't buried as a generic line in the status history. */
 .order-detail__failure-note {
   margin: 0 0 1.5rem;
   padding: 0.75rem 1rem;
@@ -4015,7 +4049,7 @@ main {
   gap: 0.4rem;
 }
 
-/* "Đánh giá" button (COMPLETED orders) + subtotal on the right of an order row. */
+/* Review button (COMPLETED orders) + subtotal on the right of an order row. */
 .order-item__end {
   display: flex;
   align-items: center;
@@ -4529,7 +4563,7 @@ main {
   word-break: break-word;
 }
 
-/* Admin "Model AI" page (plan 2026-09-29-15, T13) — one card per served model. */
+/* Admin "Model AI" page — one card per served model. */
 .admin-model-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -4558,8 +4592,7 @@ main {
   overflow-wrap: anywhere;
 }
 
-/* Model versions table inside each .admin-model-card (plan 2026-11-30-admin-ai-model-versions,
-   T25). Scrolls sideways on narrow screens instead of squeezing the columns. */
+/* Model versions table inside each .admin-model-card. Scrolls sideways on narrow screens instead of squeezing the columns. */
 .admin-model-versions {
   margin-bottom: 1rem;
 }
@@ -4856,7 +4889,7 @@ main {
   }
 }
 
-/* Admin "Hành vi người dùng" page (plan 2026-09-29-15, T14). */
+/* Admin "User behavior" page. */
 .admin-analytics__toolbar {
   justify-content: flex-start;
   align-items: flex-end;
@@ -4917,7 +4950,7 @@ main {
   grid-template-columns: 32px 56px minmax(0, 1fr) 90px;
 }
 
-/* Admin charts (plan 2026-09-29-15, T12) — plain SVG/CSS, no chart library. Series colors are
+/* Admin charts — plain SVG/CSS, no chart library. Series colors are
    fixed per event type (VIEW, TRY_ON, LIKE, ADD_TO_CART, PURCHASE → 1..5) and were checked for
    color-blind separation; the legend carries the label + total so color is never the only cue. */
 .admin-chart {
@@ -5154,6 +5187,36 @@ main {
 
 .site-topbar__link:hover {
   color: var(--color-accent);
+}
+
+.language-switcher {
+  flex-shrink: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.language-switcher:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* On the dark top bar. */
+.language-switcher--dark {
+  padding: 0.15rem 0.4rem;
+  border-color: rgba(247, 243, 236, 0.28);
+  color: #ffffff;
+  font-size: 0.76rem;
+}
+
+/* The list of options has the system's own light background. */
+.language-switcher--dark option {
+  color: var(--color-text);
 }
 
 /* Footer */
@@ -6010,10 +6073,6 @@ main {
 @media (max-width: 900px) {
   .site-topbar__slogan {
     display: none;
-  }
-
-  .site-topbar__inner {
-    justify-content: center;
   }
 
   .site-footer__grid {

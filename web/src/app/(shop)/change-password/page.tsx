@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { changePassword } from "@/lib/api";
 import {
     getAccessToken,
@@ -10,6 +12,7 @@ import {
 import { ApiError } from "@/lib/api";
 
 export default function ChangePasswordPage() {
+    const t = useTranslations("shop.auth");
     const router = useRouter();
 
     const [currentPassword, setCurrentPassword] =
@@ -21,7 +24,7 @@ export default function ChangePasswordPage() {
 
     const [submitting, setSubmitting] =
         useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useLocalizedState("");
 
     async function handleSubmit(
         event: FormEvent<HTMLFormElement>,
@@ -31,12 +34,12 @@ export default function ChangePasswordPage() {
         setError("");
 
         if (newPassword.length < 8) {
-            setError("Mật khẩu mới phải có ít nhất 8 ký tự.");
+            setError(t("newPasswordTooShort"));
             return;
         }
 
         if (newPassword !== confirmPassword) {
-            setError("Mật khẩu xác nhận không khớp.");
+            setError(t("passwordMismatch"));
             return;
         }
 
@@ -55,7 +58,7 @@ export default function ChangePasswordPage() {
                 newPassword,
             });
 
-            // The password change revokes the current token (AC74): sign out and ask the user
+            // The password change revokes the current token: sign out and ask the user
             // to log in again with the new password.
             removeAccessToken();
             router.replace("/login?notice=password-changed");
@@ -63,7 +66,7 @@ export default function ChangePasswordPage() {
             setError(
                 err instanceof ApiError
                     ? err.message
-                    : "Đổi mật khẩu thất bại.",
+                    : t("change.failed"),
             );
         } finally {
             setSubmitting(false);
@@ -74,13 +77,13 @@ export default function ChangePasswordPage() {
         <main className="password-page">
         <section className="password-card">
         <p className="password-card__eyebrow">
-            Bảo mật tài khoản
+            {t("security")}
     </p>
 
-    <h1>Đổi mật khẩu</h1>
+    <h1>{t("change.title")}</h1>
 
     <p className="password-card__description">
-        Sử dụng mật khẩu mạnh và không chia sẻ với người khác.
+        {t("change.subtitle")}
     </p>
 
     <form
@@ -88,7 +91,7 @@ export default function ChangePasswordPage() {
     onSubmit={handleSubmit}
         >
         <label>
-            Mật khẩu hiện tại
+            {t("currentPassword")}
     <input
     type="password"
     value={currentPassword}
@@ -101,7 +104,7 @@ export default function ChangePasswordPage() {
     </label>
 
     <label>
-    Mật khẩu mới
+    {t("newPassword")}
     <input
     type="password"
     value={newPassword}
@@ -115,7 +118,7 @@ export default function ChangePasswordPage() {
     </label>
 
     <label>
-    Xác nhận mật khẩu mới
+    {t("confirmNewPassword")}
     <input
     type="password"
     value={confirmPassword}
@@ -133,8 +136,8 @@ export default function ChangePasswordPage() {
     disabled={submitting}
     >
     {submitting
-        ? "Đang cập nhật..."
-        : "Đổi mật khẩu"}
+        ? t("updating")
+        : t("change.submit")}
     </button>
 
     {error && (

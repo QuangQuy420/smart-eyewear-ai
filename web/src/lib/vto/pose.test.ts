@@ -19,7 +19,7 @@ function face(left: Point, right: Point, bridge: Point): Point[] {
 const levelFace = face({ x: 0.4, y: 0.5 }, { x: 0.6, y: 0.5 }, { x: 0.5, y: 0.45 });
 
 describe("computeGlassesPose", () => {
-  it("anchors on landmark 168 plus the vertical offset, width = 1.55 × eye distance (AC2, AC3)", () => {
+  it("anchors on landmark 168 plus the vertical offset, width = 1.55 × eye distance", () => {
     const pose = computeGlassesPose(levelFace, W, H, { yaw: 0 });
 
     expect(pose.roll).toBeCloseTo(0, 10);
@@ -29,7 +29,7 @@ describe("computeGlassesPose", () => {
     expect(pose.visible).toBe(true);
   });
 
-  it("follows the eye line for roll (AC4)", () => {
+  it("follows the eye line for roll", () => {
     const left = { x: 0.4, y: 0.5 };
     const right = { x: 0.4 + (200 * Math.cos(deg(20))) / W, y: 0.5 + (200 * Math.sin(deg(20))) / H };
 
@@ -38,14 +38,14 @@ describe("computeGlassesPose", () => {
     expect(pose.roll).toBeCloseTo(deg(20), 6);
   });
 
-  it("grows the width by 1/cos(yaw) and hides the glasses past 45° (AC4, AC5)", () => {
+  it("grows the width by 1/cos(yaw) and hides the glasses past 45°", () => {
     const pose = computeGlassesPose(levelFace, W, H, { yaw: deg(60) });
 
     expect(pose.width).toBeCloseTo((1.55 * 200) / Math.cos(deg(60)), 6);
     expect(pose.visible).toBe(false);
   });
 
-  it("clamps cos(yaw) at 0.35 for a strongly turned head (AC4)", () => {
+  it("clamps cos(yaw) at 0.35 for a strongly turned head", () => {
     const pose = computeGlassesPose(levelFace, W, H, { yaw: deg(80) });
 
     expect(pose.width).toBeCloseTo((1.55 * 200) / 0.35, 6);
@@ -64,7 +64,7 @@ describe("yawFromMatrix", () => {
   });
 });
 
-describe("widthFactorFor (AC3)", () => {
+describe("widthFactorFor", () => {
   it("uses 1.55 without a frame width, frameWidthMm / 90 otherwise, clamped to [1.3, 1.8]", () => {
     expect(widthFactorFor(null)).toBe(1.55);
     expect(widthFactorFor(undefined)).toBe(1.55);

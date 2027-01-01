@@ -15,15 +15,15 @@ describe("chat api client", () => {
     jest.restoreAllMocks();
   });
 
-  it("sendChat POSTs the message history to /chat and returns the reply data (AC2)", async () => {
-    const payload: ChatReply = { reply: "Bạn nên chọn gọng tròn.", products: [] };
+  it("sendChat POSTs the message history to /chat and returns the reply data", async () => {
+    const payload: ChatReply = { reply: "Square frames suit a round face.", products: [] };
     const mockFetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({ success: true, message: "OK", data: payload }),
     });
     global.fetch = mockFetch as unknown as typeof fetch;
-    const messages = [{ role: "user" as const, content: "Mặt tròn nên đeo kính gì?" }];
+    const messages = [{ role: "user" as const, content: "Which glasses suit a round face?" }];
 
     const result = await sendChat(messages);
 

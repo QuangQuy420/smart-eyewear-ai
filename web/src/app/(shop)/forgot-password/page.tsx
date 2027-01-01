@@ -1,16 +1,19 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { forgotPassword, ApiError } from "@/lib/api";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ForgotPasswordPage() {
+    const t = useTranslations("shop.auth");
     const [email, setEmail] = useState("");
     const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
+    const [error, setError] = useLocalizedState("");
+    const [message, setMessage] = useLocalizedState("");
 
     async function handleSubmit(
         event: FormEvent<HTMLFormElement>,
@@ -23,12 +26,12 @@ export default function ForgotPasswordPage() {
         const normalizedEmail = email.trim();
 
         if (!normalizedEmail) {
-            setError("Vui lòng nhập email.");
+            setError(t("emailRequired"));
             return;
         }
 
         if (!EMAIL_PATTERN.test(normalizedEmail)) {
-            setError("Email không hợp lệ.");
+            setError(t("emailInvalid"));
             return;
         }
 
@@ -41,13 +44,13 @@ export default function ForgotPasswordPage() {
 
             setMessage(
                 response.message ??
-                "Yêu cầu đặt lại mật khẩu đã được tiếp nhận.",
+                t("forgot.success"),
             );
         } catch (err) {
             setError(
                 err instanceof ApiError
                     ? err.message
-                    : "Không thể gửi yêu cầu đặt lại mật khẩu.",
+                    : t("forgot.failed"),
             );
         } finally {
             setSubmitting(false);
@@ -58,15 +61,15 @@ export default function ForgotPasswordPage() {
         <main className="auth-page">
             <section className="auth-card">
                 <p className="auth-card__eyebrow">
-                    Khôi phục tài khoản
+                    {t("forgot.eyebrow")}
                 </p>
 
                 <h1 className="auth-card__title">
-                    Quên mật khẩu
+                    {t("forgot.title")}
                 </h1>
 
                 <p className="auth-card__subtitle">
-                    Nhập email đã đăng ký để nhận mã đặt lại mật khẩu.
+                    {t("forgot.subtitle")}
                 </p>
 
                 <form
@@ -75,7 +78,7 @@ export default function ForgotPasswordPage() {
                     noValidate
                 >
                     <label htmlFor="forgot-password-email">
-                        Email
+                        {t("email")}
                         <input
                             id="forgot-password-email"
                             type="email"
@@ -90,8 +93,8 @@ export default function ForgotPasswordPage() {
 
                     <button type="submit" disabled={submitting}>
                         {submitting
-                            ? "Đang gửi..."
-                            : "Gửi yêu cầu"}
+                            ? t("forgot.submitting")
+                            : t("forgot.submit")}
                     </button>
 
                     {message && (
@@ -107,7 +110,7 @@ export default function ForgotPasswordPage() {
 
                 <div className="auth-card__footer">
                     <Link href="/login">
-                        Quay lại đăng nhập
+                        {t("backToLogin")}
                     </Link>
                 </div>
             </section>

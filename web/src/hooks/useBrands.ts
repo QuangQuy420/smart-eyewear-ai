@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, getBrands } from "@/lib/api";
 import type { Brand } from "@/types/product";
 
@@ -11,6 +12,7 @@ interface UseBrandsResult {
 }
 
 export function useBrands(): UseBrandsResult {
+  const t = useStableTranslator();
   const [brands, setBrands] = useState<Brand[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export function useBrands(): UseBrandsResult {
         if (!cancelled) setBrands(result.data);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải thương hiệu.");
+          setError(err instanceof ApiError ? err.message : t("common.errors.loadBrands"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -39,7 +41,7 @@ export function useBrands(): UseBrandsResult {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   return { brands, isLoading, error };
 }

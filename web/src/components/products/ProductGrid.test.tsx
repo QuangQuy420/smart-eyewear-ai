@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
+import { renderWithIntl } from "@/test/intl";
 import type { Product } from "@/types/product";
 import { ProductGrid } from "./ProductGrid";
 
-// ProductCard's ❤ button reads the shared wishlist store (useRouter + wishlist API).
+// ProductCard's wishlist button reads the shared wishlist store (useRouter + wishlist API).
 jest.mock("@/hooks/useWishlist", () => ({
   useWishlist: () => ({ isLiked: () => false, toggle: jest.fn() }),
 }));
@@ -31,20 +32,20 @@ function buildProduct(overrides: Partial<Product> = {}): Product {
 
 describe("ProductGrid", () => {
   it("renders a card for each product", () => {
-    render(<ProductGrid products={[buildProduct(), buildProduct({ id: "p2", name: "Wayfarer Pro" })]} />);
+    renderWithIntl(<ProductGrid products={[buildProduct(), buildProduct({ id: "p2", name: "Wayfarer Pro" })]} />);
 
     expect(screen.getByText("Aviator Classic")).toBeInTheDocument();
     expect(screen.getByText("Wayfarer Pro")).toBeInTheDocument();
   });
 
   it("shows an empty-state message when there are no products", () => {
-    render(<ProductGrid products={[]} />);
+    renderWithIntl(<ProductGrid products={[]} />);
 
-    expect(screen.getByText(/không tìm thấy sản phẩm/i)).toBeInTheDocument();
+    expect(screen.getByText("No products found.")).toBeInTheDocument();
   });
 
   it("falls back to the placeholder box instead of a broken image icon", () => {
-    render(<ProductGrid products={[buildProduct()]} />);
+    renderWithIntl(<ProductGrid products={[buildProduct()]} />);
 
     fireEvent.error(screen.getByRole("img", { name: "Aviator Classic" }));
 

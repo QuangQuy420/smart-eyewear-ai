@@ -1,8 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { AddressBook } from "@/components/account/AddressBook";
 import { ErrorState } from "@/components/common/ErrorState";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
@@ -11,21 +16,11 @@ import { useAddresses } from "@/hooks/useAddresses";
 import { dispatchCartChange, useCart } from "@/hooks/useCart";
 import { ApiError, checkout, refreshCart } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
-import { formatPriceVnd } from "@/lib/format/price";
-import { PAYMENT_METHOD_LABELS_VI } from "@/lib/labels";
+import { PAYMENT_METHODS } from "@/lib/labels";
 import { randomUuid } from "@/lib/uuid";
 import type { CartRefreshResult } from "@/types/cart";
 import type { CheckoutPayload } from "@/types/order";
 
-// CheckoutRequest.paymentMethod (order-service) is a free-form @NotBlank String, not an enum —
-// so any non-empty string works; these are the ones payment-service supports.
-const PAYMENT_METHODS = Object.entries(PAYMENT_METHOD_LABELS_VI).map(([value, label]) => ({
-  value,
-  label,
-}));
-
-const CART_CHANGED_MESSAGE = "Giỏ hàng đã thay đổi, vui lòng kiểm tra lại";
-const ADDRESS_FORM_OPEN_MESSAGE = "Vui lòng lưu hoặc hủy địa chỉ đang nhập trước khi đặt hàng.";
 
 function parseVariantIds(value: string): string[] {
   return value
@@ -35,7 +30,7 @@ function parseVariantIds(value: string): string[] {
 }
 
 // True when a refresh changed the price/availability of a selected item, or a selected item is
-// now unavailable — the user must re-check the cart before ordering (AC13).
+// now unavailable — the user must re-check the cart before ordering.
 function hasSelectedChanges(result: CartRefreshResult, selectedVariantIds: string[]): boolean {
   const priceOrAvailabilityChanged = result.changedVariantIds.some((id) =>
     selectedVariantIds.includes(id),
@@ -46,23 +41,22 @@ function hasSelectedChanges(result: CartRefreshResult, selectedVariantIds: strin
   return priceOrAvailabilityChanged || selectedUnavailable;
 }
 
-// FR2/T17: checkout form + order summary from the current cart. Redirects to the new order's
-// detail page on success and clears the cart badge via dispatchCartChange (order-service itself
-// removes just the checked-out items from the cart server-side — see
-// CartServiceImpl.removeItems, called from OrderSagaEventListener post-payment).
+// Checks out only the variants the user selected on /cart (the `variantIds` query param, which
+// CartPage builds), never the whole cart. order-service removes them from the cart once the order
+// is paid.
 //
-// T-checkout-select: only checks out the variants the user selected on /cart, carried here via
-// the `variantIds` query param (CartPage builds that URL) — never the whole cart.
+// The chosen address is copied into the payload: an order keeps its own snapshot, so later changes
+// in the address book do not affect it.
 //
-// T-address-book: receiver/address fields are no longer typed by hand every time. The user
-// picks one of their saved addresses via AddressBook (also used, in "manage" mode, on the
-// profile page) — the chosen address's fields are copied into the CheckoutPayload at submit time
-// (order-service still stores a denormalized snapshot per order, unrelated to the address book).
-//
-// AC13/AC14: the cart is re-synced with product-service (refreshCart) on mount and again right
-// before placing the order. If a selected item's price/availability changed — or checkout itself
-// answers 409 CART_CHANGED — the order is not placed and the user is sent back to /cart.
+// The cart is re-synced with product-service (refreshCart) on mount and again right before placing
+// the order. If the price or availability of a selected item changed, or checkout itself answers
+// 409 CART_CHANGED, the order is not placed and the user is sent back to /cart.
 export function CheckoutPage() {
+  const t = useTranslations("shop.checkout");
+  const shop = useTranslations("shop");
+  const stableT = useStableTranslator();
+  const format = useFormatters();
+  const labels = useLabels();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { cart, isLoading, error: cartError } = useCart();
@@ -77,18 +71,18 @@ export function CheckoutPage() {
   const selectedVariantIds = parseVariantIds(variantIdsParam);
 
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  // True while AddressBook shows an unsaved add / edit form (AC60).
+  // True while AddressBook shows an unsaved add / edit form.
   const [isEditingAddress, setIsEditingAddress] = useState(false);
 
   const [note, setNote] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0].value);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<string>(PAYMENT_METHODS[0]);
+  const [submitError, setSubmitError] = useLocalizedState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(true);
   const [cartChanged, setCartChanged] = useState(false);
-  // Idempotency-Key of the last unfinished checkout and the payload it was sent with (AC12): a
+  // Idempotency-Key of the last unfinished checkout and the payload it was sent with: a
   // retry with the same payload reuses the key; any change (items, address, note, payment,
-  // prices) gets a new one, so the server never sees one key with two different bodies (AC3).
+  // prices) gets a new one, so the server never sees one key with two different bodies.
   const pendingCheckoutRef = useRef<{ key: string; payload: string } | null>(null);
 
   useEffect(() => {
@@ -110,7 +104,7 @@ export function CheckoutPage() {
       } catch (err) {
         if (!cancelled) {
           setSubmitError(
-            err instanceof ApiError ? err.message : "Không thể kiểm tra lại giỏ hàng. Vui lòng thử lại.",
+            err instanceof ApiError ? err.message : stableT("shop.checkout.refreshFailed"),
           );
         }
       } finally {
@@ -123,25 +117,25 @@ export function CheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [variantIdsParam]);
+  }, [variantIdsParam, setSubmitError, stableT]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (isEditingAddress) {
-      setSubmitError(ADDRESS_FORM_OPEN_MESSAGE);
+      setSubmitError(t("addressFormOpen"));
       return;
     }
 
     const selectedAddress = addresses.find((address) => address.id === effectiveSelectedAddressId);
     if (!selectedAddress) {
-      setSubmitError("Vui lòng chọn địa chỉ giao hàng.");
+      setSubmitError(t("addressRequired"));
       return;
     }
 
     const token = getAccessToken();
     if (!token) {
-      setSubmitError("Bạn cần đăng nhập để thanh toán.");
+      setSubmitError(t("logInRequired"));
       return;
     }
 
@@ -194,19 +188,19 @@ export function CheckoutPage() {
         dispatchCartChange();
         return;
       }
-      setSubmitError(err instanceof ApiError ? err.message : "Đặt hàng thất bại. Vui lòng thử lại.");
+      setSubmitError(err instanceof ApiError ? err.message : t("failed"));
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  if (isLoading) return <LoadingState label="Đang tải giỏ hàng..." />;
+  if (isLoading) return <LoadingState label={shop("cart.loading")} />;
   if (cartError) return <ErrorState message={cartError} />;
 
   const allItems = cart?.items ?? [];
 
   if (allItems.length === 0) {
-    return <p className="cart-page__empty">Giỏ hàng của bạn đang trống. Không có gì để thanh toán.</p>;
+    return <p className="cart-page__empty">{t("cartEmpty")}</p>;
   }
 
   const items = allItems.filter((item) => selectedVariantIds.includes(item.variantId));
@@ -214,8 +208,7 @@ export function CheckoutPage() {
   if (items.length === 0) {
     return (
       <p className="cart-page__empty">
-        Chưa chọn sản phẩm nào để thanh toán.{" "}
-        <Link href="/cart">Quay lại giỏ hàng để chọn sản phẩm</Link>.
+        {t.rich("nothingSelected", { link: (chunks) => <Link href="/cart">{chunks}</Link> })}
       </p>
     );
   }
@@ -227,11 +220,11 @@ export function CheckoutPage() {
 
   return (
     <section aria-labelledby="checkout-heading" className="checkout-page">
-      <h1 id="checkout-heading">Thanh toán</h1>
+      <h1 id="checkout-heading">{t("title")}</h1>
 
       <div className="checkout-page__layout">
         <form className="checkout-form" onSubmit={handleSubmit} noValidate>
-          <p className="address-picker__label">Địa chỉ giao hàng</p>
+          <p className="address-picker__label">{t("address")}</p>
 
           <AddressBook
             mode="picker"
@@ -245,7 +238,7 @@ export function CheckoutPage() {
           />
 
           <label htmlFor="checkout-note">
-            Ghi chú (không bắt buộc)
+            {t("note")}
             <textarea
               id="checkout-note"
               value={note}
@@ -254,15 +247,15 @@ export function CheckoutPage() {
           </label>
 
           <label htmlFor="checkout-payment-method">
-            Phương thức thanh toán
+            {t("paymentMethod")}
             <select
               id="checkout-payment-method"
               value={paymentMethod}
               onChange={(event) => setPaymentMethod(event.target.value)}
             >
               {PAYMENT_METHODS.map((method) => (
-                <option key={method.value} value={method.value}>
-                  {method.label}
+                <option key={method} value={method}>
+                  {labels.paymentMethod(method)}
                 </option>
               ))}
             </select>
@@ -273,16 +266,16 @@ export function CheckoutPage() {
             className="btn btn--primary"
             disabled={isSubmitting || isRefreshing || cartChanged || isEditingAddress}
           >
-            {isSubmitting ? "Đang đặt hàng..." : "Đặt hàng"}
+            {isSubmitting ? t("placingOrder") : t("placeOrder")}
           </button>
 
           {isEditingAddress && addresses.length > 0 && (
-            <p className="field-error">{ADDRESS_FORM_OPEN_MESSAGE}</p>
+            <p className="field-error">{t("addressFormOpen")}</p>
           )}
 
           {cartChanged && (
             <p role="alert" className="error-state">
-              {CART_CHANGED_MESSAGE}. <Link href="/cart">Quay lại giỏ hàng</Link>
+              {t.rich("cartChanged", { link: (chunks) => <Link href="/cart">{chunks}</Link> })}
             </p>
           )}
 
@@ -293,8 +286,8 @@ export function CheckoutPage() {
           )}
         </form>
 
-        <aside className="checkout-summary" aria-label="Tóm tắt đơn hàng">
-          <h2>Tóm tắt đơn hàng</h2>
+        <aside className="checkout-summary" aria-label={t("summary")}>
+          <h2>{t("summary")}</h2>
           <ul className="checkout-summary__items">
             {items.map((item) => (
               <li key={item.variantId}>
@@ -309,14 +302,22 @@ export function CheckoutPage() {
                   <div className="checkout-summary__item-image checkout-summary__item-image--placeholder" />
                 )}
                 <span className="checkout-summary__item-info">
-                  {item.productName} ({item.color}, {item.size}) x{item.quantity}
+                  {shop("item", {
+                    name: item.productName,
+                    color: labels.color(item.color),
+                    size: item.size,
+                    quantity: item.quantity,
+                  })}
                 </span>
-                <span>{formatPriceVnd(item.subtotal)}</span>
+                <span>{format.price(item.subtotal)}</span>
               </li>
             ))}
           </ul>
           <p className="checkout-summary__total">
-            Tổng cộng: <strong>{formatPriceVnd(totalAmount)}</strong>
+            {t.rich("total", {
+              total: format.price(totalAmount),
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
           </p>
         </aside>
       </div>

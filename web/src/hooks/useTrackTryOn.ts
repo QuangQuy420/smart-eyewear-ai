@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { track } from "@/lib/tracking/tracker";
 
-// Face must be tracked with the same frame for this long (cumulative) to count as a try-on (AC6).
+// Face must be tracked with the same frame for this long (cumulative) to count as a try-on.
 const TRY_ON_MIN_MS = 3000;
 const TICK_MS = 250;
 

@@ -1,0 +1,146 @@
+{
+  "frameShape": {
+    "ROUND": "Round",
+    "SQUARE": "Square",
+    "OVAL": "Oval",
+    "CAT_EYE": "Cat-eye",
+    "AVIATOR": "Aviator",
+    "RECTANGLE": "Rectangle",
+    "WAYFARER": "Wayfarer",
+    "RIMLESS": "Rimless"
+  },
+  "faceShape": {
+    "OVAL": "Oval",
+    "ROUND": "Round",
+    "SQUARE": "Square",
+    "HEART": "Heart",
+    "DIAMOND": "Diamond",
+    "OBLONG": "Oblong"
+  },
+  "gender": {
+    "UNISEX": "Unisex",
+    "MALE": "Men",
+    "FEMALE": "Women"
+  },
+  "materialType": {
+    "ACETATE": "Acetate",
+    "METAL": "Metal",
+    "TITANIUM": "Titanium",
+    "TR90": "TR90",
+    "PLASTIC": "Plastic",
+    "MIXED": "Metal and plastic"
+  },
+  "productSort": {
+    "newest": "Newest",
+    "price_asc": "Price: low to high",
+    "price_desc": "Price: high to low",
+    "rating": "Top rated"
+  },
+  "orderStatus": {
+    "PENDING": "Pending",
+    "AWAITING_PAYMENT": "Awaiting payment",
+    "CONFIRMED": "Confirmed",
+    "PROCESSING": "Processing",
+    "SHIPPING": "Shipping",
+    "DELIVERED": "Delivered",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled"
+  },
+  "paymentStatus": {
+    "UNPAID": "Unpaid",
+    "PENDING": "Payment processing",
+    "PAID": "Paid",
+    "FAILED": "Payment failed",
+    "CANCELLED": "Payment cancelled",
+    "REFUNDED": "Refunded"
+  },
+  "paymentMethod": {
+    "CARD": "Card",
+    "SEPAY": "Bank transfer (scan a QR code)"
+  },
+  "sagaStage": {
+    "CREATED": "Order created",
+    "STOCK_RESERVE_REQUESTED": "Stock reservation requested",
+    "STOCK_RESERVED": "Stock reserved",
+    "STOCK_RESERVE_REJECTED": "Stock reservation rejected",
+    "PAYMENT_CREATE_REQUESTED": "Payment requested",
+    "PAYMENT_COMPLETED": "Payment completed",
+    "PAYMENT_FAILED": "Payment failed",
+    "STOCK_RELEASE_REQUESTED": "Stock release requested",
+    "PAYMENT_REFUND_REQUESTED": "Refund requested",
+    "PAYMENT_REFUNDED": "Refund completed",
+    "STOCK_RESTOCK_REQUESTED": "Restock requested",
+    "RECONCILIATION_RESENT": "Command resent automatically",
+    "RECONCILIATION_EXHAUSTED": "Automatic retries used up",
+    "DEAD_LETTERED": "Message dead-lettered",
+    "OUTBOX_FAILED": "Event not sent (outbox)"
+  },
+  "sagaLevel": {
+    "INFO": "Normal",
+    "WARN": "Warning"
+  },
+  "sagaService": {
+    "ORDER_SERVICE": "Order Service",
+    "PRODUCT_SERVICE": "Product Service",
+    "PAYMENT_SERVICE": "Payment Service",
+    "MESSAGE_BROKER": "Message Broker"
+  },
+  "sagaRowStatus": {
+    "INFO": "Success",
+    "WARN": "Failed"
+  },
+  "cartUnavailable": {
+    "PRODUCT_UNAVAILABLE": "No longer sold",
+    "VARIANT_REMOVED": "This option is no longer sold",
+    "OUT_OF_STOCK": "Out of stock",
+    "INSUFFICIENT_STOCK": "Not enough stock",
+    "onlyLeft": "Only {count} left",
+    "unknown": "Unavailable"
+  },
+  "modelReportImage": {
+    "confusion_svm": "Confusion matrix: SVM (RBF)",
+    "confusion_rf": "Confusion matrix: Random Forest",
+    "confusion_xgb": "Confusion matrix: XGBoost",
+    "confusion_rule_v0": "Confusion matrix: old threshold rules (rule v0)",
+    "confusion_rule_v1_fitted": "Confusion matrix: threshold rules v1 (fitted thresholds)",
+    "confusion_rule_v1_literature": "Confusion matrix: threshold rules v1 (thresholds from literature)",
+    "calibration_svm": "Probability calibration: SVM (RBF)",
+    "calibration_rf": "Probability calibration: Random Forest",
+    "calibration_xgb": "Probability calibration: XGBoost",
+    "metrics_bar": "Recommendation models compared",
+    "reliability": "Reliability of predicted probabilities",
+    "feature_importance": "Feature importance",
+    "hybrid_ndcg_vs_alpha": "α/β study: NDCG@10 by α",
+    "hybrid_ndcg_vs_alpha_by_gamma": "α/β study: NDCG@10 by α, per γ group",
+    "hybrid_facefit_at_k": "α/β study: face fit in the top K",
+    "hybrid_true_vs_noisy": "α/β study: true face shape vs. predicted (noisy) face shape"
+  },
+  "category": {
+    "sunglasses": "Sunglasses",
+    "optical-frames": "Optical frames",
+    "reading-glasses": "Reading glasses",
+    "sports-eyewear": "Sports eyewear",
+    "kids-eyewear": "Kids' eyewear"
+  },
+  "color": {
+    "black": "Black",
+    "rose_gold": "Rose Gold",
+    "smoke_grey": "Smoke Grey",
+    "tortoise": "Tortoise",
+    "gold": "Gold",
+    "nude_pink": "Nude Pink",
+    "silver": "Silver",
+    "navy": "Navy",
+    "wine_red": "Wine Red",
+    "clear": "Clear",
+    "red": "Red",
+    "dark_brown_tortoise": "Dark Brown Tortoise",
+    "burnt_orange_tortoise": "Burnt Orange Tortoise",
+    "gloss_black": "Gloss Black",
+    "amber_tortoise": "Amber Tortoise",
+    "magenta": "Magenta",
+    "metallic_brown": "Metallic Brown",
+    "clear_grey": "Clear Grey",
+    "brown": "Brown"
+  }
+}

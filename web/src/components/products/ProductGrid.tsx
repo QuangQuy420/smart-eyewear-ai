@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { Product } from "@/types/product";
 import { ProductCard } from "./ProductCard";
 
@@ -6,8 +7,10 @@ interface ProductGridProps {
 }
 
 export function ProductGrid({ products }: ProductGridProps) {
+  const t = useTranslations("shop.product");
+
   if (products.length === 0) {
-    return <p className="product-grid__empty">Không tìm thấy sản phẩm nào.</p>;
+    return <p className="product-grid__empty">{t("noneFound")}</p>;
   }
 
   return (

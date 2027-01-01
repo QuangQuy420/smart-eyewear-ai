@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, getRecommendations } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import type { PageMeta } from "@/types/api";
@@ -12,12 +13,15 @@ interface UseRecommendationsResult {
   meta: PageMeta | null;
   isLoading: boolean;
   error: string | null;
+  // A new function when the language changes, so an effect that depends on it asks again: the
+  // server writes the reasons in the user's language.
   recommend: (faceShape: FaceShapeTag, page?: number) => Promise<void>;
 }
 
 // Action-triggered (not fetch-on-mount) — mirrors useFaceAnalysis.ts's shape, called once the
 // caller knows which face shape to ask for (e.g. read from a URL query param).
 export function useRecommendations(): UseRecommendationsResult {
+  const t = useStableTranslator();
   const [items, setItems] = useState<RecommendedProduct[]>([]);
   const [meta, setMeta] = useState<PageMeta | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -35,7 +39,7 @@ export function useRecommendations(): UseRecommendationsResult {
     };
   }, []);
 
-  async function recommend(faceShape: FaceShapeTag, page = 1) {
+  const recommend = useCallback(async (faceShape: FaceShapeTag, page = 1) => {
     const requestId = ++latestRequestId.current;
     setIsLoading(true);
     setError(null);
@@ -56,12 +60,12 @@ export function useRecommendations(): UseRecommendationsResult {
       setItems([]);
       setMeta(null);
       setError(
-        err instanceof ApiError ? err.message : "Không thể tải danh sách gọng kính gợi ý.",
+        err instanceof ApiError ? err.message : t("shop.recommendation.loadFailed"),
       );
     } finally {
       if (requestId === latestRequestId.current) setIsLoading(false);
     }
-  }
+  }, [t]);
 
   return { items, meta, isLoading, error, recommend };
 }

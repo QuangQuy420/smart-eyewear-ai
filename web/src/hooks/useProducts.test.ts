@@ -1,5 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { ApiError, getProducts } from "@/lib/api";
+import { intlWrapper, renderHookWithIntl } from "@/test/intl";
 import type { Product } from "@/types/product";
 import { useProducts } from "./useProducts";
 
@@ -26,7 +27,7 @@ describe("useProducts", () => {
       meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
     });
 
-    const { result } = renderHook(() => useProducts({}));
+    const { result } = renderHookWithIntl(() => useProducts({}));
 
     expect(result.current.isLoading).toBe(true);
 
@@ -43,7 +44,7 @@ describe("useProducts", () => {
       meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
     });
 
-    const { result } = renderHook(() => useProducts({}));
+    const { result } = renderHookWithIntl(() => useProducts({}));
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
@@ -54,7 +55,7 @@ describe("useProducts", () => {
   it("surfaces a failed fetch as an error message instead of throwing", async () => {
     mockedGetProducts.mockRejectedValue(new ApiError("product-service is unreachable", 503));
 
-    const { result } = renderHook(() => useProducts({}));
+    const { result } = renderHookWithIntl(() => useProducts({}));
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
@@ -69,6 +70,7 @@ describe("useProducts", () => {
     });
 
     const { rerender } = renderHook(({ categoryId }) => useProducts({ categoryId }), {
+      wrapper: intlWrapper(),
       initialProps: { categoryId: undefined as string | undefined },
     });
 
@@ -89,6 +91,7 @@ describe("useProducts", () => {
     });
 
     const { rerender } = renderHook(({ search }) => useProducts({ search }), {
+      wrapper: intlWrapper(),
       initialProps: { search: undefined as string | undefined },
     });
 
@@ -109,6 +112,7 @@ describe("useProducts", () => {
     });
 
     const { rerender } = renderHook(({ brandId }) => useProducts({ brandId }), {
+      wrapper: intlWrapper(),
       initialProps: { brandId: undefined as string | undefined },
     });
 
@@ -131,6 +135,7 @@ describe("useProducts", () => {
     const { rerender } = renderHook(
       ({ minPrice, maxPrice }) => useProducts({ minPrice, maxPrice }),
       {
+        wrapper: intlWrapper(),
         initialProps: {
           minPrice: undefined as number | undefined,
           maxPrice: undefined as number | undefined,

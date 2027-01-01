@@ -1,10 +1,11 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAvailableFrameShapes } from "@/hooks/useAvailableFrameShapes";
 import { useBrands } from "@/hooks/useBrands";
 import { useCategories } from "@/hooks/useCategories";
 import { useProducts } from "@/hooks/useProducts";
+import { renderWithIntl } from "@/test/intl";
 import type { Product } from "@/types/product";
 import { parsePageSize, ProductListPage } from "./ProductListPage";
 
@@ -75,9 +76,9 @@ describe("ProductListPage", () => {
   it("shows a loading indicator while products are being fetched", () => {
     mockedUseProducts.mockReturnValue({ products: [], isLoading: true, error: null });
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
-    expect(screen.getByRole("status")).toHaveTextContent(/đang tải/i);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading products...");
   });
 
   it("shows an error message when the fetch fails", () => {
@@ -87,7 +88,7 @@ describe("ProductListPage", () => {
       error: "product-service is unreachable",
     });
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
     expect(screen.getByRole("alert")).toHaveTextContent("product-service is unreachable");
   });
@@ -95,15 +96,15 @@ describe("ProductListPage", () => {
   it("shows an empty-state message when there are no products", () => {
     mockedUseProducts.mockReturnValue({ products: [], isLoading: false, error: null });
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
-    expect(screen.getByText(/không tìm thấy sản phẩm/i)).toBeInTheDocument();
+    expect(screen.getByText("No products found.")).toBeInTheDocument();
   });
 
   it("renders the product grid once products load", () => {
     mockedUseProducts.mockReturnValue({ products: [sampleProduct], isLoading: false, error: null });
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
     expect(screen.getByText("Aviator Classic")).toBeInTheDocument();
   });
@@ -112,12 +113,12 @@ describe("ProductListPage", () => {
     mockedUseProducts.mockReturnValue({ products: [sampleProduct], isLoading: false, error: null });
     const user = userEvent.setup();
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
     await user.click(screen.getByRole("button", { name: /^filter$/i }));
-    await user.selectOptions(screen.getByLabelText("Danh mục"), "cat-1");
+    await user.selectOptions(screen.getByLabelText("Category"), "cat-1");
     expect(push).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Xong" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
 
     expect(push).toHaveBeenCalledWith("/?categoryId=cat-1");
   });
@@ -126,12 +127,12 @@ describe("ProductListPage", () => {
     mockedUseProducts.mockReturnValue({ products: [sampleProduct], isLoading: false, error: null });
     const user = userEvent.setup();
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
     await user.click(screen.getByRole("button", { name: /^filter$/i }));
-    await user.selectOptions(screen.getByLabelText("Giá tiền"), "0");
+    await user.selectOptions(screen.getByLabelText("Price"), "0");
     expect(push).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Xong" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
 
     expect(push).toHaveBeenCalledWith("/?maxPrice=1500000");
   });
@@ -140,14 +141,28 @@ describe("ProductListPage", () => {
     mockedUseProducts.mockReturnValue({ products: [sampleProduct], isLoading: false, error: null });
     const user = userEvent.setup();
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
     await user.click(screen.getByRole("button", { name: /^filter$/i }));
     await user.click(screen.getByRole("checkbox", { name: "RayShade" }));
     expect(push).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Xong" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
 
     expect(push).toHaveBeenCalledWith("/?brandIds=brand-1");
+  });
+
+  it("filters by the backend's color name when the color is typed in Vietnamese", async () => {
+    const push = jest.fn();
+    mockedUseRouter.mockReturnValue({ push });
+    mockedUseProducts.mockReturnValue({ products: [], isLoading: false, error: null });
+    const user = userEvent.setup();
+    renderWithIntl(<ProductListPage />, { locale: "vi" });
+
+    await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    await user.type(screen.getByLabelText("Màu sắc"), "vàng hồng");
+    await user.click(screen.getByRole("button", { name: "Xong" }));
+
+    expect(push).toHaveBeenCalledWith("/?color=Rose+Gold");
   });
 
   it("pushes a debounced search filter to the URL after the user stops typing", async () => {
@@ -155,9 +170,9 @@ describe("ProductListPage", () => {
     jest.useFakeTimers();
     const user = userEvent.setup({ delay: null });
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
-    await user.type(screen.getByRole("searchbox", { name: /tìm sản phẩm/i }), "aviator");
+    await user.type(screen.getByRole("searchbox", { name: "Search products" }), "aviator");
 
     act(() => {
       jest.advanceTimersByTime(300);
@@ -173,9 +188,9 @@ describe("ProductListPage", () => {
     jest.useFakeTimers();
     const user = userEvent.setup({ delay: null });
 
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
 
-    const input = screen.getByRole("searchbox", { name: /tìm sản phẩm/i });
+    const input = screen.getByRole("searchbox", { name: "Search products" });
     await user.type(input, "avi");
 
     act(() => {
@@ -205,16 +220,16 @@ describe("ProductListPage", () => {
     jest.useFakeTimers();
     const user = userEvent.setup({ delay: null });
 
-    const { rerender } = render(<ProductListPage />);
+    const { rerender } = renderWithIntl(<ProductListPage />);
 
-    await user.type(screen.getByRole("searchbox", { name: /tìm sản phẩm/i }), "avi");
+    await user.type(screen.getByRole("searchbox", { name: "Search products" }), "avi");
 
     // Before the search debounce fires, the user selects a category. In the real app this
     // pushes a new URL and next/navigation's useSearchParams() re-renders the page with it —
     // simulate that here by updating the mocked search params and re-rendering.
     await user.click(screen.getByRole("button", { name: /^filter$/i }));
-    await user.selectOptions(screen.getByLabelText("Danh mục"), "cat-1");
-    await user.click(screen.getByRole("button", { name: "Xong" }));
+    await user.selectOptions(screen.getByLabelText("Category"), "cat-1");
+    await user.click(screen.getByRole("button", { name: "Done" }));
     expect(push).toHaveBeenCalledWith("/?categoryId=cat-1");
     setSearchParams({ categoryId: "cat-1" });
     rerender(<ProductListPage />);
@@ -235,12 +250,12 @@ describe("ProductListPage", () => {
   it("asks for 8 products per page by default and for the `limit` URL value when it is allowed", () => {
     mockedUseProducts.mockReturnValue({ products: [sampleProduct], isLoading: false, error: null });
 
-    const { unmount } = render(<ProductListPage />);
+    const { unmount } = renderWithIntl(<ProductListPage />);
     expect(mockedUseProducts).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 8 }));
     unmount();
 
     setSearchParams({ limit: "24" });
-    render(<ProductListPage />);
+    renderWithIntl(<ProductListPage />);
     expect(mockedUseProducts).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 24 }));
   });
 
@@ -254,8 +269,8 @@ describe("ProductListPage", () => {
     });
     const user = userEvent.setup();
 
-    render(<ProductListPage />);
-    await user.selectOptions(screen.getByLabelText("Số sản phẩm mỗi trang"), "24");
+    renderWithIntl(<ProductListPage />);
+    await user.selectOptions(screen.getByLabelText("Products per page"), "24");
 
     expect(push).toHaveBeenCalledWith("/?frameShape=AVIATOR&limit=24");
   });

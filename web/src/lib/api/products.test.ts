@@ -94,7 +94,7 @@ describe("products api client", () => {
     expect(mockedApiFetchData).toHaveBeenCalledWith("/products/abc");
   });
 
-  it("getProducts sends Authorization and includeAllStatuses only when asked (AC20)", async () => {
+  it("getProducts sends Authorization and includeAllStatuses only when asked", async () => {
     mockedApiFetchPage.mockResolvedValue(emptyPage);
 
     await getProducts({ includeAllStatuses: true }, "admin-token");
@@ -107,7 +107,7 @@ describe("products api client", () => {
     expect(mockedApiFetchPage.mock.calls[1]).toEqual(["/products"]);
   });
 
-  it("getProductById sends Authorization and includeAllStatuses only when asked (AC20)", async () => {
+  it("getProductById sends Authorization and includeAllStatuses only when asked", async () => {
     mockedApiFetchData.mockResolvedValue({ id: "abc" });
 
     await getProductById("abc", { token: "admin-token", includeAllStatuses: true });

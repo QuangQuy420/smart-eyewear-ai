@@ -1,14 +1,26 @@
-// FR7: known color-name -> hex swatch lookup, for rendering ProductVariant.color as a visual
-// swatch. `product-service` stores color as free text, so this is necessarily a partial map —
-// unmapped names fall back to a neutral swatch plus a visible text label (never a hex-only
-// circle with no accessible name for a color we don't recognize).
+// Swatch colors for variants without a `colorHex`. product-service stores the color as free text,
+// so this covers the seeded names only. Any other name gets a neutral swatch, and the caller shows
+// the name next to it.
 const COLOR_NAME_TO_HEX: Record<string, string> = {
-  "đen": "#2B2420",
-  "vàng": "#C9A24B",
-  "bạc": "#B8B8B8",
-  "đồi mồi": "#6B4A2B",
-  "nâu": "#5A3E2B",
-  "xanh navy": "#1F2A44",
+  "black": "#1A1A1A",
+  "rose gold": "#B76E79",
+  "smoke grey": "#6B6B6B",
+  "tortoise": "#7B4A2A",
+  "gold": "#C9A646",
+  "nude pink": "#E8B4A8",
+  "silver": "#B8B8B8",
+  "navy": "#1F3A5F",
+  "wine red": "#7B1E2B",
+  "clear": "#E8E8E8",
+  "red": "#E53935",
+  "dark brown tortoise": "#4A2C17",
+  "burnt orange tortoise": "#B5651D",
+  "gloss black": "#1A1A1A",
+  "amber tortoise": "#C9832B",
+  "magenta": "#D6336C",
+  "metallic brown": "#7A5230",
+  "clear grey": "#ABABAB",
+  "brown": "#5A3E2B",
 };
 
 const FALLBACK_SWATCH_HEX = "#B8B0A2";

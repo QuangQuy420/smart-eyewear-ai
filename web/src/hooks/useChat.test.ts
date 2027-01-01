@@ -1,5 +1,6 @@
-import { act, renderHook } from "@testing-library/react";
+import { act } from "@testing-library/react";
 import { ApiError, sendChat } from "@/lib/api";
+import { renderHookWithIntl } from "@/test/intl";
 import type { ChatProduct } from "@/types/chat";
 import { useChat } from "./useChat";
 
@@ -12,7 +13,7 @@ const mockedSendChat = sendChat as jest.Mock;
 
 // Renders the hook and flushes the microtask that loads the (empty) stored history.
 async function renderChat() {
-  const rendered = renderHook(() => useChat());
+  const rendered = renderHookWithIntl(() => useChat());
   await act(async () => {});
   return rendered;
 }
@@ -26,38 +27,38 @@ describe("useChat", () => {
     jest.clearAllMocks();
   });
 
-  it("appends the user message and the assistant reply with products on success (AC2, AC3)", async () => {
+  it("appends the user message and the assistant reply with products on success", async () => {
     const products = [{ id: "p1", name: "Aviator Classic" }] as ChatProduct[];
-    mockedSendChat.mockResolvedValue({ reply: "Bạn nên chọn gọng tròn.", products });
+    mockedSendChat.mockResolvedValue({ reply: "Square frames suit a round face.", products });
     const { result } = await renderChat();
 
     await act(async () => {
-      await result.current.send("  Mặt tròn nên đeo kính gì?  ");
+      await result.current.send("  Which glasses suit a round face?  ");
     });
 
     expect(mockedSendChat).toHaveBeenCalledWith([
-      { role: "user", content: "Mặt tròn nên đeo kính gì?" },
+      { role: "user", content: "Which glasses suit a round face?" },
     ]);
     expect(result.current.messages).toEqual([
-      { role: "user", content: "Mặt tròn nên đeo kính gì?" },
-      { role: "assistant", content: "Bạn nên chọn gọng tròn.", products },
+      { role: "user", content: "Which glasses suit a round face?" },
+      { role: "assistant", content: "Square frames suit a round face.", products },
     ]);
     expect(result.current.isSending).toBe(false);
     expect(result.current.error).toBeNull();
   });
 
-  it("sets the Vietnamese error message and clears isSending when the AI is unavailable (AC7)", async () => {
+  it("shows its own message and clears isSending when the AI is unavailable", async () => {
     mockedSendChat.mockRejectedValue(new ApiError("Service Unavailable", 503));
     const { result } = await renderChat();
 
     await act(async () => {
-      await result.current.send("Xin chào");
+      await result.current.send("Hello");
     });
 
     expect(result.current.error).toBe(
-      "Trợ lý tư vấn đang tạm thời không khả dụng. Vui lòng thử lại sau.",
+      "The assistant is not available right now. Please try again later.",
     );
     expect(result.current.isSending).toBe(false);
-    expect(result.current.messages).toEqual([{ role: "user", content: "Xin chào" }]);
+    expect(result.current.messages).toEqual([{ role: "user", content: "Hello" }]);
   });
 });

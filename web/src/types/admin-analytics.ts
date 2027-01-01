@@ -1,4 +1,4 @@
-// Admin "Model AI" + "Hành vi người dùng" pages (plan 2026-09-29-15, T11). Shapes mirror the
+// Admin "AI models" and "User behavior" pages. Shapes mirror the
 // `data` of api-gateway's /api/admin/ai/* and /api/admin/analytics/* routes, which pass the
 // face-processing-service / recommendation-service /admin/* responses through unchanged.
 
@@ -58,7 +58,7 @@ export interface PreferenceModelInfo {
   preferenceNorm: PreferenceNorm;
 }
 
-// Model versions (plan 2026-11-30-admin-ai-model-versions, T21) — mirror the `data` of
+// Model versions — mirror the `data` of
 // api-gateway's /api/admin/ai/{face-shape,preference}-models* routes, which pass the
 // face-processing-service / recommendation-service /admin/models* responses through unchanged.
 

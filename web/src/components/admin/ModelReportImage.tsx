@@ -1,9 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { ApiError, getFaceShapeModelFile, getPreferenceModelFile } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
-import { formatModelReportImageVi } from "@/lib/labels";
+import { useLabels } from "@/i18n/useLabels";
 import type { AiModelKind } from "@/types/admin-analytics";
 
 interface ModelReportImageProps {
@@ -12,14 +13,16 @@ interface ModelReportImageProps {
   name: string;
 }
 
-// One report PNG of a model version (plan 2026-11-30-admin-ai-model-versions, T24). The file
+// One report PNG of a model version. The file
 // comes as base64 inside the JSON envelope (a plain <img src> to the gateway could not send the
 // bearer token), one request per image, and is shown as a data: URL.
 export function ModelReportImage({ model, version, name }: ModelReportImageProps) {
+  const t = useTranslations("admin");
+  const labels = useLabels();
   const [src, setSrc] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const title = formatModelReportImageVi(name);
+  const title = labels.modelReportImage(name);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,7 +31,7 @@ export function ModelReportImage({ model, version, name }: ModelReportImageProps
       const token = getAccessToken();
       if (!token) {
         if (!cancelled) {
-          setError("Vui lòng đăng nhập lại.");
+          setError(t("common.loginRequired"));
           setIsLoading(false);
         }
         return;
@@ -42,7 +45,7 @@ export function ModelReportImage({ model, version, name }: ModelReportImageProps
         if (!cancelled) setSrc(`data:${file.contentType || "image/png"};base64,${file.dataBase64}`);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải hình báo cáo.");
+          setError(err instanceof ApiError ? err.message : t("aiModelDetail.image.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -54,7 +57,7 @@ export function ModelReportImage({ model, version, name }: ModelReportImageProps
     return () => {
       cancelled = true;
     };
-  }, [model, version, name]);
+  }, [model, version, name, t]);
 
   return (
     // Confusion-matrix PNGs hold two matrices side by side, so they take a full grid row.
@@ -64,7 +67,10 @@ export function ModelReportImage({ model, version, name }: ModelReportImageProps
       }`}
     >
       <figcaption className="admin-model-report__caption">{title}</figcaption>
-      {isLoading && <div className="admin-model-report__placeholder">Đang tải hình...</div>}
+      {/* After a language change the PNG loads again; keep showing the one already there. */}
+      {isLoading && !src && (
+        <div className="admin-model-report__placeholder">{t("aiModelDetail.image.loading")}</div>
+      )}
       {!isLoading && error && (
         <div
           className="admin-model-report__placeholder admin-model-report__placeholder--error"
@@ -73,7 +79,7 @@ export function ModelReportImage({ model, version, name }: ModelReportImageProps
           {error}
         </div>
       )}
-      {!isLoading && !error && src && (
+      {!error && src && (
         // eslint-disable-next-line @next/next/no-img-element -- base64 data: URL fetched through the authenticated API, not an optimizable remote image
         <img className="admin-model-report__image" src={src} alt={title} />
       )}

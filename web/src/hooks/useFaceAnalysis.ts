@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
+import { useStableTranslator } from "@/i18n/useStableTranslator";
 import { ApiError, analyzeFace } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import type { FaceAnalysisResult } from "@/types/face";
@@ -10,21 +12,22 @@ interface UseFaceAnalysisResult {
   isLoading: boolean;
   error: string | null;
   analyze: (file: File) => Promise<void>;
-  // Drops a failed analysis' error, e.g. when the user opens a history item instead (AC66).
+  // Drops a failed analysis' error, e.g. when the user opens a history item instead.
   clearError: () => void;
 }
 
 // Action-triggered (not fetch-on-mount like useProduct) — analyze() runs on file select.
 export function useFaceAnalysis(): UseFaceAnalysisResult {
+  const t = useStableTranslator();
   const [result, setResult] = useState<FaceAnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedState<string | null>(null);
 
   async function analyze(file: File) {
     const token = getAccessToken();
     if (!token) {
       setResult(null);
-      setError("You must be logged in to analyze a photo.");
+      setError(t("shop.face.logInRequired"));
       return;
     }
 
@@ -39,7 +42,7 @@ export function useFaceAnalysis(): UseFaceAnalysisResult {
       setResult(analysis);
     } catch (err) {
       setResult(null);
-      setError(err instanceof ApiError ? err.message : "Face analysis failed.");
+      setError(err instanceof ApiError ? err.message : t("shop.face.failed"));
     } finally {
       setIsLoading(false);
     }

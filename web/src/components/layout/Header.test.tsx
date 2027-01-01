@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { usePathname, useRouter } from "next/navigation";
+import { renderWithIntl } from "@/test/intl";
 import { Header } from "./Header";
 
 jest.mock("next/navigation", () => ({
@@ -21,25 +22,33 @@ describe("Header", () => {
   });
 
   it("links the logo to the homepage", () => {
-    render(<Header />);
+    renderWithIntl(<Header />);
 
     expect(screen.getByRole("link", { name: /smart eyewear/i })).toHaveAttribute("href", "/");
   });
 
-  it("renders real links for Sản phẩm, Phân tích khuôn mặt, and Đăng nhập", () => {
-    render(<Header />);
+  it("links to the products, the face analysis and the login page", () => {
+    renderWithIntl(<Header />);
 
-    expect(screen.getByRole("link", { name: "Sản phẩm" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: /phân tích khuôn mặt/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Products" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Face analysis" })).toHaveAttribute(
       "href",
       "/face-analysis",
     );
-    expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
   });
 
   it("links the cart icon to the cart page", () => {
-    render(<Header />);
+    renderWithIntl(<Header />);
 
-    expect(screen.getByRole("link", { name: /giỏ hàng/i })).toHaveAttribute("href", "/cart");
+    expect(screen.getByRole("link", { name: "Cart" })).toHaveAttribute("href", "/cart");
+  });
+
+  it("has its links in Vietnamese and a language switcher", () => {
+    renderWithIntl(<Header />, { locale: "vi" });
+
+    expect(screen.getByRole("link", { name: "Sản phẩm" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("combobox", { name: "Ngôn ngữ" })).toHaveValue("vi");
   });
 });

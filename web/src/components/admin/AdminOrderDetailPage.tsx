@@ -1,28 +1,31 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { ApiError, confirmOrderRefund, getAdminOrderDetail, updateOrderStatusAdmin } from "@/lib/api";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { getAccessToken } from "@/lib/auth/session";
 import { getColorSwatch } from "@/lib/format/color";
-import { formatPriceVnd } from "@/lib/format/price";
-import { formatOrderStatusVi, formatPaymentMethodVi, formatPaymentStatusVi } from "@/lib/labels";
+import { useFormatters } from "@/i18n/useFormatters";
+import { useLabels } from "@/i18n/useLabels";
 import type { Order, OrderStatus } from "@/types/order";
 
 interface AdminOrderDetailPageProps {
   id: string;
 }
 
-// Admin order detail (T13, AC7/AC8) — items, shipping info, full status history for ANY order
-// (not just the caller's own, unlike OrderDetailPage.tsx which this pattern-matches), plus:
-// - a "Lý do hủy đơn" callout when the order's current status is CANCELLED, sourced from the
-//   most recent CANCELLED status-history entry's `note` (that's where
-//   OrderSagaEventListener.handlePaymentFailed writes the failure reason).
-// - a status-change control offering only the statuses the admin may move this order to (AC70),
-//   mirroring order-service's OrderServiceImpl.validateStatusTransition. Any server rejection
-//   (e.g. 409 when the order changed meanwhile) is shown inline, not thrown.
+// Admin order detail: items, shipping info and full status history of ANY order (not just the
+// caller's own, unlike OrderDetailPage.tsx), plus:
+// - the cancellation reason when the order is CANCELLED, from the `note` of the most recent
+//   CANCELLED status-history entry (where order-service writes a payment failure).
+// - a status-change control offering only the statuses the admin may move this order to,
+//   mirroring order-service's transition rules. A server rejection (e.g. 409 when the order
+//   changed meanwhile) is shown inline, not thrown.
+// Notes written by the system arrive in the language of the request, so the order loads again
+// when `t` (the language) changes.
 
 // Allowed admin targets per current status. PENDING → AWAITING_PAYMENT → CONFIRMED belong to the
 // checkout saga, so an admin can only cancel an order that is still in it; COMPLETED and
@@ -45,6 +48,9 @@ function firstNextStatus(status: OrderStatus): OrderStatus | null {
 }
 
 export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
+  const t = useTranslations("admin");
+  const labels = useLabels();
+  const format = useFormatters();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,14 +58,14 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
   const [nextStatus, setNextStatus] = useState<OrderStatus | null>(null);
   const [statusNote, setStatusNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useLocalizedState<string | null>(null);
   const [isConfirmingRefund, setIsConfirmingRefund] = useState(false);
-  const [refundMessage, setRefundMessage] = useState<string | null>(null);
+  const [refundMessage, setRefundMessage] = useLocalizedState<string | null>(null);
 
   async function loadOrder() {
     const token = getAccessToken();
     if (!token) {
-      setError("Bạn cần đăng nhập lại để xem đơn hàng.");
+      setError(t("orderDetail.loginRequired"));
       setIsLoading(false);
       return;
     }
@@ -71,7 +77,7 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
       setOrder(result);
       setNextStatus(firstNextStatus(result.status));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể tải thông tin đơn hàng.");
+      setError(err instanceof ApiError ? err.message : t("orderDetail.loadFailed"));
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +90,7 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
       const token = getAccessToken();
       if (!token) {
         if (!cancelled) {
-          setError("Bạn cần đăng nhập lại để xem đơn hàng.");
+          setError(t("orderDetail.loginRequired"));
           setIsLoading(false);
         }
         return;
@@ -100,7 +106,7 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải thông tin đơn hàng.");
+          setError(err instanceof ApiError ? err.message : t("orderDetail.loadFailed"));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -112,13 +118,13 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, t]);
 
   async function handleStatusSubmit() {
     if (!nextStatus) return;
     const token = getAccessToken();
     if (!token) {
-      setStatusError("Bạn cần đăng nhập lại để thực hiện thao tác này.");
+      setStatusError(t("common.loginRequiredForAction"));
       return;
     }
 
@@ -130,7 +136,7 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
       await loadOrder();
     } catch (err) {
       setStatusError(
-        err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái đơn hàng.",
+        err instanceof ApiError ? err.message : t("orderDetail.update.failed"),
       );
     } finally {
       setIsSubmitting(false);
@@ -140,7 +146,7 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
   async function handleConfirmRefund() {
     const token = getAccessToken();
     if (!token) return;
-    if (!window.confirm("Bạn đã chuyển khoản trả lại tiền cho khách rồi chứ?")) return;
+    if (!window.confirm(t("orderDetail.refund.confirmDialog"))) return;
 
     setIsConfirmingRefund(true);
     setRefundMessage(null);
@@ -149,17 +155,17 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
       // The order turns REFUNDED through the saga, usually within a second.
       await new Promise((resolve) => window.setTimeout(resolve, REFUND_REFRESH_DELAY_MS));
       await loadOrder();
-      setRefundMessage("Đã ghi nhận hoàn tiền.");
+      setRefundMessage(t("orderDetail.refund.recorded"));
     } catch (err) {
-      setRefundMessage(err instanceof ApiError ? err.message : "Không thể xác nhận hoàn tiền.");
+      setRefundMessage(err instanceof ApiError ? err.message : t("orderDetail.refund.failed"));
     } finally {
       setIsConfirmingRefund(false);
     }
   }
 
-  if (isLoading) return <LoadingState label="Đang tải đơn hàng..." />;
+  if (isLoading) return <LoadingState label={t("orderDetail.loading")} />;
   if (error) return <ErrorState message={error} />;
-  if (!order) return <ErrorState message="Không tìm thấy đơn hàng." />;
+  if (!order) return <ErrorState message={t("orderDetail.notFound")} />;
 
   // The most recent CANCELLED status-history entry — order.status already reflects the latest
   // transition, so "latest entry is CANCELLED" is exactly "order.status === CANCELLED"; among
@@ -184,51 +190,59 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M19 12H5M12 19l-7-7 7-7" />
         </svg>
-        Về danh sách đơn hàng
+        {t("orderDetail.backToList")}
       </Link>
 
-      <h1 id="admin-order-detail-heading">Đơn hàng {order.orderCode}</h1>
-      <p className="order-detail__status">Trạng thái: {formatOrderStatusVi(order.status)}</p>
+      <h1 id="admin-order-detail-heading">{t("orderDetail.heading", { code: order.orderCode })}</h1>
       <p className="order-detail__status">
-        Thanh toán: {formatPaymentStatusVi(order.paymentStatus)}
+        {t("orderDetail.status", { status: labels.orderStatus(order.status) })}
+      </p>
+      <p className="order-detail__status">
+        {t("orderDetail.payment", { status: labels.paymentStatus(order.paymentStatus) })}
       </p>
 
       {latestCancelEntry?.note && (
         <div className="order-detail__failure-note" role="alert">
-          <strong>Lý do hủy đơn:</strong> {latestCancelEntry.note}
+          {t.rich("orderDetail.cancelReason", {
+            reason: latestCancelEntry.note,
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </div>
       )}
 
       {needsManualRefund && (
         <div className="order-detail__payment-failed" role="alert">
-          <p className="order-detail__payment-failed-title">Cần hoàn tiền cho khách</p>
-          <p>
-            Khách đã chuyển khoản nhưng đơn đã hủy. Hãy chuyển trả tiền từ tài khoản của cửa hàng,
-            rồi xác nhận tại đây.
-          </p>
+          <p className="order-detail__payment-failed-title">{t("orderDetail.refund.title")}</p>
+          <p>{t("orderDetail.refund.text")}</p>
           <button
             type="button"
             className="btn btn--primary btn--small"
             onClick={() => void handleConfirmRefund()}
             disabled={isConfirmingRefund}
           >
-            {isConfirmingRefund ? "Đang xác nhận..." : "Đã hoàn tiền cho khách"}
+            {isConfirmingRefund
+              ? t("orderDetail.refund.confirming")
+              : t("orderDetail.refund.confirm")}
           </button>
         </div>
       )}
       {refundMessage && <p role="status">{refundMessage}</p>}
 
-      <section aria-label="Thông tin giao hàng" className="order-detail__section">
-        <h2>Thông tin giao hàng</h2>
-        <p>Người nhận: {order.receiverName}</p>
-        <p>Số điện thoại: {order.receiverPhone}</p>
-        <p>Địa chỉ: {order.shippingAddress}</p>
-        {order.note && <p>Ghi chú: {order.note}</p>}
-        <p>Phương thức thanh toán: {formatPaymentMethodVi(order.paymentMethod)}</p>
+      <section aria-label={t("orderDetail.shipping.title")} className="order-detail__section">
+        <h2>{t("orderDetail.shipping.title")}</h2>
+        <p>{t("orderDetail.shipping.receiver", { value: order.receiverName })}</p>
+        <p>{t("orderDetail.shipping.phone", { value: order.receiverPhone })}</p>
+        <p>{t("orderDetail.shipping.address", { value: order.shippingAddress })}</p>
+        {order.note && <p>{t("orderDetail.shipping.note", { value: order.note })}</p>}
+        <p>
+          {t("orderDetail.shipping.paymentMethod", {
+            value: labels.paymentMethod(order.paymentMethod),
+          })}
+        </p>
       </section>
 
-      <section aria-label="Sản phẩm trong đơn hàng" className="order-detail__section">
-        <h2>Sản phẩm</h2>
+      <section aria-label={t("orderDetail.items.label")} className="order-detail__section">
+        <h2>{t("orderDetail.items.title")}</h2>
         <ul className="order-detail__items">
           {order.items.map((item) => (
             <li key={item.id} className="order-item">
@@ -237,26 +251,29 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
                   className="swatch swatch--inline"
                   style={{ backgroundColor: item.colorHex ?? getColorSwatch(item.color).hex }}
                   role="img"
-                  aria-label={item.color}
-                  title={item.color}
+                  aria-label={labels.color(item.color)}
+                  title={labels.color(item.color)}
                 />
-                {item.productName} ({item.color}, {item.size}) x{item.quantity}
+                {item.productName} ({labels.color(item.color)}, {item.size}) x{item.quantity}
               </span>
-              <span>{formatPriceVnd(item.subtotal)}</span>
+              <span>{format.price(item.subtotal)}</span>
             </li>
           ))}
         </ul>
         <p className="order-detail__total">
-          Tổng cộng: <strong>{formatPriceVnd(order.totalAmount)}</strong>
+          {t.rich("orderDetail.items.total", {
+            amount: format.price(order.totalAmount),
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </p>
       </section>
 
       {nextStatusOptions.length > 0 && nextStatus && (
-        <section aria-label="Cập nhật trạng thái đơn hàng" className="order-detail__section">
-          <h2>Cập nhật trạng thái</h2>
+        <section aria-label={t("orderDetail.update.label")} className="order-detail__section">
+          <h2>{t("orderDetail.update.title")}</h2>
           <div className="order-detail__actions">
             <label htmlFor="admin-order-status-select">
-              Trạng thái mới
+              {t("orderDetail.update.newStatus")}
               <select
                 id="admin-order-status-select"
                 value={nextStatus}
@@ -264,20 +281,20 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
               >
                 {nextStatusOptions.map((value) => (
                   <option key={value} value={value}>
-                    {formatOrderStatusVi(value)}
+                    {labels.orderStatus(value)}
                   </option>
                 ))}
               </select>
             </label>
 
             <label htmlFor="admin-order-status-note">
-              Ghi chú (tuỳ chọn)
+              {t("orderDetail.update.note")}
               <input
                 id="admin-order-status-note"
                 type="text"
                 value={statusNote}
                 onChange={(event) => setStatusNote(event.target.value)}
-                placeholder="Ghi chú cho lần đổi trạng thái này"
+                placeholder={t("orderDetail.update.notePlaceholder")}
               />
             </label>
 
@@ -287,7 +304,7 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
               onClick={handleStatusSubmit}
               disabled={isSubmitting}
             >
-              {isSubmitting ? "Đang cập nhật..." : "Cập nhật trạng thái"}
+              {isSubmitting ? t("orderDetail.update.submitting") : t("orderDetail.update.submit")}
             </button>
 
             {statusError && (
@@ -299,14 +316,14 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
         </section>
       )}
 
-      <section aria-label="Lịch sử trạng thái" className="order-detail__section">
-        <h2>Lịch sử trạng thái</h2>
+      <section aria-label={t("orderDetail.history")} className="order-detail__section">
+        <h2>{t("orderDetail.history")}</h2>
         <ul className="order-detail__history">
           {order.statusHistories.map((entry) => (
             <li key={entry.id}>
-              <span>{formatOrderStatusVi(entry.status)}</span>
+              <span>{labels.orderStatus(entry.status)}</span>
               {entry.note && <span> — {entry.note}</span>}
-              <span> ({new Date(entry.changedAt).toLocaleString("vi-VN")})</span>
+              <span> ({format.dateTime(entry.changedAt)})</span>
             </li>
           ))}
         </ul>

@@ -21,7 +21,7 @@ let likedIds: ReadonlySet<string> = EMPTY_IDS;
 let loadedToken: string | null = null;
 let inFlight: Promise<void> | null = null;
 // Likes / unlikes made while the ids request is in flight (productId → liked). Its response was
-// read before those toggles, so they are re-applied on top of it instead of being undone (AC71).
+// read before those toggles, so they are re-applied on top of it instead of being undone.
 let togglesDuringLoad = new Map<string, boolean>();
 const listeners = new Set<() => void>();
 

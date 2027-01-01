@@ -3,7 +3,7 @@ import type { GlassesPose } from "./pose";
 
 const pose: GlassesPose = { cx: 100, cy: 200, width: 300, roll: 0, yaw: 0, visible: true };
 
-describe("LostFaceTracker (AC7, AC8)", () => {
+describe("LostFaceTracker", () => {
   function seen(): LostFaceTracker {
     const tracker = new LostFaceTracker();
     tracker.update(pose, 1000);

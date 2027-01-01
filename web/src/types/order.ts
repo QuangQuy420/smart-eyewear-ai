@@ -1,9 +1,5 @@
-// Mirrors order-service's order DTOs field-for-field (api-gateway passes these through
-// unchanged — see plan NFR1, no response reshaping in the proxy). See
-// order-service/src/main/java/com/tttn/orderservice/dto/response/*.java and dto/request/*.java,
-// plus com.tttn.orderservice.enums.OrderStatus / PaymentStatus.
+// Same fields as order-service's responses and requests; api-gateway passes them through unchanged.
 
-// Mirrors com.tttn.orderservice.enums.OrderStatus.
 export type OrderStatus =
   | "PENDING"
   | "AWAITING_PAYMENT"
@@ -14,10 +10,8 @@ export type OrderStatus =
   | "COMPLETED"
   | "CANCELLED";
 
-// Mirrors com.tttn.orderservice.enums.PaymentStatus.
 export type PaymentStatus = "UNPAID" | "PENDING" | "PAID" | "FAILED" | "CANCELLED" | "REFUNDED";
 
-// Mirrors OrderItemResponse.
 export interface OrderItem {
   id: string;
   productId: string;
@@ -33,7 +27,6 @@ export interface OrderItem {
   subtotal: number;
 }
 
-// Mirrors OrderStatusHistoryResponse.
 export interface OrderStatusHistoryEntry {
   id: string;
   status: OrderStatus;
@@ -42,7 +35,7 @@ export interface OrderStatusHistoryEntry {
   changedAt: string;
 }
 
-// Mirrors OrderSummaryResponse (the row shape used in the paginated order list).
+// A row of the paginated order list.
 export interface OrderSummary {
   id: string;
   orderCode: string;
@@ -55,7 +48,7 @@ export interface OrderSummary {
   createdAt: string;
 }
 
-// Mirrors OrderResponse (order detail).
+// Order detail.
 export interface Order {
   id: string;
   orderCode: string;
@@ -77,9 +70,8 @@ export interface Order {
   updatedAt: string;
 }
 
-// Mirrors CheckoutRequest. `variantIds` (T-checkout-select) is the subset of the cart the user
-// picked to check out — order-service creates the order from just these and leaves the rest of
-// the cart untouched (see CartService.removeItems, used instead of clearCart post-payment).
+// `variantIds` is the part of the cart the user picked to check out: order-service creates the order
+// from just these and leaves the rest of the cart untouched.
 export interface CheckoutPayload {
   receiverName: string;
   receiverPhone: string;
@@ -92,7 +84,6 @@ export interface CheckoutPayload {
   expectedUnitPrices?: Record<string, number>;
 }
 
-// Mirrors CheckoutResponse.
 export interface CheckoutResult {
   orderId: string;
   orderCode: string;
@@ -103,7 +94,7 @@ export interface CheckoutResult {
   paymentUrl: string | null;
 }
 
-// Mirrors payment-service's TransferInfo: what the customer needs to pay by bank transfer.
+// What the customer needs to pay by bank transfer.
 export interface TransferInfo {
   amount: number;
   receivedAmount: number;
@@ -115,21 +106,19 @@ export interface TransferInfo {
   qrUrl: string;
 }
 
-// Mirrors CancelOrderRequest.
 export interface CancelOrderPayload {
   reason: string;
 }
 
-// Mirrors OrderController.getOrders' query params (`page` is 1-based).
+// Query params of the order list (`page` is 1-based).
 export interface GetOrdersParams {
   status?: OrderStatus;
   page?: number;
   limit?: number;
 }
 
-// Mirrors AdminOrderSummaryResponse (order-service dto/response/AdminOrderSummaryResponse.java) —
-// the admin dashboard's order totals. `ordersByStatus` is Partial since the backend's Map only
-// contains statuses that have at least one order.
+// The admin dashboard's order totals. `ordersByStatus` only contains statuses that have at least one
+// order.
 export interface AdminOrdersSummary {
   totalOrders: number;
   ordersByStatus: Partial<Record<OrderStatus, number>>;

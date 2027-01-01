@@ -1,17 +1,18 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithIntl } from "@/test/intl";
 import { Footer } from "./Footer";
 
 describe("Footer", () => {
   it("renders the face-photo trust note", () => {
-    render(<Footer />);
+    renderWithIntl(<Footer />);
 
     expect(
-      screen.getByText(/ảnh khuôn mặt của bạn không bao giờ được lưu trữ/i),
+      screen.getByText(/your face photos are never stored/i),
     ).toBeInTheDocument();
   });
 
   it("still shows a copyright line", () => {
-    render(<Footer />);
+    renderWithIntl(<Footer />);
 
     expect(screen.getByText(/©.*smart eyewear/i)).toBeInTheDocument();
   });

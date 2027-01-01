@@ -12,16 +12,16 @@ export interface UserProfile {
     dateOfBirth?: string | null;
 }
 
-// Mirrors user-service's PermissionResponse (id, code, description) — the fixed,
+// Mirrors user-service's PermissionDto (id, code, description) — the fixed,
 // developer-seeded catalog exposed read-only via GET /api/permissions. There is no
-// endpoint to create a new permission code (AC6).
+// endpoint to create a new permission code.
 export interface Permission {
     id: string;
     code: string;
     description?: string | null;
 }
 
-// Mirrors user-service's RoleResponse, returned by GET/POST/PUT /api/roles. `permissions`
+// Mirrors user-service's RoleDto, returned by GET/POST/PUT /api/roles. `permissions`
 // is the role's full permission objects (not just codes), for the admin UI's checkbox grid.
 export interface Role {
     id: string;
@@ -57,7 +57,7 @@ export interface ChangePasswordRequest {
     newPassword: string;
 }
 
-// Mirrors user-service's AddressResponse — a saved shipping address the user can pick at
+// Mirrors user-service's AddressDto — a saved shipping address the user can pick at
 // checkout instead of retyping receiver/address fields every time.
 export interface Address {
     id: string;

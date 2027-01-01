@@ -7,6 +7,7 @@ import {
   getTopProducts,
 } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
+import { intlWrapper, renderHookWithIntl } from "@/test/intl";
 import { useAdminAnalytics } from "./useAdminAnalytics";
 
 jest.mock("@/lib/api", () => ({
@@ -72,11 +73,11 @@ describe("useAdminAnalytics", () => {
     jest.clearAllMocks();
   });
 
-  it("starts loading, then returns the four datasets for the last 7 local days (AC4–AC7)", async () => {
+  it("starts loading, then returns the four datasets for the last 7 local days", async () => {
     mockedGetAccessToken.mockReturnValue("token-123");
     mockAllResolved();
 
-    const { result } = renderHook(() =>
+    const { result } = renderHookWithIntl(() =>
       useAdminAnalytics({ days: 7, source: "simulator", eventType: "LIKE" }),
     );
 
@@ -102,11 +103,11 @@ describe("useAdminAnalytics", () => {
     expect(result.current.error).toBeNull();
   });
 
-  it("makes '90 ngày' exactly 90 days, crossing month boundaries (AC4, AC11)", async () => {
+  it("makes the 90-day range exactly 90 days, crossing month boundaries", async () => {
     mockedGetAccessToken.mockReturnValue("token-123");
     mockAllResolved();
 
-    const { result } = renderHook(() =>
+    const { result } = renderHookWithIntl(() =>
       useAdminAnalytics({ days: 90, source: "real", eventType: "VIEW" }),
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -134,7 +135,7 @@ describe("useAdminAnalytics", () => {
     const { result, rerender } = renderHook(
       (props: { days: number }) =>
         useAdminAnalytics({ days: props.days, source: "real", eventType: "VIEW" }),
-      { initialProps: { days: 7 } },
+      { initialProps: { days: 7 }, wrapper: intlWrapper() },
     );
     rerender({ days: 30 });
     expect(mockedDaily).toHaveBeenCalledTimes(2);
@@ -159,27 +160,31 @@ describe("useAdminAnalytics", () => {
   it("surfaces an ApiError message and no data when a request fails", async () => {
     mockedGetAccessToken.mockReturnValue("token-123");
     mockAllResolved();
-    mockedFunnel.mockRejectedValue(new ApiError("recommendation-service không phản hồi.", 503));
+    mockedFunnel.mockRejectedValue(new ApiError("recommendation-service did not respond.", 503));
 
-    const { result } = renderHook(() =>
+    const { result } = renderHookWithIntl(() =>
       useAdminAnalytics({ days: 30, source: "real", eventType: "VIEW" }),
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    expect(result.current.error).toBe("recommendation-service không phản hồi.");
+    expect(result.current.error).toBe("recommendation-service did not respond.");
     expect(result.current.daily).toBeNull();
     expect(result.current.funnel).toBeNull();
   });
 
-  it("asks to log in again and calls nothing without a token", async () => {
+  it.each([
+    ["en", "Please log in again."],
+    ["vi", "Vui lòng đăng nhập lại."],
+  ] as const)("asks to log in again in %s and calls nothing without a token", async (locale, text) => {
     mockedGetAccessToken.mockReturnValue(null);
 
-    const { result } = renderHook(() =>
-      useAdminAnalytics({ days: 30, source: "real", eventType: "VIEW" }),
+    const { result } = renderHookWithIntl(
+      () => useAdminAnalytics({ days: 30, source: "real", eventType: "VIEW" }),
+      locale,
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    expect(result.current.error).toBe("Vui lòng đăng nhập lại.");
+    expect(result.current.error).toBe(text);
     expect(mockedDaily).not.toHaveBeenCalled();
   });
 });

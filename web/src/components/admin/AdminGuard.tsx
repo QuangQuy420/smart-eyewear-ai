@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getMyProfile } from "@/lib/api";
@@ -14,6 +15,7 @@ export function useAdminProfile(): UserProfile | null {
 }
 
 export function AdminGuard({ children }: { children: ReactNode }) {
+  const t = useTranslations("admin");
   const router = useRouter();
   const pathname = usePathname();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -31,7 +33,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
       try {
         const response = await getMyProfile(token);
         if (!canOpenAdminPath(response.data.permissions, pathname)) {
-          // Signed in but without this page's permission (AC7): go to the first admin page
+          // Signed in but without this page's permission: go to the first admin page
           // the user can open, or the storefront.
           router.replace(defaultAdminPath(response.data.permissions) ?? "/");
           return;
@@ -49,7 +51,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
   }, [pathname, router]);
 
   if (checking) {
-    return <main className="admin-auth-check"><p>Đang kiểm tra quyền quản trị...</p></main>;
+    return <main className="admin-auth-check"><p>{t("shell.checkingAccess")}</p></main>;
   }
 
   // The profile from the previous admin page is still set while the new pathname is being

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import {
     ApiError,
@@ -13,17 +14,15 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { Pagination } from "@/components/common/Pagination";
 import { usePageParam } from "@/hooks/usePageParam";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { getAccessToken } from "@/lib/auth/session";
 import type { Role } from "@/types/user";
 
 const PAGE_SIZE = 20;
 
-// Users admin page (T22, AC2) — list users (email, username, roles) with pagination, and a
-// "manage roles" modal per user that assigns/removes roles via a multi-select, reusing
-// assignRoleToUser/removeRoleFromUser (already implemented) and listRoles to populate the
-// picker. Modeled on admin/products/page.tsx's search+table layout and admin/roles/page.tsx's
-// modal-based edit pattern.
+// Users with their roles, and a modal per user that assigns and removes roles.
 export default function AdminUsersPage() {
+    const t = useTranslations("admin");
     const [users, setUsers] = useState<AdminUser[]>([]);
     const [page, setPage] = usePageParam();
     const [totalPages, setTotalPages] = useState(1);
@@ -45,7 +44,7 @@ export default function AdminUsersPage() {
             const token = getAccessToken();
             if (!token) {
                 if (!cancelled) {
-                    setLoadError("Vui lòng đăng nhập lại.");
+                    setLoadError(t("common.loginRequired"));
                     setIsLoading(false);
                 }
                 return;
@@ -62,7 +61,7 @@ export default function AdminUsersPage() {
                     setLoadError(
                         err instanceof ApiError
                             ? err.message
-                            : "Không thể tải danh sách người dùng.",
+                            : t("users.loadFailed"),
                     );
                 }
             } finally {
@@ -75,7 +74,7 @@ export default function AdminUsersPage() {
         return () => {
             cancelled = true;
         };
-    }, [page]);
+    }, [page, t]);
 
     useEffect(() => {
         let cancelled = false;
@@ -86,13 +85,16 @@ export default function AdminUsersPage() {
             try {
                 // Role picker options: ask for the API max so every role shows up.
                 const response = await listRoles(token, { limit: 100 });
-                if (!cancelled) setRoles(response.data);
+                if (!cancelled) {
+                    setRoles(response.data);
+                    setRolesError(null);
+                }
             } catch (err) {
                 if (!cancelled) {
                     setRolesError(
                         err instanceof ApiError
                             ? err.message
-                            : "Không thể tải danh sách vai trò.",
+                            : t("users.rolesLoadFailed"),
                     );
                 }
             }
@@ -103,26 +105,26 @@ export default function AdminUsersPage() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [t]);
 
     return (
         <>
             <header className="admin-header">
-                <div className="admin-header__title">Quản lý khách hàng</div>
+                <div className="admin-header__title">{t("users.title")}</div>
                 <div className="admin-header__avatar">AD</div>
             </header>
 
             <section className="admin-content">
                 {rolesError && <ErrorState message={rolesError} />}
 
-                {isLoading && <LoadingState label="Đang tải người dùng..." />}
+                {isLoading && <LoadingState label={t("users.loading")} />}
                 {!isLoading && loadError && <ErrorState message={loadError} />}
                 {!isLoading && !loadError && (
                     <div className="admin-table">
                         <div className="admin-table__row admin-table__row--users admin-table__row--head">
-                            <span>Email</span>
-                            <span>Tên đăng nhập</span>
-                            <span>Vai trò</span>
+                            <span>{t("users.email")}</span>
+                            <span>{t("users.username")}</span>
+                            <span>{t("users.roles")}</span>
                             <span></span>
                         </div>
                         {users.map((user) => (
@@ -130,7 +132,7 @@ export default function AdminUsersPage() {
                                 <span>{user.email}</span>
                                 <span>{user.username}</span>
                                 <span>
-                                    {user.roles.length > 0 ? user.roles.join(", ") : "Chưa có vai trò"}
+                                    {user.roles.length > 0 ? user.roles.join(", ") : t("users.noRoles")}
                                 </span>
                                 <div className="admin-table__actions">
                                     <button
@@ -138,13 +140,13 @@ export default function AdminUsersPage() {
                                         className="btn btn--outline btn--small"
                                         onClick={() => setManagingUser(user)}
                                     >
-                                        Quản lý vai trò
+                                        {t("users.manageRoles")}
                                     </button>
                                 </div>
                             </div>
                         ))}
                         {users.length === 0 && (
-                            <div className="admin-table__empty">Chưa có người dùng nào.</div>
+                            <div className="admin-table__empty">{t("users.empty")}</div>
                         )}
                     </div>
                 )}
@@ -179,7 +181,8 @@ interface ManageUserRolesModalProps {
 }
 
 function ManageUserRolesModal({ user, roles, onClose, onChanged }: ManageUserRolesModalProps) {
-    const [submitError, setSubmitError] = useState<string | null>(null);
+    const t = useTranslations("admin");
+    const [submitError, setSubmitError] = useLocalizedState<string | null>(null);
     const [pendingRoleId, setPendingRoleId] = useState<string | null>(null);
 
     const assignedRoleIds = new Set(
@@ -189,7 +192,7 @@ function ManageUserRolesModal({ user, roles, onClose, onChanged }: ManageUserRol
     async function handleToggle(role: Role) {
         const token = getAccessToken();
         if (!token) {
-            setSubmitError("Bạn cần đăng nhập lại để thực hiện thao tác này.");
+            setSubmitError(t("common.loginRequiredForAction"));
             return;
         }
 
@@ -203,7 +206,7 @@ function ManageUserRolesModal({ user, roles, onClose, onChanged }: ManageUserRol
             await onChanged(response.data);
         } catch (err) {
             setSubmitError(
-                err instanceof ApiError ? err.message : "Không thể cập nhật vai trò. Vui lòng thử lại.",
+                err instanceof ApiError ? err.message : t("users.updateFailed"),
             );
         } finally {
             setPendingRoleId(null);
@@ -220,16 +223,16 @@ function ManageUserRolesModal({ user, roles, onClose, onChanged }: ManageUserRol
                 onClick={(event) => event.stopPropagation()}
             >
                 <div className="modal__header">
-                    <h2 id="manage-user-roles-heading">Quản lý vai trò — {user.email}</h2>
-                    <button type="button" className="modal__close" onClick={onClose} aria-label="Đóng">
+                    <h2 id="manage-user-roles-heading">{t("users.manageRolesOf", { email: user.email })}</h2>
+                    <button type="button" className="modal__close" onClick={onClose} aria-label={t("common.close")}>
                         ×
                     </button>
                 </div>
 
-                <section aria-label="Chọn vai trò" className="modal__section">
-                    <p className="modal__section-label">Vai trò</p>
+                <section aria-label={t("users.chooseRoles")} className="modal__section">
+                    <p className="modal__section-label">{t("users.roles")}</p>
                     {roles.length === 0 ? (
-                        <p>Chưa có vai trò nào trong hệ thống.</p>
+                        <p>{t("users.noRolesInSystem")}</p>
                     ) : (
                         <ul className="admin-permission-grid">
                             {roles.map((role) => (
@@ -265,7 +268,7 @@ function ManageUserRolesModal({ user, roles, onClose, onChanged }: ManageUserRol
 
                 <div className="modal__actions">
                     <button type="button" className="btn btn--primary" onClick={onClose}>
-                        Xong
+                        {t("users.done")}
                     </button>
                 </div>
             </div>

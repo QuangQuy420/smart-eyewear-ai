@@ -1,6 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useLabels } from "@/i18n/useLabels";
+import { useLocalizedState } from "@/i18n/useLocalizedState";
 import { ApiError, addCartItem } from "@/lib/api";
 import { dispatchCartChange } from "@/hooks/useCart";
 import { useProduct } from "@/hooks/useProduct";
@@ -8,8 +11,7 @@ import { getAccessToken } from "@/lib/auth/session";
 import { getColorSwatch } from "@/lib/format/color";
 import type { Product } from "@/types/product";
 
-// Matches order-service's CartServiceImpl.MAX_ITEM_QUANTITY (99) — see
-// order-service/src/main/java/com/tttn/orderservice/service/impl/CartServiceImpl.java:36.
+// Same limit as order-service.
 const MAX_ITEM_QUANTITY = 99;
 const MIN_ITEM_QUANTITY = 1;
 
@@ -18,9 +20,6 @@ interface AddToCartModalProps {
   onClose: () => void;
 }
 
-// Shared color/size/quantity picker popup (FR7/T13), reused from ProductCard, ProductDetailPage
-// and TryOnPage — since AddCartItemRequest needs a specific variantId, this is the only place
-// that resolves color+size back to a variant.
 function sizesFor(product: Product, color: string): string[] {
   return [
     ...new Set(
@@ -29,7 +28,13 @@ function sizesFor(product: Product, color: string): string[] {
   ];
 }
 
+// Color/size/quantity picker shared by the product cards, the product page and the try-on page. The
+// cart needs a variantId, and this is the only place that turns color + size back into a variant.
 export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
+  const t = useTranslations("shop.addToCart");
+  const common = useTranslations("common.actions");
+  const productText = useTranslations("shop.product");
+  const labels = useLabels();
   const colors = [...new Set(product.variants.map((variant) => variant.color))];
 
   // A product with only one color (or, once a color is picked, only one size) has nothing to
@@ -45,8 +50,8 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
     return sizes.length === 1 ? sizes[0] : null;
   });
   const [quantity, setQuantity] = useState(MIN_ITEM_QUANTITY);
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useLocalizedState<string | null>(null);
+  const [submitError, setSubmitError] = useLocalizedState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const sizesForColor = selectedColor ? sizesFor(product, selectedColor) : [];
@@ -100,28 +105,28 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
 
   async function handleConfirm() {
     if (!selectedColor || !selectedSize) {
-      setValidationError("Vui lòng chọn màu sắc và kích thước trước khi thêm vào giỏ hàng.");
+      setValidationError(t("chooseFirst"));
       return;
     }
 
     if (!selectedVariant) {
-      setValidationError("Không tìm thấy phiên bản sản phẩm phù hợp. Vui lòng chọn lại.");
+      setValidationError(t("variantNotFound"));
       return;
     }
 
     if (isCheckingStock) {
-      setValidationError("Đang kiểm tra tồn kho, vui lòng đợi trong giây lát.");
+      setValidationError(t("waitForStock"));
       return;
     }
 
     if (isOutOfStock) {
-      setValidationError("Phiên bản này đã hết hàng, vui lòng chọn phiên bản khác.");
+      setValidationError(t("outOfStock"));
       return;
     }
 
     const token = getAccessToken();
     if (!token) {
-      setSubmitError("Bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng.");
+      setSubmitError(t("logInRequired"));
       return;
     }
 
@@ -136,7 +141,7 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
       dispatchCartChange();
       onClose();
     } catch (err) {
-      setSubmitError(err instanceof ApiError ? err.message : "Không thể thêm vào giỏ hàng.");
+      setSubmitError(err instanceof ApiError ? err.message : t("failed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -152,12 +157,12 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
         onClick={(event) => event.stopPropagation()}
       >
         <div className="modal__header">
-          <h2 id="add-to-cart-heading">Thêm vào giỏ hàng</h2>
+          <h2 id="add-to-cart-heading">{t("title")}</h2>
           <button
             type="button"
             className="modal__close"
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label={common("close")}
           >
             ×
           </button>
@@ -165,18 +170,17 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
 
         <p className="modal__product-name">{product.name}</p>
 
-        <section aria-label="Chọn màu sắc" className="modal__section">
-          <p className="modal__section-label">Màu gọng kính</p>
+        <section aria-label={t("chooseColor")} className="modal__section">
+          <p className="modal__section-label">{productText("frameColor")}</p>
           {colors.length === 0 ? (
-            <p>Chưa có phiên bản màu nào.</p>
+            <p>{productText("noColors")}</p>
           ) : (
             <ul className="product-detail__swatches">
               {colors.map((color) => {
-                // AC6/AC13: prefer a real variant's colorHex; fall back to the legacy name->hex
-                // lookup when no variant of this color has one set yet.
+                // Prefer the variant's own colorHex; fall back to the swatch known for the name.
                 const variantOfColor = product.variants.find((variant) => variant.color === color);
-                const legacySwatch = getColorSwatch(color);
-                const hex = variantOfColor?.colorHex ?? legacySwatch.hex;
+                const hex = variantOfColor?.colorHex ?? getColorSwatch(color).hex;
+                const colorName = labels.color(color);
                 const isSelected = color === selectedColor;
                 return (
                   <li key={color} className="swatch-item">
@@ -185,11 +189,11 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
                       className={`swatch swatch--selectable${isSelected ? " swatch--selected" : ""}`}
                       style={{ backgroundColor: hex }}
                       aria-pressed={isSelected}
-                      aria-label={color}
-                      title={color}
+                      aria-label={colorName}
+                      title={colorName}
                       onClick={() => handleSelectColor(color)}
                     />
-                    <span className="swatch-label">{color}</span>
+                    <span className="swatch-label">{colorName}</span>
                   </li>
                 );
               })}
@@ -198,8 +202,8 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
         </section>
 
         {selectedColor && (
-          <section aria-label="Chọn kích thước" className="modal__section">
-            <p className="modal__section-label">Kích thước</p>
+          <section aria-label={t("chooseSize")} className="modal__section">
+            <p className="modal__section-label">{t("size")}</p>
             <ul className="modal__size-list">
               {sizesForColor.map((size) => (
                 <li key={size}>
@@ -217,14 +221,14 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
           </section>
         )}
 
-        <section aria-label="Số lượng" className="modal__section">
-          <p className="modal__section-label">Số lượng</p>
+        <section aria-label={t("quantity")} className="modal__section">
+          <p className="modal__section-label">{t("quantity")}</p>
           <div className="quantity-stepper">
             <button
               type="button"
               onClick={() => handleStepQuantity(-1)}
               disabled={clampedQuantity <= MIN_ITEM_QUANTITY}
-              aria-label="Giảm số lượng"
+              aria-label={t("decrease")}
             >
               −
             </button>
@@ -233,14 +237,14 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
               type="button"
               onClick={() => handleStepQuantity(1)}
               disabled={clampedQuantity >= maxQuantity}
-              aria-label="Tăng số lượng"
+              aria-label={t("increase")}
             >
               +
             </button>
           </div>
 
           {selectedVariant && isCheckingStock && (
-            <p className="modal__stock-note">Đang kiểm tra tồn kho...</p>
+            <p className="modal__stock-note">{t("checkingStock")}</p>
           )}
           {selectedVariant && !isCheckingStock && stockCheckError && (
             <p role="alert" className="error-state">
@@ -252,7 +256,7 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
               role={isOutOfStock ? "alert" : undefined}
               className={isOutOfStock ? "error-state" : "modal__stock-note"}
             >
-              {isOutOfStock ? "Chỉ còn 0 sản phẩm trong kho" : `Còn ${stock} sản phẩm trong kho`}
+              {t("stock", { count: Math.max(stock, 0) })}
             </p>
           )}
         </section>
@@ -275,7 +279,7 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
             onClick={onClose}
             disabled={isSubmitting}
           >
-            Hủy
+            {common("cancel")}
           </button>
           <button
             type="button"
@@ -283,7 +287,7 @@ export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
             onClick={handleConfirm}
             disabled={isSubmitting || Boolean(selectedVariant && (isCheckingStock || isOutOfStock))}
           >
-            {isSubmitting ? "Đang thêm..." : "Thêm vào giỏ hàng"}
+            {isSubmitting ? t("adding") : t("title")}
           </button>
         </div>
       </div>

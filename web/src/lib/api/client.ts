@@ -1,8 +1,9 @@
 // Base HTTP wrapper for all gateway calls. Every function in src/lib/api goes through
 // this module — never fetch a downstream service (product-service, user-service, ...)
-// directly, and never hardcode a URL other than NEXT_PUBLIC_API_BASE_URL. See
-// .claude/refs/coder.md §4.
+// directly, and never hardcode a URL other than NEXT_PUBLIC_API_BASE_URL.
 
+import { getClientLocale } from "@/i18n/client-locale";
+import { getCommonTranslator } from "@/i18n/translate";
 import { expireSession } from "@/lib/auth/session";
 import type { ApiErrorBody, ApiResponse, Paginated } from "@/types/api";
 
@@ -25,10 +26,7 @@ export class ApiError extends Error {
 function getBaseUrl(): string {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!baseUrl) {
-    throw new ApiError(
-      "Chưa cấu hình địa chỉ API. Vui lòng liên hệ quản trị viên.",
-      500,
-    );
+    throw new ApiError(getCommonTranslator()("api.notConfigured"), 500);
   }
   return baseUrl;
 }
@@ -49,8 +47,8 @@ function bearerTokenOf(headers: HeadersInit | undefined): string | null {
   return match ? match[1] : null;
 }
 
-// Turns `ApiError.details` into a field → message map for showing errors next to form fields
-// (AC65). user-service validation errors send an object `{ field: message }`, which is used as
+// Turns `ApiError.details` into a field → message map for showing errors next to form fields.
+// user-service validation errors send an object `{ field: message }`, which is used as
 // is; gateway class-validator errors send a `string[]` (no field names) and anything else yields
 // an empty map, so the form falls back to the general error message.
 export function getFieldErrors(error: unknown): Record<string, string> {
@@ -78,19 +76,21 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       ...options,
       headers: {
         ...(isFormData ? {} : { "Content-Type": "application/json" }),
+        // The backend writes `message` in this language.
+        "Accept-Language": getClientLocale(),
         ...options.headers,
       },
     });
   } catch {
-    throw new ApiError(`Không thể kết nối đến cổng API (${path}).`, 0);
+    throw new ApiError(getCommonTranslator()("api.unreachable", { path }), 0);
   }
 
   if (!response.ok) {
-    // A 401 on a request that sent a token means the token expired or was revoked (AC6).
+    // A 401 on a request that sent a token means the token expired or was revoked.
     const sentToken = response.status === 401 ? bearerTokenOf(options.headers) : null;
     if (sentToken) expireSession(sentToken);
 
-    let message = response.statusText || `Yêu cầu đến ${path} thất bại`;
+    let message = response.statusText || getCommonTranslator()("api.requestFailed", { path });
     let code: string | null = null;
     let details: unknown = null;
     try {
@@ -124,7 +124,7 @@ export async function apiFetchPage<T>(
 ): Promise<Paginated<T>> {
   const body = await apiFetch<ApiResponse<T[]>>(path, options);
   if (!body?.meta) {
-    throw new ApiError(`Phản hồi từ ${path} thiếu thông tin phân trang.`, 500);
+    throw new ApiError(getCommonTranslator()("api.missingPagination", { path }), 500);
   }
   return { data: body.data, meta: body.meta };
 }

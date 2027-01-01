@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { AddToCartModal } from "@/components/cart/AddToCartModal";
@@ -17,20 +18,23 @@ import type { OneEuroParams, SmoothingMode } from "@/lib/vto/oneEuro";
 import { widthFactorFor } from "@/lib/vto/pose";
 
 interface TryOnPageProps {
-  // Omitted for the camera-first landing state (nav's "Thử Kính" tab, no product chosen yet) —
-  // present when arriving from a specific product's "Thử kính AR" button.
+  // Omitted for the camera-first landing state (the "Try on" tab, no product chosen yet) —
+  // present when arriving from a specific product's "AR try-on" button.
   slug?: string;
 }
 
-// Vietnamese hint shown for each non-"tracking" status, mirroring
-// face_shape_service.py's MultipleFacesDetectedError wording style (AC5).
-const STATUS_HINTS: Partial<Record<string, string>> = {
-  "requesting-camera": "Đang yêu cầu quyền truy cập camera...",
-  "loading-model": "Đang tải mô hình nhận diện khuôn mặt...",
-  "no-face": "Không phát hiện khuôn mặt nào. Vui lòng nhìn thẳng vào camera.",
-  "multiple-faces": "Phát hiện nhiều hơn 1 khuôn mặt. Vui lòng chỉ để 1 người trong khung hình.",
-  "turned-away": "Vui lòng quay mặt thẳng vào camera.",
-};
+// Message key of the hint for each status without an error.
+const STATUS_HINTS = {
+  "requesting-camera": "camera.requesting",
+  "loading-model": "faceDetection.loadingModel",
+  "no-face": "faceDetection.noFace",
+  "multiple-faces": "faceDetection.multipleFaces",
+  "turned-away": "faceDetection.turnedAway",
+} as const;
+
+function hasHint(status: string): status is keyof typeof STATUS_HINTS {
+  return status in STATUS_HINTS;
+}
 
 // How many other products to offer in the switcher/picker strip.
 const SWITCHER_LIMIT = 8;
@@ -58,8 +62,10 @@ function parseFilterParam(key: "minCutoff" | "beta", value: string): number | nu
 }
 
 // Thin page component: only wires the product fetch + camera/canvas elements together. All
-// MediaPipe/canvas frame-processing logic lives in useFaceTracking (coder.md §4).
+// MediaPipe/canvas frame-processing logic lives in useFaceTracking.
 export function TryOnPage({ slug }: TryOnPageProps) {
+  const t = useTranslations("shop.tryOn");
+  const shop = useTranslations("shop");
   // `activeSlug` starts at whatever product the user arrived with (null when landing on the
   // tab directly, with no product chosen yet). Picking a frame from the strip below only
   // updates this local state — it never navigates, so the <video>/<canvas> below (and the
@@ -100,11 +106,11 @@ export function TryOnPage({ slug }: TryOnPageProps) {
     videoRef,
     canvasRef,
     overlayImageUrl: thumbnail?.imageUrl ?? null,
-    // Camera-first (Q: "Thử Kính" nav tab): the camera starts right away even with no frame
+    // Camera-first: the camera starts right away even with no frame
     // picked yet — useFaceTracking already no-ops the draw step whenever overlayImageUrl is
     // null, so this just shows a plain live tracking preview until a frame is chosen. It waits
     // for `hasShownCamera`, i.e. until the <video> below is mounted (the loading / error states
-    // above replace it) — otherwise the stream would start with nothing to attach to (AC62).
+    // above replace it) — otherwise the stream would start with nothing to attach to.
     enabled: hasShownCamera,
     smoothing,
     filterParams,
@@ -117,14 +123,14 @@ export function TryOnPage({ slug }: TryOnPageProps) {
     if (parsed === null) return;
     setFilterParams((prev) => ({ ...prev, [key]: parsed }));
   }
-  // Plan 05 (AC6): one TRY_ON once the face has been tracked for 3 s in total with this frame.
+  // One TRY_ON once the face has been tracked for 3 s in total with this frame.
   useTrackTryOn(product?.id ?? null, status === "tracking");
 
   if (!hasShownCamera) {
-    // Only a chosen product (activeSlug set, e.g. arrived via a product's "Thử kính AR"
+    // Only a chosen product (activeSlug set, e.g. arrived via a product's "AR try-on"
     // button) can fail to load — landing on the tab with no product picked at all is not an
     // error state, so it's excluded here rather than blocking the whole camera-first page.
-    if (activeSlug && isLoading && !product) return <LoadingState label="Đang tải sản phẩm..." />;
+    if (activeSlug && isLoading && !product) return <LoadingState label={shop("product.loadingOne")} />;
     if (activeSlug && error && !product) return <ErrorState message={error} />;
   }
 
@@ -135,7 +141,7 @@ export function TryOnPage({ slug }: TryOnPageProps) {
 
   const hint = status === "camera-denied" || status === "unsupported" || status === "error"
     ? errorMessage
-    : STATUS_HINTS[status];
+    : hasHint(status) && shop(STATUS_HINTS[status]);
 
   const switchableProducts = otherProducts.filter((item) => item.slug !== activeSlug);
 
@@ -146,18 +152,16 @@ export function TryOnPage({ slug }: TryOnPageProps) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          Về trang sản phẩm
+          {t("backToProduct")}
         </Link>
       )}
 
-      <p className="face-analysis__eyebrow">Thử kính AR</p>
+      <p className="face-analysis__eyebrow">{t("title")}</p>
       <h1 id="try-on-heading" className="face-analysis__title">
-        {product ? `Thử kính ${product.name}` : "Thử kính AR"}
+        {product ? t("titleFor", { name: product.name }) : t("title")}
       </h1>
       <p className="face-analysis__subtitle">
-        {product
-          ? "Cho phép camera để xem gọng kính này theo dõi khuôn mặt của bạn trực tiếp trên trình duyệt — không có hình ảnh hay video nào được gửi lên máy chủ."
-          : "Cho phép camera, sau đó chọn 1 gọng kính bên dưới để xem gọng kính đó theo dõi khuôn mặt của bạn trực tiếp trên trình duyệt — không có hình ảnh hay video nào được gửi lên máy chủ."}
+        {t(product ? "subtitleFor" : "subtitle")}
       </p>
 
       <div className="face-analysis__card">
@@ -173,7 +177,7 @@ export function TryOnPage({ slug }: TryOnPageProps) {
               <p>Delegate: {stats?.delegate ?? "-"}</p>
               <p>Yaw: {stats ? `${stats.yawDeg.toFixed(1)}°` : "-"}</p>
               <label>
-                Bộ lọc{" "}
+                {t("smoothing")}{" "}
                 <select
                   value={smoothing}
                   onChange={(event) => setSmoothing(event.target.value as SmoothingMode)}
@@ -210,7 +214,7 @@ export function TryOnPage({ slug }: TryOnPageProps) {
                 onClick={() => startBenchmark(BENCHMARK_SECONDS)}
                 disabled={isBenchmarking || !BENCHMARK_READY_STATUSES.has(status)}
               >
-                {isBenchmarking ? "Đang ghi..." : `Ghi benchmark ${BENCHMARK_SECONDS} giây`}
+                {isBenchmarking ? t("recording") : t("record", { seconds: BENCHMARK_SECONDS })}
               </button>
             </div>
           )}
@@ -226,9 +230,8 @@ export function TryOnPage({ slug }: TryOnPageProps) {
               type="button"
               className="btn btn--outline"
               onClick={() => setIsAddToCartOpen(true)}
-              aria-label="Thêm vào giỏ hàng"
             >
-              Thêm vào giỏ hàng
+              {shop("product.addToCart")}
             </button>
           </div>
         )}
@@ -241,7 +244,7 @@ export function TryOnPage({ slug }: TryOnPageProps) {
       {switchableProducts.length > 0 && (
         <div className="face-analysis__card">
           <p className="face-analysis__section-label">
-            {product ? "Thử sản phẩm khác" : "Chọn 1 gọng kính để thử"}
+            {t(product ? "tryOthers" : "chooseFrame")}
           </p>
           {switchError && (
             <p role="status" className="try-on__hint">
@@ -257,7 +260,7 @@ export function TryOnPage({ slug }: TryOnPageProps) {
                   type="button"
                   className="try-on__switcher-item"
                   onClick={() => setActiveSlug(item.slug)}
-                  aria-label={`Thử kính ${item.name}`}
+                  aria-label={t("titleFor", { name: item.name })}
                 >
                   {itemThumbnail ? (
                     <ImageWithFallback
