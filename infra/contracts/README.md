@@ -25,18 +25,19 @@ errors it creates itself (401, 403, 503, 504, ...).
 
 ```jsonc
 // success (single object)
-{ "success": true, "message": "Thành công", "data": <T> }
+{ "success": true, "message": "Success", "data": <T> }
 
 // success (list)
-{ "success": true, "message": "Thành công", "data": [<T>],
+{ "success": true, "message": "Success", "data": [<T>],
   "meta": { "page": 1, "limit": 20, "total": 134, "totalPages": 7 } }
 
 // error
-{ "success": false, "message": "<Vietnamese text>",
+{ "success": false, "message": "<text in the request language>",
   "error": { "code": "<UPPER_SNAKE>", "details": <object|array|null> } }
 ```
 
-- `message` is Vietnamese text for the user. Some endpoints use their own success message.
+- `message` is text for the user, in the language of the request (see below). Some endpoints use
+  their own success message.
 - `meta` is present only on list responses. For lists, `data` is always an array.
 - Generic `error.code` by status, when a service has no more specific code:
 
@@ -77,6 +78,13 @@ On the query string, except `POST /recommend` (in the request body). An invalid 
 - RabbitMQ message bodies (`order-checkout-saga.md`, `product-events.md`, `behavior-events.md`)
   are not wrapped.
 
+## Language (`Accept-Language`, all HTTP services)
+
+`vi` or `vi-*` as the first language tag means Vietnamese; everything else, including no header,
+means English. The gateway normalizes the header to `en` or `vi` and forwards it. `message` and the
+texts in `error.details` follow it; `error.code`, enum values and field names never change. Stored
+notes, event reasons and catalog text: [ADR 0007](../docs/adr/0007-english-and-vietnamese.md).
+
 ## Request id (`X-Request-Id`, all HTTP services)
 
 One id follows a request through every service, so the log lines of one request can be found
@@ -88,18 +96,18 @@ in each container's log.
   (including the 404 / 429 / 4xx it creates itself) and exposes it to the browser through CORS.
   CORS preflight responses and body-parse errors (malformed JSON, payload too large) are the
   exception — they are answered before the request-id middleware runs.
-  `recommendation-service` and `face-processing-service` also echo it on their responses.
+  The FastAPI services also echo it on their responses.
 - **Forwarded downstream.** The gateway sends the id on every HTTP call to a downstream service
   (not on RabbitMQ messages);
-  `recommendation-service` forwards it to `product-service` and `face-processing-service`.
+  `recommendation-service` forwards it to `product-service` and `face-processing-service`, and
+  `order-service` to `product-service`.
 - **Logs.** `api-gateway` prints one access line per request
-  (`METHOD /path STATUS <ms>ms <requestId>`). `recommendation-service` and
-  `face-processing-service` print the id in every application log line
+  (`METHOD /path STATUS <ms>ms <requestId>`). The FastAPI services
+  (`user-service`, `order-service`, `recommendation-service`, `face-processing-service`) print the id in every application log line
   (`<time> <LEVEL> <logger> [<requestId>] <message>`, `[-]` outside a request; uvicorn's own
   lines keep their default format) plus one access line per request on logger `app.access`
   (`METHOD /path STATUS <ms>ms`, path percent-encoded).
-- **Known gap.** A 500 caused by an unhandled exception in the two Python services may come
+- **Known gap.** A 500 caused by an unhandled exception in `recommendation-service` or `face-processing-service` may come
   back **without** the header. The gateway still puts its own `X-Request-Id` on the response to
   the client, and the service's log line for that 500 still carries the id.
-- `product-service`, `order-service` and `user-service` receive the header but do not log or
-  forward it yet. `payment-service` is reached only over RabbitMQ, so it never receives it.
+- `product-service` and `payment-service` receive the header but do not log or forward it yet.

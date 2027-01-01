@@ -7,8 +7,8 @@ recommendation and virtual try-on. It runs **locally only** via Docker Compose.
 
 ## Style & principles
 
-- **Monorepo, split-ready** — one git repo today with 9 sibling service folders (own Dockerfile
-  and CI config each), kept structured so a future polyrepo split is a folder-by-folder extraction,
+- **Monorepo, split-ready** — one git repo today with 8 sibling service folders (own Dockerfile
+  and CI job each), kept structured so a future polyrepo split is a folder-by-folder extraction,
   not a rewrite.
 - **Contracts in `infra/contracts`** — `product-service` publishes an OpenAPI file
   (`product-service.openapi.yaml`); `face-processing-service` and `recommendation-service` have
@@ -29,9 +29,9 @@ recommendation and virtual try-on. It runs **locally only** via Docker Compose.
 | Component | Tech | Store |
 |-----------|------|-------|
 | api-gateway              | NestJS + TypeScript | Redis (permissions cache `perm:{userId}`, TTL 60 s) |
-| user-service             | Spring Boot (Java) + Maven | Postgres `auth_db` |
+| user-service             | Python + FastAPI | Postgres `auth_db` |
 | product-service          | NestJS + TypeScript | Postgres `product_db` + S3/MinIO (product images) |
-| order-service            | Spring Boot (Java) + Maven | Postgres `order_db` + Redis (carts) |
+| order-service            | Python + FastAPI | Postgres `order_db` + Redis (carts) |
 | payment-service          | NestJS + TypeScript | Postgres `payment_db` (driven by RabbitMQ and the SePay webhook) |
 | face-processing-service  | Python + FastAPI + MediaPipe | Postgres `face_processing_db` (photo processed in memory, never stored) |
 | recommendation-service   | Python + FastAPI + XGBoost | Postgres `recommendation_db` (behavior events, impressions) + Redis (catalog cache `rec:catalog:v1`, TTL 300 s) |
@@ -66,7 +66,7 @@ correctness — ADR 0005).
   JWT) or per IP, per route: 5 for register / login / forgot-password / reset-password, 10 for
   face analysis, 60 for `POST /api/events`, 10 for `POST /api/chat`, 100 for everything else;
   `/health` is never limited.
-  Over the limit → 429 `TOO_MANY_REQUESTS` with a Vietnamese message. Details: ADR 0005.
+  Over the limit → 429 `TOO_MANY_REQUESTS`. Details: ADR 0005.
 - **Request id** — every request gets an `X-Request-Id` (kept from the client when valid),
   returned on every routed response (CORS preflights and body-parse errors excepted), forwarded on every downstream HTTP call and printed in the access
   log. recommendation-service and face-processing-service print the same id in their logs
@@ -111,9 +111,11 @@ browser → api-gateway → order-service             (cancel a paid order → r
 
 ## Cross-cutting decisions
 
-- **Languages** — NestJS + TypeScript (`api-gateway`, `product-service`, `payment-service`),
-  Spring Boot + Java (`user-service`, `order-service`), Python + FastAPI (`face-processing-service`,
-  `recommendation-service`), Next.js (`web`).
+- **Stacks** — NestJS + TypeScript (`api-gateway`, `product-service`, `payment-service`),
+  Python + FastAPI (`user-service`, `order-service`, `face-processing-service`,
+  `recommendation-service`), Next.js (`web`) — [ADR 0008](adr/0008-two-backend-stacks.md).
+- **Languages of the product** — English (default) and Vietnamese, chosen with `Accept-Language` —
+  [ADR 0007](adr/0007-english-and-vietnamese.md).
 - **JWT** — `user-service` issues the token; the gateway verifies it at the edge with the shared
   `JWT_SECRET` and forwards `X-User-Id` to internal services. Internal-only endpoints are
   protected with `X-Internal-Key`.
@@ -134,7 +136,7 @@ browser → api-gateway → order-service             (cancel a paid order → r
 ## Layered design (per backend service)
 
 `routes (controller) → services (business) → repositories (data access) → db`, wired with
-dependency injection. See the root `README.md` for the full diagram and SOLID notes.
+dependency injection. See [`system-guide.md`](system-guide.md#code-structure) for the full diagram and notes.
 
 ## Known local-only constraints
 
@@ -144,14 +146,3 @@ dependency injection. See the root `README.md` for the full diagram and SOLID no
   pin a known-good base image / use `platform: linux/amd64` if needed.
 - **Guests share a rate-limit bucket** — inside Docker all host browsers reach the gateway from
   the same bridge IP, so anonymous callers share one bucket per route (ADR 0005).
-
-## Known issues
-
-- **user-service config drift (owned by the teammate, not fixed here).**
-  In Docker the service is consistent: `UserServiceApplication.applyEnvOverrides()` maps `PORT`,
-  `DATABASE_URL`, `JWT_SECRET`, `INTERNAL_API_KEY` and `JWT_EXPIRES_IN` onto the Spring
-  properties before Spring starts, so with `user-service/.env` (`PORT=3001`, `auth_db`) it listens
-  on 3001 and uses `auth_db`, matching the compose healthcheck (`${PORT:-3001}`) and the gateway's
-  `USER_SERVICE_URL=http://user-service:3001`. The leftover drift: the `Dockerfile` still says
-  `EXPOSE 8081`, and the non-Docker defaults in `application.yml` are port `8081` and
-  `jdbc:postgresql://localhost:5433/user_service` (used only when those env vars are not set).

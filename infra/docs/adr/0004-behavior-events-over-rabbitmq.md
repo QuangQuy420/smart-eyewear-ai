@@ -6,8 +6,8 @@ Accepted
 
 ## Context
 
-The second AI feature (personalized recommendations, "AI 2" in
-`.planning/2026-09-29-00-thesis-roadmap.md`) learns from **implicit feedback**: what a user views,
+The second AI feature (personalized recommendations, "AI 2")
+learns from **implicit feedback**: what a user views,
 tries on, likes, adds to the cart and buys. Today `recommendation-service` has no database, does
 not listen to RabbitMQ and does not know who the user is — it only maps a face shape to frame
 shapes.
@@ -29,7 +29,7 @@ Requirements:
 ## Decision
 
 1. **Topic exchange `behavior-events`** (durable). Routing key `behavior.<eventType lowercase>`,
-   JSON camelCase payload, as specified in `infra/contracts/behavior-events.md` (roadmap C3).
+   JSON camelCase payload, as specified in `infra/contracts/behavior-events.md`.
    Producers only assert the exchange; they do not know the consumer.
 2. **Quorum queue + DLX in the consumer.** `recommendation-service` declares
    `recommendation-service.behavior-events` (quorum, `x-delivery-limit=10`,
@@ -60,7 +60,7 @@ Requirements:
   dead-letter handling or delivery limit, persistence depends on the Redis config, and it would be
   a second messaging technology next to RabbitMQ with its own client code in every stack.
 - **Kafka.** Built for high-volume event streams and replay, but it adds a heavy broker
-  (plus KRaft/ZooKeeper setup) to a single-machine stack for a data volume a thesis project will
+  (plus KRaft/ZooKeeper setup) to a single-machine stack for a data volume this project will
   never reach. RabbitMQ already covers the needed features.
 
 ## Consequences
@@ -78,4 +78,4 @@ Requirements:
   arguments later means deleting the queue first (`PRECONDITION_FAILED` otherwise).
 - **No retention policy yet.** Events are kept forever; cleanup of old rows is future work.
 - `productId` is not checked against `product-service` (no cross-database FK); filtering unknown
-  products is left to the dataset builder (plan 09).
+  products is left to the dataset builder.

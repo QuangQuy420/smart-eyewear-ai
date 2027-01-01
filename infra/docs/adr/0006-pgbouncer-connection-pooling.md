@@ -4,6 +4,11 @@
 
 Accepted
 
+**Update.** `user-service` and `order-service` moved to FastAPI ([ADR 0008](0008-two-backend-stacks.md)).
+Like the other Python services they use SQLAlchemy with asyncpg and Alembic, with at most 15
+connections each (5 + 10 overflow and 10 + 5 overflow). The sizing below still fits, and the remarks
+about JDBC, Hikari and Flyway no longer apply.
+
 ## Context
 
 Six services keep their data in one Postgres server, one database each (database-per-service,

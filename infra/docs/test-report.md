@@ -1,5 +1,8 @@
 # System test report
 
+This report describes the version in which `user-service` and `order-service` still ran on Java
+([ADR 0008](adr/0008-two-backend-stacks.md)); the current tests are listed in the README of each folder.
+
 Minimal system test of the Smart Eyewear stack: end-to-end (E2E) tests through the browser,
 a reliability/failure test with RabbitMQ stopped, and a load test of the two AI services.
 Every number below comes from real runs on **2026-11-28** (one run per test; the recommendations
@@ -43,9 +46,9 @@ Result: **6 / 6 passed**, 0 failed, 0 skipped, 0 flaky.
 | # | Project | Test | Steps | Result | Duration |
 |---|---|---|---|---|---|
 | 0 | setup | register and log in a new customer | Register in the UI → login → save session | passed | 2.1 s |
-| 1 | chromium | customer buys a product, the saga confirms the order, then reviews it | Product page → add to cart (dialog: color, size) → cart → checkout (new address, CARD) → reload until "Đã xác nhận" → 5-star review → home shows "Dành cho bạn" | passed | 5.6 s |
+| 1 | chromium | customer buys a product, the saga confirms the order, then reviews it | Product page → add to cart (dialog: color, size) → cart → checkout (new address, CARD) → reload until "Confirmed" → 5-star review → home shows "For you" | passed | 5.6 s |
 | 2 | chromium | face analysis leads to recommendations and a working virtual try-on | Upload face photo → face shape + confidence → recommended frames → try-on `?debug=1` with fake camera → real `POST /api/events` with `"TRY_ON"` → debug panel FPS > 0 | passed | 20.6 s |
-| 3 | chromium | admin sees the AI models and the behavior analytics | Admin login → `/admin/ai-models` (2 cards with "Phiên bản") → `/admin/analytics` (3 chart sections, no error) | passed | 1.8 s |
+| 3 | chromium | admin sees the AI models and the behavior analytics | Admin login → `/admin/ai-models` (2 cards with "Version") → `/admin/analytics` (3 chart sections, no error) | passed | 1.8 s |
 | 4 | resilience | the same Idempotency-Key sent twice creates only one order | 2 concurrent checkouts with one key → same `orderId`; 3rd call → `Idempotent-Replayed: true`, same `orderId` → `CONFIRMED` | passed | 2.3 s |
 | 5 | resilience | checkout still works while RabbitMQ is down and the saga resumes afterwards | `docker compose stop rabbitmq` → checkout 201 → `PENDING` after 5 s → `start rabbitmq` → `CONFIRMED` | passed | 28.1 s |
 

@@ -2,8 +2,10 @@
 
 Product recommendations for a face shape and/or a user. Reached through `api-gateway`
 (`/api/recommendations*`); the service has no published port. Every body uses the shared
-response envelope (see `README.md`). Hybrid ranking added in
-`.planning/2026-09-29-11-hybrid-recommendation-serving.md` (plan 11).
+response envelope (see `README.md`).
+
+Messages below are the English ones: `message` and the texts in `error.details` follow
+`Accept-Language` (see "Language" in `README.md`); clients decide on `error.code`, never on the text.
 
 ## Ranking
 
@@ -11,14 +13,14 @@ response envelope (see `README.md`). Hybrid ranking added in
 finalScore = α · preferenceScore + β · faceFitScore        (all three in [0, 1])
 ```
 
-- `preferenceScore` — personal preference from the XGBoost ranker (plan 10), on the
-  `PREFERENCE_NORM` scale (plan 12):
+- `preferenceScore` — personal preference from the XGBoost ranker, on the
+  `PREFERENCE_NORM` scale:
   - `rank` (default) — the rank of the model score among the scored candidates, scaled to
     [0, 1] (top = 1.0, ties share the average rank). Relative to the candidate list, NOT a
     calibrated probability.
   - `none` — the calibrated model score in (0, 1) as is (median ≈ 0.01).
   User with no behavior yet (cold start) or legacy mode → rank-normalized product popularity
-  instead, in both modes (unchanged).
+  instead, in both modes.
 - `faceFitScore` — `Σ_s p(s) · M[s][frameShape]`: the face-shape probabilities `p(s)` of the
   user's analysis (one-hot of `faceShape` when the analysis has no `probabilities`) times the
   face-shape → frame-shape table (`face_shape_mapping.py`, 0–10 ÷ 10).
@@ -33,8 +35,6 @@ finalScore = α · preferenceScore + β · faceFitScore        (all three in [0,
 
 ## `RecommendedProductDto` (each item of `POST /recommend` and `for-you`)
 
-Plan 11 added the three score fields and `reasons`; the legacy `score` field was removed later.
-
 ```jsonc
 {
   "id": "uuid", "sku": "…", "name": "…", "slug": "…",
@@ -44,17 +44,17 @@ Plan 11 added the three score fields and `reasons`; the legacy `score` field was
   "images": [ { "id": "uuid", "variantId": "uuid|null", "imageUrl": "…",
                 "isThumbnail": true, "sortOrder": 0, "kind": "GALLERY" } ],
   "faceShapes": ["OVAL"],
-  // hybrid ranking scores (plan 11); the old `score` field (= finalScore) was removed
+  // hybrid ranking scores
   "preferenceScore": 0.64,    // [0, 1]
   "faceFitScore": 0.82,       // [0, 1]
   "finalScore": 0.71,         // α·preferenceScore + β·faceFitScore
-  "reasons": ["Hợp dáng mặt Oval", "Giống kiểu gọng bạn hay xem"]  // Vietnamese, at most 2
+  "reasons": ["Suits oval faces", "Similar to frames you often view"]  // request language, at most 2
 }
 ```
 
-`reasons` values (in priority order, at most 2 per item): `"Hợp dáng mặt {X}"`,
-`"Giống kiểu gọng bạn hay xem"`, `"Thương hiệu bạn yêu thích"`, `"Trong khoảng giá bạn quan tâm"`,
-`"Được nhiều người mua"`. May be empty.
+`reasons` values (in priority order, at most 2 per item), in the request language; the English
+texts are `"Suits {face shape} faces"`, `"Similar to frames you often view"`,
+`"From a brand you like"`, `"In your price range"`, `"Popular with other customers"`. May be empty.
 
 ## `POST /recommend`
 
@@ -64,21 +64,21 @@ the gateway forwards `X-User-Id`; without a token (or with an invalid one) the c
 | | |
 |---|---|
 | Header | `X-User-Id: <uuid>` — optional. Present and valid → personalized `preferenceScore`; invalid uuid → treated as anonymous |
-| Body | `{ faceShape, genderTarget?, minPrice?, maxPrice?, page = 1, limit = 20 (1..100) }` (unchanged) |
+| Body | `{ faceShape, genderTarget?, minPrice?, maxPrice?, page = 1, limit = 20 (1..100) }` |
 
-- All products of the catalog are scored, also those not tagged with `faceShape` (before plan
-  11 only tagged products were returned). `faceShape` is used one-hot for `faceFitScore`
+- All products of the catalog are scored, also those not tagged with `faceShape`.
+  `faceShape` is used one-hot for `faceFitScore`
   (β always applies here).
 - No purchase exclusion, no diversity cap, no impression log.
-- Response unchanged in shape: list envelope with `meta` (`page`, `limit`, `total`,
+- Response: list envelope with `meta` (`page`, `limit`, `total`,
   `totalPages`), `data` = `RecommendedProductDto[]` sorted by `finalScore`.
 - **503** `SERVICE_UNAVAILABLE` / **504** `GATEWAY_TIMEOUT` — product-service unavailable / timed
-  out (unchanged). If the recommendation DB is down, the call still answers, ranked by
+  out. If the recommendation DB is down, the call still answers, ranked by
   `faceFitScore` only (no popularity, no personalization).
 
 ## `GET /recommendations/for-you`
 
-Personal list for a logged-in user ("Dành cho bạn"). Gateway: `GET /api/recommendations/for-you`
+Personal list for a logged-in user ("For you"). Gateway: `GET /api/recommendations/for-you`
 — **JWT required** (`JwtGuard`); no / invalid token → **401** `UNAUTHORIZED` from the gateway. The
 gateway forwards the query string and sets `X-User-Id` from the token.
 
@@ -99,7 +99,7 @@ gateway forwards the query string and sets `X-User-Id` from the token.
 **200** — single-object envelope (no `meta`):
 
 ```jsonc
-{ "success": true, "message": "Thành công",
+{ "success": true, "message": "Success",
   "data": {
     "items": [ /* RecommendedProductDto, sorted after the diversity re-rank */ ],
     "faceShape": "OVAL",                    // face shape of the analysis used; null when none
@@ -122,20 +122,19 @@ gateway forwards the query string and sets `X-User-Id` from the token.
 AI eyewear consultant (Gemini API). Gateway: `POST /api/chat` — public, **optional** JWT
 (`OptionalJwtGuard`), rate tier `chat` (`RATE_LIMIT_CHAT`, default 10 per 60 s; guests behind
 Docker share one bucket), 30 s gateway timeout. No user data is used; nothing is stored (the web
-sends the recent history on every call). Added in
-`.planning/2026-12-20-teacher-feedback-chat-logo-header-footer.md`.
+sends the recent history on every call).
 
 ```jsonc
 // request
 { "messages": [                       // 1..20 items, oldest first
     { "role": "user",                 // "user" | "assistant"
-      "content": "Mình mặt tròn, muốn gọng dưới 1 triệu" }   // 1..1000 chars
+      "content": "I have a round face and want a frame under 1 million VND" }   // 1..1000 chars
   ] }                                 // the LAST item must have role "user"
 
 // 200
-{ "success": true, "message": "Thành công",
+{ "success": true, "message": "Success",
   "data": {
-    "reply": "…",                     // Vietnamese, plain text
+    "reply": "…",                     // plain text, language: see below
     "products": [                     // 0..CHAT_MAX_PRODUCTS (4) catalog products, the model's order
       { "id": "uuid", "sku": "…", "name": "…", "slug": "…",
         "frameShape": "ROUND|SQUARE|OVAL|CAT_EYE|AVIATOR|RECTANGLE|WAYFARER|RIMLESS",
@@ -149,9 +148,10 @@ sends the recent history on every call). Added in
 `ChatProductDto` = the card fields of `RecommendedProductDto` (no scores, `reasons`,
 `faceShapes`). The prompt lists the first `CHAT_CATALOG_MAX_PRODUCTS` (200) products of the
 cached catalog; the model must answer JSON `{"reply", "productIds"}`, and ids not in that list
-are dropped (duplicates too) before the response is built.
+are dropped (duplicates too) before the response is built. `reply` is in the language of the
+customer's last message; when that is unclear (e.g. only a number), in the request language.
 
-Errors (standard error envelope, Vietnamese `message`):
+Errors (standard error envelope):
 
 | Status | `error.code` | When |
 |---|---|---|
@@ -163,24 +163,23 @@ Errors (standard error envelope, Vietnamese `message`):
 
 ## Admin endpoints (`/admin/*`)
 
-Admin views (`.planning/2026-09-29-15-admin-ai-analytics.md`, plan 15) and the model versions of
-the "Model AI" page (`.planning/2026-11-30-admin-ai-model-versions.md`). Gateway:
+Admin views and the model versions of the "Model AI" page. Gateway:
 `/api/admin/ai/preference-model`, `/api/admin/ai/preference-models*` and
 `/api/admin/analytics/{events/daily,funnel,top-products}` (JWT + `order:manage`, see
 `api-gateway/README.md`).
 
 | | |
 |---|---|
-| Header | `X-Internal-Key: <INTERNAL_API_KEY>` — every route; missing / wrong / empty in the service → **403** `FORBIDDEN` `"Không có quyền truy cập nội bộ"` |
+| Header | `X-Internal-Key: <INTERNAL_API_KEY>` — every route; missing / wrong / empty in the service → **403** `FORBIDDEN` `"You do not have internal access."` |
 | Query `from`, `to` | `YYYY-MM-DD`, both inclusive, calendar days in **`Asia/Ho_Chi_Minh`**. Default `to` = today there, `from` = `to` − 29 days (30 days). Rows match `start of from ≤ occurred_at < start of (to + 1 day)` in that zone |
 | Query `source` | `real` (default: every source except `simulator`) \| `simulator` \| `all` |
 
 - Analytics cover only the 5 funnel types `VIEW`, `TRY_ON`, `LIKE`, `ADD_TO_CART`, `PURCHASE`
   (`UNLIKE` is left out).
-- **400** `BAD_REQUEST` — `from > to` → `"Ngày bắt đầu phải trước hoặc bằng ngày kết thúc"`;
-  range longer than 90 days → `"Khoảng thời gian tối đa là 90 ngày"`; an extreme date whose
+- **400** `BAD_REQUEST` — `from > to` → `"The start date must be on or before the end date."`;
+  range longer than 90 days → `"The date range can be at most 90 days."`; an extreme date whose
   window cannot be computed (e.g. `to=9999-12-31`, `from=0001-01-01`) →
-  `"Khoảng thời gian không hợp lệ"`.
+  `"The date range is not valid."`.
 - **400** `VALIDATION_FAILED` — malformed date, unknown `source` / `eventType` (`UNLIKE`
   included), `limit` out of range.
 - Day buckets here are Vietnam days; `GET /internal/stats/events` stays on **UTC** days, so its
@@ -223,14 +222,14 @@ is read):
 
 | Case | Status | `message` |
 |---|---|---|
-| `version` does not match `^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$` | 400 `BAD_REQUEST` | `Tên phiên bản không hợp lệ` |
-| `name` does not match `^[a-z0-9_]+\.png$` | 400 `BAD_REQUEST` | `Tên tệp không hợp lệ` |
-| version folder (or its card) not found | 404 `NOT_FOUND` | `Không tìm thấy phiên bản mô hình` |
-| file not in that version's `report/` | 404 `NOT_FOUND` | `Không tìm thấy tệp báo cáo` |
-| file larger than 1 MB | 400 `BAD_REQUEST` | `Tệp báo cáo quá lớn` |
-| candidate fails the load checks (PUT) | 400 `BAD_REQUEST` | `Không thể nạp phiên bản này: <lý do>` — `<lý do>` is one of `thiếu tệp mô hình`, `không đọc được model card`, `lược đồ đặc trưng không khớp`, `model card thiếu thông tin bắt buộc`, `không nạp được tệp mô hình` (never a path; the full error is logged as a WARNING) |
-| `X-User-Id` missing / not a UUID (PUT) | 400 `BAD_REQUEST` | `Thiếu header bắt buộc 'X-User-Id'.` / `Header 'X-User-Id' phải là UUID hợp lệ.` |
-| PUT body without a string `version` | 400 `VALIDATION_FAILED` | `Dữ liệu không hợp lệ.` |
+| `version` does not match `^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$` | 400 `BAD_REQUEST` | `The version name is not valid.` |
+| `name` does not match `^[a-z0-9_]+\.png$` | 400 `BAD_REQUEST` | `The file name is not valid.` |
+| version folder (or its card) not found | 404 `NOT_FOUND` | `The model version was not found.` |
+| file not in that version's `report/` | 404 `NOT_FOUND` | `The report file was not found.` |
+| file larger than 1 MB | 400 `BAD_REQUEST` | `The report file is too large.` |
+| candidate fails the load checks (PUT) | 400 `BAD_REQUEST` | `Cannot load this version: <reason>.` — `<reason>` is one of `a model file is missing`, `the model card cannot be read`, `the feature schema does not match`, `the model card lacks required information`, `the model file cannot be loaded` (never a path; the full error is logged as a WARNING) |
+| `X-User-Id` missing / not a UUID (PUT) | 400 `BAD_REQUEST` | `The 'X-User-Id' header is required.` / `The 'X-User-Id' header must be a valid UUID.` |
+| PUT body without a string `version` | 400 `VALIDATION_FAILED` | `The data is not valid.` |
 
 ### `GET /admin/models`
 
@@ -343,7 +342,8 @@ One entry per day of the range, ascending; every day has all 5 keys (0 when no e
 | Gemini API (external, Google) | `POST {GEMINI_BASE_URL}/models/{GEMINI_MODEL}:generateContent` (`x-goog-api-key` header, JSON output) | `POST /chat` reply + product ids |
 
 Every outgoing call to the internal services carries the incoming `X-Request-Id` (see
-`README.md`). The Gemini call is external: it carries **no** `X-Request-Id` and no user id /
+`README.md`) and `Accept-Language: en`, because their
+messages never reach the user. The Gemini call is external: it carries **no** `X-Request-Id` and no user id /
 profile data — only the system instruction (with the catalog table) and the chat text.
 
 ## Inputs (RabbitMQ)

@@ -82,7 +82,7 @@ only slower); permissions TTL ≤ 60 s; catalog TTL ≤ 300 s; one gateway insta
    | `GET /health` | not limited (`@SkipThrottle()`, Docker healthcheck) | — |
 
    Over the limit → **429** with the usual error envelope, `error.code = TOO_MANY_REQUESTS` and
-   the message "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút". Counters are kept per route.
+   a message that asks the user to slow down. Counters are kept per route.
    - **Storage (Q1): in memory** (the throttler's default). There is one gateway instance, so
      counters in RAM are exact. Running several gateway instances would need shared counters —
      switch to a Redis throttler storage then.

@@ -2,9 +2,7 @@
 
 User behavior events (view, try-on, like, add to cart, purchase) published on the
 `behavior-events` exchange. The only consumer is `recommendation-service`, which stores each
-event once in `recommendation_db.interactions` as implicit feedback for the recommendation model
-(see `.planning/2026-09-29-04-behavior-event-store.md` and roadmap C3/C4 in
-`.planning/2026-09-29-00-thesis-roadmap.md`). The decision is recorded in
+event once in `recommendation_db.interactions` as implicit feedback for the recommendation model. The decision is recorded in
 `infra/docs/adr/0004-behavior-events-over-rabbitmq.md`.
 
 This is a separate exchange from `product-events` (`infra/contracts/product-events.md`) and the
@@ -29,9 +27,9 @@ Routing key = `behavior.<eventType lowercase>`.
 | `behavior.try_on` | `TRY_ON` | `api-gateway` (`web`) | Webcam try-on: face tracked ≥ 3 s in total with one frame (`useTrackTryOn`); or photo try-on of a frame on the face-analysis page. Web → `POST /api/events`. | random uuid v4 (browser) |
 | `behavior.like` | `LIKE` | `product-service` | `WishlistService.add` actually inserted a row (adding an existing item sends nothing). | random uuid v4 |
 | `behavior.unlike` | `UNLIKE` | `product-service` | `WishlistService.remove` actually deleted a row. | random uuid v4 |
-| `behavior.add_to_cart` | `ADD_TO_CART` | `order-service` | `CartServiceImpl.addItem` succeeded (after the cart is saved; validation / out-of-stock failures send nothing). Sent directly with `RabbitTemplate`, best effort. | random uuid v4 |
-| `behavior.purchase` | `PURCHASE` | `order-service` | `OrderSagaEventListener` moves the order to `CONFIRMED` on `payment.completed` — one event per order item, written to the transactional outbox. | deterministic uuid v3: `UUID.nameUUIDFromBytes("purchase:<orderId>:<variantId>")` |
-| any of the above | any | `simulator` | Synthetic behavior data (plan 09), published the same way. | random uuid v4 |
+| `behavior.add_to_cart` | `ADD_TO_CART` | `order-service` | `CartService.add_item` succeeded (after the cart is saved; validation / out-of-stock failures send nothing). Sent directly, best effort. | random uuid v4 |
+| `behavior.purchase` | `PURCHASE` | `order-service` | `SagaReplyHandler` moves the order to `CONFIRMED` on `payment.completed` — one event per order item, written to the transactional outbox. | deterministic uuid v3: MD5 of `purchase:<orderId>:<variantId>`, without a namespace |
+| any of the above | any | `simulator` | Synthetic behavior data, published the same way. | random uuid v4 |
 
 - `source="web"` means the event came from the browser but was **published by `api-gateway`** on
   its behalf. The browser never talks to RabbitMQ.
@@ -44,7 +42,6 @@ Routing key = `behavior.<eventType lowercase>`.
   `eventId`, so de-duplication relies on the payload `eventId` (deterministic per order + variant).
   A row still unsent after 20 attempts becomes `FAILED` (the event is lost) and a WARN
   `OUTBOX_FAILED` saga log is written on the order.
-- Producers are implemented in `.planning/2026-09-29-05-behavior-event-producers.md` (plan 05).
 
 ## Payload
 
@@ -93,7 +90,7 @@ kept as sent, even if it is in the future or very old.
   duplicate is still acked.
 - Producers set the AMQP `messageId` to `eventId`, except `PURCHASE` (outbox row id, see above).
 - Most producers use a random uuid v4 per event. `PURCHASE` uses a **deterministic** id derived
-  from the order and the item (plan 05), so a redelivered `payment.completed` publishes the same
+  from the order and the item, so a redelivered `payment.completed` publishes the same
   `eventId` again and is de-duplicated here.
 
 ## Delivery guarantees
@@ -127,7 +124,7 @@ kept as sent, even if it is in the future or very old.
 
 ## Implicit-feedback weights
 
-How the stored events are used for training (roadmap C4, plans 09 and 10):
+How the stored events are used for training (see `ml/recommendation`):
 
 | event | weight w | graded label |
 |---|---|---|

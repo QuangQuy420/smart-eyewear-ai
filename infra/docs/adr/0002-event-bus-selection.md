@@ -42,7 +42,7 @@ Three candidates were considered:
   It needs more memory/CPU and more operational surface than this project needs: partitions and
   consumer-group rebalancing to reason about, and either a Zookeeper ensemble or a KRaft
   controller node to run alongside the brokers, even in a single-node "dev" setup. That is
-  meaningfully heavier than one lightweight container for a graduation project with moderate,
+  meaningfully heavier than one lightweight container for a project with moderate,
   non-streaming traffic.
 - **NATS** (core NATS) — very lightweight and simple to run as a single container. Its default
   delivery is at-most-once/fire-and-forget; reliable, persistent delivery needs JetStream, which

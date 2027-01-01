@@ -3,24 +3,21 @@ info:
   title: product-service
   description: >
     Catalog service — brands, categories, products, variants, images.
-    Code-first contract (see infra/docs/adr/0001-contract-sharing-mechanism.md and the
-    Sprint 1 plan's Q7): written from the real NestJS implementation in
-    `product-service/src`, not the other way around. Documents GET/POST/PATCH/DELETE
-    /products, POST /products/:id/images, full CRUD for /categories and /brands, and GET /health
-    (admin product management pass, see .planning/2026-07-11-admin-product-management.md).
+    Code-first contract (see infra/docs/adr/0001-contract-sharing-mechanism.md): written from the
+    real NestJS implementation in `product-service/src`, not the other way around. Documents GET/POST/PATCH/DELETE
+    /products, POST /products/:id/images, full CRUD for /categories and /brands, and GET /health.
     Face shapes are stored as a product enum array; variant stock is stored on the variant.
     0.3.0 adds material type, frame measurements (mm), image `kind` (TRY_ON) and the
-    brandIds/materialType/color/sort list filters (.planning/2026-09-29-01-catalog-enrichment-seed.md).
-    0.4.0 wraps every response in the shared envelope (see infra/contracts/README.md,
-    .planning/2026-09-29-17-unified-response-pagination-cart-sync.md): success bodies are
+    brandIds/materialType/color/sort list filters.
+    0.4.0 wraps every response in the shared envelope (see infra/contracts/README.md): success bodies are
     `{success: true, message, data}` (lists add `meta`), every error body is `ErrorResponse`
     (`{success: false, message, error: {code, details}}`). `GET /health` and 204 responses are
     not wrapped. `/categories` and `/brands` are now paginated like `/products`.
     0.5.0 adds the wishlist (`/wishlist`), product reviews (`/products/{id}/reviews`) and
     review moderation (`/admin/reviews`), `avgRating`/`reviewCount` on products and the
-    `rating` sort (.planning/2026-09-29-02-wishlist-and-reviews.md). The caller's identity comes
+    `rating` sort. The caller's identity comes
     from the `X-User-Id`/`X-User-Name` headers set by api-gateway after its JWT check.
-    0.6.0 (.planning/2026-11-11-review-findings-bugfix-all-services.md): non-PUBLISHED products
+    0.6.0: non-PUBLISHED products
     are hidden from the public detail / review reads unless `includeAllStatuses=true` (404
     otherwise); `includeAllStatuses` only accepts the strings `true` / `false`; api-gateway
     forwards `status` / `includeAllStatuses` only for callers holding `product:manage`.
@@ -28,7 +25,11 @@ info:
     the new AVAILABLE stock (`quantity = stock + reservedQuantity`); a duplicate color/size is
     409 (was 400) and deleting a variant with RESERVED stock is 409. Update bodies reject `null`
     on NOT NULL fields (400); prices are capped at 99,999,999.99 and stock at 1,000,000.
-  version: "0.6.0"
+    0.7.0: every endpoint reads `Accept-Language`. When its first tag is `vi` (or `vi-*`), `message`
+    and the texts in `error.details` are Vietnamese; in every other case they are English. Nothing
+    else depends on the language: products always return `description` (English) and
+    `descriptionVi` (Vietnamese or null) together.
+  version: "0.7.0"
 servers:
   - url: http://localhost:3002
     description: product-service, direct (local dev only)
@@ -103,7 +104,7 @@ paths:
           in: query
           description: >
             Matches products having at least one variant of this color (case-insensitive,
-            exact name, e.g. `Đen`).
+            exact name, e.g. `Black`).
           schema:
             type: string
         - name: frameShape
@@ -130,7 +131,7 @@ paths:
         - name: includeAllStatuses
           in: query
           description: >
-            Admin-only escape hatch (AC1): when `true` and `status` is not given, skips
+            Admin-only escape hatch: when `true` and `status` is not given, skips
             the default `status = PUBLISHED` filter and returns products in any status.
             Ignored if `status` is set. Public storefront behavior (default-to-PUBLISHED)
             is unchanged when this is omitted. Only the strings `true` / `false` are
@@ -826,7 +827,7 @@ paths:
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "403":
-          description: Bạn cần mua sản phẩm này trước khi đánh giá
+          description: Buy this product before you review it
           content:
             application/json:
               schema:
@@ -838,14 +839,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Bạn đã đánh giá sản phẩm này
+          description: You have already reviewed this product
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: >
-            Không thể xác minh lịch sử mua hàng, vui lòng thử lại sau (order-service down or
+            Cannot check your purchase history. Try again later. (order-service down or
             timed out; code `SERVICE_UNAVAILABLE`). No review is created.
           content:
             application/json:
@@ -900,7 +901,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Bạn chưa đánh giá sản phẩm này
+          description: You have not reviewed this product yet
           content:
             application/json:
               schema:
@@ -924,7 +925,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Bạn chưa đánh giá sản phẩm này
+          description: You have not reviewed this product yet
           content:
             application/json:
               schema:
@@ -1006,8 +1007,8 @@ components:
           enum: [false]
         message:
           type: string
-          description: Vietnamese text for the user.
-          example: Không tìm thấy sản phẩm 5f1c2d3e-0000-0000-0000-000000000001
+          description: Text for the user, in the language of `Accept-Language`.
+          example: Product 5f1c2d3e-0000-0000-0000-000000000001 was not found
         error:
           type: object
           properties:
@@ -1035,7 +1036,7 @@ components:
           enum: [true]
         message:
           type: string
-          example: Thành công
+          example: Success
       required: [success, message]
 
     PageMeta:
@@ -1084,7 +1085,7 @@ components:
     FaceShape:
       type: string
       description: >
-        Which face shapes a product suits (FR7).
+        Which face shapes a product suits.
       enum: [ROUND, SQUARE, OVAL, HEART, DIAMOND, OBLONG]
 
     BrandSummary:
@@ -1257,10 +1258,14 @@ components:
         description:
           type: string
           nullable: true
+        descriptionVi:
+          type: string
+          nullable: true
+          description: Vietnamese text. Clients fall back to `description` when it is null.
         faceFitNote:
           type: string
           nullable: true
-          description: Free-text note on which faces this product fits well (FR7).
+          description: Free-text note on which faces this product fits well.
         frameShape:
           $ref: "#/components/schemas/FrameShape"
         genderTarget:
@@ -1322,6 +1327,7 @@ components:
         - name
         - slug
         - description
+        - descriptionVi
         - faceFitNote
         - frameShape
         - genderTarget
@@ -1346,8 +1352,7 @@ components:
     CreateProductRequest:
       type: object
       description: >
-        `sku`/`slug` are never accepted here — they're auto-generated server-side
-        (Q1). `status` is optional; defaults to `PUBLISHED` if omitted.
+        `sku`/`slug` are never accepted here — they're auto-generated server-side. `status` is optional; defaults to `PUBLISHED` if omitted.
       properties:
         name:
           type: string
@@ -1396,6 +1401,10 @@ components:
         description:
           type: string
           nullable: true
+        descriptionVi:
+          type: string
+          nullable: true
+          description: Vietnamese text; `description` holds the English one.
         faceFitNote:
           type: string
           nullable: true
@@ -1464,6 +1473,10 @@ components:
         description:
           type: string
           nullable: true
+        descriptionVi:
+          type: string
+          nullable: true
+          description: Vietnamese text; `description` holds the English one.
         faceFitNote:
           type: string
           nullable: true
@@ -1751,7 +1764,7 @@ components:
       name: X-User-Name
       in: header
       required: false
-      description: Caller's username (JWT `sub`), stored as the reviewer name; defaults to "Người dùng".
+      description: Caller's username (JWT `sub`), stored as the reviewer name; defaults to "User".
       schema:
         type: string
     ProductIdPath:
@@ -1799,43 +1812,43 @@ components:
 
   responses:
     ValidationError:
-      description: Dữ liệu gửi lên không hợp lệ.
+      description: The request data is not valid.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     UnauthorizedError:
-      description: Cần đăng nhập để thực hiện thao tác này.
+      description: You need to sign in to do this.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     ForbiddenError:
-      description: Bạn không có quyền quản lý danh mục.
+      description: You are not allowed to manage the catalog.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     NotFoundError:
-      description: Không tìm thấy thương hiệu hoặc danh mục.
+      description: The brand or category was not found.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     BrandNameConflictError:
-      description: Tên thương hiệu đã tồn tại.
+      description: This brand name already exists.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     BrandInUseError:
-      description: Không thể xoá thương hiệu vì vẫn còn sản phẩm đang sử dụng. Vui lòng chuyển hoặc xoá sản phẩm trước.
+      description: Cannot delete the brand because products still use it. Move or delete those products first.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     CategoryInUseError:
-      description: Không thể xoá danh mục vì vẫn còn sản phẩm đang sử dụng. Vui lòng chuyển hoặc xoá sản phẩm trước.
+      description: Cannot delete the category because products still use it. Move or delete those products first.
       content:
         application/json:
           schema:

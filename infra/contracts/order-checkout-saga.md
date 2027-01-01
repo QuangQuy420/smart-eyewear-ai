@@ -1,9 +1,8 @@
 # Order Checkout Saga — Event Contract
 
-Event-driven contract for the checkout Saga introduced in
-`.planning/2026-07-28-checkout-payment-saga-rabbitmq.md`. This is the spec whoever builds
-`payment-service` implements against — it should be enough on its own, without reading
-`order-service`'s Java source. Not code-first like `product-service.openapi.yaml`: the contract
+Event-driven contract for the checkout saga. This is the spec `payment-service` and
+`product-service` implement against — it should be enough on its own, without reading
+`order-service`'s source. Not code-first like `product-service.openapi.yaml`: the contract
 is the shared source of truth for `order-service`, `payment-service`, and `product-service`.
 
 ## Exchange
@@ -87,13 +86,26 @@ is fanned out to the separate order-service and product-service queues.
 {
   "orderId": "3e2f9c2a-1234-4a5b-8c6d-000000000001",
   "occurredAt": "2026-07-28T10:16:01",
-  "reason": "Không đủ hàng cho biến thể \"Gọng kính Ray-Ban RB2140 - Đen - Size 52\" (còn 1, cần 2)"
+  "reason": "Not enough stock for variant: b1a2c3d4-0000-0000-0000-000000000010 (requested 2, available 1)",
+  "reasonCode": "INSUFFICIENT_STOCK",
+  "reasonParams": {
+    "items": [
+      { "variantId": "b1a2c3d4-0000-0000-0000-000000000010", "requested": 2, "available": 1 }
+    ]
+  }
 }
 ```
-- `reason`: a human-readable string, **in Vietnamese** — it is recorded on
-  `OrderStatusHistory` and is meant to eventually reach the customer through `web` (project-wide
-  convention: all user-facing text is Vietnamese, see root `CLAUDE.md`). Names the specific short
-  item the same way the superseded `2026-07-20-stock-reservation.md` plan's error messages did.
+- `reason`: English text, for logs and for a consumer that does not know the code.
+- `reasonCode` + `reasonParams`: what order-service stores on `OrderStatusHistory` and translates
+  when the note is read ([ADR 0007](../docs/adr/0007-english-and-vietnamese.md)). Both are optional:
+  without them, order-service stores `reason` as it is.
+
+| `reasonCode` | Event | `reasonParams` |
+|---|---|---|
+| `INSUFFICIENT_STOCK` | `stock.reserve.rejected` | `items`: list of `{ variantId, requested, available }` |
+| `PAYMENT_BELOW_MINIMUM` | `payment.failed` | `minAmount` (number, VND) |
+| `PAYMENT_METHOD_NOT_SUPPORTED` | `payment.failed` | `method` (string) |
+| `BANK_TRANSFER_DISABLED` | `payment.failed` | `{}` |
 
 ### `payment.create.requested` (order-service → payment-service)
 ```json
@@ -106,15 +118,13 @@ is fanned out to the separate order-service and product-service queues.
   "paymentMethod": "CARD"
 }
 ```
-- Same fields `CreatePaymentRequest` (the synchronous DTO this replaces,
-  `order-service/src/main/java/com/tttn/orderservice/dto/request/CreatePaymentRequest.java`)
-  already carries: `orderId`, `userId`, `orderCode`, `amount` (decimal, total order amount),
+- `orderId`, `userId`, `orderCode`, `amount` (decimal, total order amount),
   `paymentMethod` (string — still a generic, free-form field on the wire, not a closed enum).
 - `payment-service` accepts `"CARD"` (mock, answered at once) and `"SEPAY"` (bank transfer: **no
   reply until the customer's money arrives**; order-service cancels the order after its
   `payment_deadline` + 2 minutes, and a repeated request while waiting is ignored). Any other value
   (including the retired `"COD"`/`"BANK_TRANSFER"`) is treated as an unsupported method and fails
-  immediately with a Vietnamese reason naming it.
+  immediately with the reason `PAYMENT_METHOD_NOT_SUPPORTED`.
 
 ### `payment.completed` (payment-service → order-service, product-service)
 ```json
@@ -125,8 +135,7 @@ is fanned out to the separate order-service and product-service queues.
   "transactionCode": "TXN-000042"
 }
 ```
-- `paymentId` (uuid) and `transactionCode` (string) are saved onto the order (mirrors
-  `PaymentCreationResponse.paymentId`/`.transactionCode`). Product-service only requires
+- `paymentId` (uuid) and `transactionCode` (string) are saved onto the order. Product-service only requires
   `orderId`; it gets the affected variants and quantities from its own stock-reservation rows,
   rather than accepting line items from this event. Payment status itself is implied by the
   routing key (`payment.completed` ⇒ `PaymentStatus.PAID`, `payment.refunded` ⇒
@@ -142,10 +151,12 @@ is fanned out to the separate order-service and product-service queues.
 {
   "orderId": "3e2f9c2a-1234-4a5b-8c6d-000000000001",
   "occurredAt": "2026-07-28T10:17:45",
-  "reason": "Thanh toán bị từ chối bởi ngân hàng phát hành thẻ"
+  "reason": "The payment amount is below the minimum (minimum 1,000,000 VND)",
+  "reasonCode": "PAYMENT_BELOW_MINIMUM",
+  "reasonParams": { "minAmount": 1000000 }
 }
 ```
-- `reason`: human-readable, **in Vietnamese** — same convention as `stock.reserve.rejected`.
+- `reason`, `reasonCode`, `reasonParams`: same rules as `stock.reserve.rejected`.
 
 ### `stock.release.requested` (order-service → product-service)
 ```json
@@ -166,12 +177,12 @@ is fanned out to the separate order-service and product-service queues.
 {
   "orderId": "3e2f9c2a-1234-4a5b-8c6d-000000000001",
   "occurredAt": "2026-07-28T11:02:10",
-  "reason": "Thanh toán đến sau khi đơn hàng đã bị hủy"
+  "reason": "The payment arrived after the order was cancelled"
 }
 ```
 - Sent when a `CONFIRMED` order is cancelled (customer or admin: the order becomes `CANCELLED`,
   `paymentStatus` stays `PAID` until the reply), or on a late payment (see `payment.completed`).
-- `reason`: human-readable, **in Vietnamese**; payment-service only logs it.
+- `reason`: English text; payment-service only logs it.
 - payment-service: `PAID` → `REFUNDED`, then publishes `payment.refunded`. A `SEPAY` payment goes
   to `REFUND_PENDING` instead and is answered only once an admin confirms the money was sent back.
   An already `REFUNDED`
@@ -251,7 +262,7 @@ is fanned out to the separate order-service and product-service queues.
     row), `contentType: application/json` and a `timestamp`. The JSON body and routing key are
     exactly the payloads documented above — consumers keep reading only the body.
   - Delivery stays **at-least-once**: a message acked by the broker whose `SENT` update then fails
-    to commit is sent again. `SagaReconciliationJob` also re-enqueues a new row (new `messageId`)
+    to commit is sent again. `ReconciliationJob` also re-enqueues a new row (new `messageId`)
     for an order still stuck after its threshold, so duplicates with different `messageId`s are
     possible — consumers must stay idempotent on `orderId` + current status as described above.
     Reconciliation skips orders that still have a `PENDING` outbox row, so a long broker outage
@@ -272,7 +283,7 @@ reuses it when the user retries the same content):
 - Two concurrent requests with the same key → still one order; the loser gets the winner's
   response (replayed).
 - Same key + a different body (any field: items, receiver, address, note, payment method,
-  expected prices) → **409** `"Idempotency-Key đã được dùng cho một yêu cầu khác"`.
+  expected prices) → **409** `"This Idempotency-Key was already used for a different request"`.
 - Key longer than 100 characters → **400**.
 - No header → checkout runs as before (not idempotent; a warning is logged).
 - Keys are scoped per user and expire after 24h; expired keys are deleted by an hourly job.

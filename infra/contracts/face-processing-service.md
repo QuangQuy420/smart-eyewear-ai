@@ -3,8 +3,10 @@
 Face-shape analysis of a user photo. Public routes go through `api-gateway`
 (`/api/face-analysis/*`); `/internal/*` routes are only reachable on the Docker network (the
 service has no published port and the gateway does not route them). Every body uses the shared
-response envelope (see `README.md`). Added in `.planning/2026-09-29-08-face-shape-model-serving.md`
-(plan 08).
+response envelope (see `README.md`).
+
+Messages below are the English ones: `message` and the texts in `error.details` follow
+`Accept-Language` (see "Language" in `README.md`); clients decide on `error.code`, never on the text.
 
 ## `AnalyzeResponse` (`POST /analyze`, each item of `GET /analyses`)
 
@@ -17,7 +19,7 @@ response envelope (see `README.md`). Added in `.planning/2026-09-29-08-face-shap
     "length_to_width_ratio": 1.14, "cheekbone_to_jaw_ratio": 0.86, "forehead_to_jaw_ratio": 0.97
   },
   "confidence": 0.57,                  // ML: max probability; rule: old heuristic score
-  // added in plan 08 (null on rows created before it)
+  // null on rows created before the ML classifier
   "probabilities": { "DIAMOND": 0.03, "HEART": 0.03, "OBLONG": 0.09,
                      "OVAL": 0.01, "ROUND": 0.27, "SQUARE": 0.57 },  // all 6 shapes, sum ≈ 1
   "method": "ml|rule",
@@ -28,21 +30,21 @@ response envelope (see `README.md`). Added in `.planning/2026-09-29-08-face-shap
 
 - The uploaded photo is processed in memory and never stored; only the result row is saved.
 - `method = rule` (`FACE_SHAPE_CLASSIFIER=rule`): `probabilities` is one-hot of the rule label.
-- Files over 10 MB → 400 `BAD_REQUEST`, message `"Ảnh quá lớn — dung lượng tối đa cho phép là 10MB."`
+- Files over 10 MB → 400 `BAD_REQUEST`, message `"The photo is too large. The maximum file size is 10MB."`
   (the gateway already stops bodies over 10 MB with 413 `PAYLOAD_TOO_LARGE`).
 - Images with more than `FACE_MAX_PIXELS` pixels (width × height, default 25 000 000, read from
   the image header before decoding) → 400 `BAD_REQUEST`, message
-  `"Ảnh quá lớn — kích thước tối đa cho phép là 25 triệu điểm ảnh."`
+  `"The photo is too large. The maximum is 25 megapixels."`
 - Photos with `|yaw| > FACE_MAX_YAW_DEG` (default 25°) → 400 `BAD_REQUEST`, message
-  `"Khuôn mặt đang quay nghiêng quá nhiều — vui lòng nhìn thẳng vào camera và chụp lại."`
+  `"The face is turned too far. Please look straight at the camera and try again."`
 - Faces with cheekbone width < `FACE_MIN_CHEEK_PX` pixels (default 80, same as the training
-  data filter) → 400 `BAD_REQUEST`, message `"Khuôn mặt quá nhỏ trong ảnh — vui lòng chụp gần hơn."`
+  data filter) → 400 `BAD_REQUEST`, message `"The face is too small in the photo. Please move closer."`
 - Degenerate landmarks / head pose → 400 `BAD_REQUEST`, message
-  `"Không thể phân tích khuôn mặt trong ảnh — vui lòng chụp lại rõ mặt, nhìn thẳng."`
+  `"Cannot analyze the face in this photo. Please take a clear photo and look straight at the camera."`
 
 ## `GET /internal/users/{userId}/latest-analysis`
 
-Newest analysis of one user. Consumer: `recommendation-service` (plan 11, FaceFitScore).
+Newest analysis of one user. Consumer: `recommendation-service` (FaceFitScore).
 
 | | |
 |---|---|
@@ -52,15 +54,15 @@ Newest analysis of one user. Consumer: `recommendation-service` (plan 11, FaceFi
 **200**
 
 ```jsonc
-{ "success": true, "message": "Thành công",
+{ "success": true, "message": "Success",
   "data": {
     "analysisId": "uuid",
     "userId": "uuid",
     "faceShape": "SQUARE",
     "probabilities": { "DIAMOND": 0.03, "HEART": 0.03, "OBLONG": 0.09,
-                       "OVAL": 0.01, "ROUND": 0.27, "SQUARE": 0.57 },  // null for pre-plan-08 rows
-    "method": "ml",                 // null for pre-plan-08 rows
-    "modelVersion": "v2-full-real-20261005-svm", // null for pre-plan-08 rows
+                       "OVAL": 0.01, "ROUND": 0.27, "SQUARE": 0.57 },  // null on rows created before the ML classifier
+    "method": "ml",                 // null on rows created before the ML classifier
+    "modelVersion": "v2-full-real-20261005-svm", // null on rows created before the ML classifier
     "createdAt": "2026-09-30T10:00:00Z"
   } }
 ```
@@ -68,22 +70,21 @@ Newest analysis of one user. Consumer: `recommendation-service` (plan 11, FaceFi
 **403** — header missing, wrong, or `INTERNAL_API_KEY` empty in the service:
 
 ```json
-{ "success": false, "message": "Không có quyền truy cập nội bộ",
+{ "success": false, "message": "You do not have internal access.",
   "error": { "code": "FORBIDDEN", "details": null } }
 ```
 
 **404** — the user has no analysis yet:
 
 ```json
-{ "success": false, "message": "Người dùng chưa có kết quả phân tích khuôn mặt.",
+{ "success": false, "message": "The user has no face analysis yet.",
   "error": { "code": "NOT_FOUND", "details": null } }
 ```
 
 ## `GET /internal/analyses/{analysisId}?userId=<uuid>`
 
 One specific analysis of one user. Consumer: `recommendation-service`
-(`GET /recommendations/for-you?faceAnalysisId=`, FaceFitScore). Added in
-`.planning/2026-09-29-11-hybrid-recommendation-serving.md` (plan 11).
+(`GET /recommendations/for-you?faceAnalysisId=`, FaceFitScore).
 
 | | |
 |---|---|
@@ -102,8 +103,7 @@ are not told apart, so a caller cannot probe other users' analyses).
 
 ## Admin endpoints (`/admin/*`)
 
-Admin views (`.planning/2026-09-29-15-admin-ai-analytics.md`, plan 15) and the model versions
-(`.planning/2026-11-30-admin-ai-model-versions.md`). Gateway: `/api/admin/ai/face-shape-model`,
+Admin views and the model versions. Gateway: `/api/admin/ai/face-shape-model`,
 `/api/admin/ai/face-shape-models*`, `/api/admin/analytics/face-shapes` (JWT + `order:manage`,
 see `api-gateway/README.md`). Header `X-Internal-Key` on every route — **403** same as
 `latest-analysis`.
@@ -142,9 +142,9 @@ Number of analyses (`face_analyses.created_at`) per face shape.
 - Always 6 `items`, in `FaceShape` enum order (`ROUND`, `SQUARE`, `OVAL`, `HEART`, `DIAMOND`,
   `OBLONG`), zero-filled; `total` = sum of the counts.
 - No `source` filter.
-- **400** `BAD_REQUEST` — `from > to` → `"Ngày bắt đầu phải trước hoặc bằng ngày kết thúc"`;
-  range longer than 90 days → `"Khoảng thời gian tối đa là 90 ngày"`; an extreme date whose
-  window cannot be computed (e.g. `to=9999-12-31`, `from=0001-01-01`) → `"Khoảng thời gian không hợp lệ"`.
+- **400** `BAD_REQUEST` — `from > to` → `"The start date must be on or before the end date."`;
+  range longer than 90 days → `"The date range can be at most 90 days."`; an extreme date whose
+  window cannot be computed (e.g. `to=9999-12-31`, `from=0001-01-01`) → `"The date range is not valid."`.
 
 ## Model versions (`/admin/models*`)
 
@@ -162,7 +162,7 @@ Every exported face-shape model is a folder `models/face_shape/<version>/` (in t
   version if present and loadable → `FACE_SHAPE_MODEL_VERSION` from env. A stored version that
   fails to load (or is not a valid version name), or a DB read error, logs a WARNING and uses
   the env version; an env version
-  that fails to load stops the service (as before). No row → env, exactly as before.
+  that fails to load stops the service. No row → env.
 - **At runtime** (`PUT /admin/models/active`): the candidate is loaded off the event loop with the
   same checks as at boot → the row is upserted → the in-memory model is swapped. A failed load or
   a failed DB write leaves the live model unchanged. Requests already running finish with the
@@ -174,14 +174,14 @@ Errors on these routes (`message`, envelope `error.code` from the status):
 
 | Case | Status | `message` |
 |---|---|---|
-| `version` does not match `^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$` | 400 | `Tên phiên bản không hợp lệ` |
-| `name` does not match `^[a-z0-9_]+\.png$` | 400 | `Tên tệp không hợp lệ` |
-| version folder (or its card) not found | 404 | `Không tìm thấy phiên bản mô hình` |
-| file not in that version's `report/` | 404 | `Không tìm thấy tệp báo cáo` |
-| file larger than 1 MB | 400 | `Tệp báo cáo quá lớn` |
-| candidate fails the load checks (PUT) | 400 | `Không thể nạp phiên bản này: <lý do>` — a short reason, never a path or raw error: `thiếu tệp mô hình`, `không đọc được model card`, `lược đồ đặc trưng không khớp`, `danh sách lớp không hợp lệ`, `phiên bản thư viện không tương thích`, `không nạp được tệp mô hình` (the full detail is logged as a WARNING) |
-| `FACE_SHAPE_CLASSIFIER=rule` (PUT) | 409 | `Service đang ở chế độ luật ngưỡng do cấu hình` |
-| `X-User-Id` missing / not a UUID (PUT) | 400 | `Thiếu header bắt buộc 'X-User-Id'.` / `Header 'X-User-Id' phải là UUID hợp lệ.` |
+| `version` does not match `^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$` | 400 | `The version name is not valid.` |
+| `name` does not match `^[a-z0-9_]+\.png$` | 400 | `The file name is not valid.` |
+| version folder (or its card) not found | 404 | `The model version was not found.` |
+| file not in that version's `report/` | 404 | `The report file was not found.` |
+| file larger than 1 MB | 400 | `The report file is too large.` |
+| candidate fails the load checks (PUT) | 400 | `Cannot load this version: <reason>.` — a short reason, never a path or raw error: `a model file is missing`, `the model card cannot be read`, `the feature schema does not match`, `the class list is not valid`, `the library version is not compatible`, `the model file cannot be loaded` (the full detail is logged as a WARNING) |
+| `FACE_SHAPE_CLASSIFIER=rule` (PUT) | 409 | `The service is configured to use the threshold rules.` |
+| `X-User-Id` missing / not a UUID (PUT) | 400 | `The 'X-User-Id' header is required.` / `The 'X-User-Id' header must be a valid UUID.` |
 
 Names are validated before any file is touched.
 

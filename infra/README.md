@@ -19,14 +19,13 @@ Prerequisite: Docker Desktop / Docker Engine. All `docker compose` commands run 
 ### First run on a machine
 
 ```bash
-# From the repo root: create the .env files
-cp infra/.env.example infra/.env
-for s in api-gateway user-service product-service order-service payment-service face-processing-service recommendation-service web; do cp $s/.env.example $s/.env; done
+infra/scripts/setup-env.sh    # from the repo root
 ```
 
-Then set two secrets by hand (see the warning in the root [`README.md`](../README.md#running-locally)):
-`JWT_SECRET` (same value in `user-service/.env` and `api-gateway/.env`) and `INTERNAL_API_KEY`
-(same non-empty value in the six services that have it).
+This creates every `.env` from its `.env.example` and never overwrites an existing one. It also
+sets two secrets that must be the same everywhere: `JWT_SECRET` (`user-service`, `api-gateway`) and
+`INTERNAL_API_KEY` (the six services that have it). When you edit them by hand, keep them equal: a
+wrong `INTERNAL_API_KEY` breaks reviews, the admin area and the face part of recommendations.
 
 ```bash
 cd infra
@@ -34,18 +33,22 @@ docker compose up -d --build --wait                      # builds 9 images, star
 docker compose exec product-service node dist/seed.js   # once: 60 products, 8 brands, 5 categories
 ```
 
-`--wait` returns when every container is `healthy`. The first build takes several minutes (Maven
+`--wait` returns when every container is `healthy`. The first build takes several minutes (Python
 and npm downloads, and the MediaPipe model for `face-processing-service`).
 
-# Test Sepay
-1. Lấy mã (xid) của tài khoản ngân hàng test:
+### Test a bank transfer (SePay)
+
+Needs a SePay test account, see [`../payment-service/README.md`](../payment-service/README.md).
+
+```bash
+# 1. Find the id (xid) of the test bank account
 docker compose exec sepay-listener sepay bank-account list
-2. Bắn giao dịch tiền vào, với đúng số tiền và nội dung trên trang đơn hàng:
+# 2. Simulate a transfer with the amount and the content shown on the order page
 docker compose exec sepay-listener sepay sandbox simulate payment_in \
-  --bank-account 3ea39b50-f324-11f1-8895-0afffe87053b --amount 990000 \
-  --override content=DH73967207
-3. Xem webhook có về không:
+  --bank-account <bank-account-xid> --amount <amount> --override content=<payment-code>
+# 3. Check that the webhook arrived
 docker compose logs -f sepay-listener
+```
 
 ### Every other time
 
@@ -118,10 +121,10 @@ Before the demo:
 
    The versions are the ones last chosen on http://localhost:3000/admin/ai-models, or the `.env`
    versions above when nothing was chosen there yet. That page lists every version of both models
-   with the active one marked "Đang dùng".
-4. Pick the versions to show on `/admin/ai-models` ("Dùng phiên bản này"), and open each
-   version's detail page ("Xem chi tiết") once to check the report images load. A version without
-   a report shows "Chưa có báo cáo".
+   with the active one marked "In use".
+4. Pick the versions to show on `/admin/ai-models` ("Use this version"), and open each
+   version's detail page ("View details") once to check the report images load. A version without
+   a report shows "No report".
 5. Open the web at `http://localhost:3000`, not at an IP address: the browser only allows the
    camera on `localhost` or HTTPS.
 6. The machine needs **internet** for the try-on: the browser loads the MediaPipe WASM + model
@@ -129,25 +132,25 @@ Before the demo:
 
 Things worth knowing during the demo:
 
-- **Card payment is a mock.** An order total of at least 1,000,000 ₫ succeeds (order → "Đã xác nhận");
-  a lower total fails (order → "Đã hủy", stock released). This shows both saga branches.
-- **Recommendations.** A new account has no behavior, so "Dành cho bạn" starts from popularity
+- **Card payment is a mock.** An order total of at least 1,000,000 ₫ succeeds (order → "Confirmed");
+  a lower total fails (order → "Cancelled", stock released). This shows both saga branches.
+- **Recommendations.** A new account has no behavior, so "For you" starts from popularity
   plus the face-shape score. To show the XGBoost ranker at work, use one account to open a few
   products (stay ≥ 2 s each), try some on, add to the wishlist / cart, then reload the home page.
-  The reasons under each product ("Hợp dáng mặt …", "Giống kiểu gọng bạn hay xem") change with it.
+  The reasons under each product ("Suits … faces", "Similar to frames you often view") change with it.
 - **Rate limits.** Login / register allow 5 requests per minute, face analysis 10 per minute and
   the AI chat 10 messages per minute, per user or IP. Inside Docker all guests share one IP, so
   guests together get 10 chat messages per minute (`RATE_LIMIT_CHAT` in `api-gateway/.env`). If a
   429 appears, wait one minute or run `docker compose restart api-gateway`.
 - **Saga logs.** Every step of an order is listed at `/admin/saga-logs`.
-- **Model versions.** On `/admin/ai-models`, "Dùng phiên bản này" switches the served model at
-  once, without a restart; the next face analysis and the next "Dành cho bạn" use it (the new
+- **Model versions.** On `/admin/ai-models`, "Use this version" switches the served model at
+  once, without a restart; the next face analysis and the next "For you" use it (the new
   version name is stored with them). The detail page of a version shows its training data,
   metrics, the comparison with the other methods of the same run, and the report figures
   (confusion matrices, calibration plots, α / β study). Switching the face model also changes the
   face-shape probabilities that the FaceFit score of the recommendations uses.
 - **RabbitMQ failure demo.** `docker compose stop rabbitmq` → check out (the order stays
-  "Chờ xác nhận") → `docker compose start rabbitmq` → the order is confirmed after about 20–30 s.
+  "Pending") → `docker compose start rabbitmq` → the order is confirmed after about 20–30 s.
 - **Automated run.** `cd ../e2e && npm run test:all` runs the whole flow in a browser in about
   one minute (see [`../e2e/README.md`](../e2e/README.md)).
 
@@ -170,12 +173,12 @@ served one at runtime.
 
 Each version folder holds the model file, a `model_card.json` (metrics, parameters, library
 versions) and a `report/` folder (metrics JSON + PNG figures copied at export time; may be
-missing, then the detail page shows "Chưa có báo cáo").
+missing, then the detail page shows "No report").
 
 **Which version is served.** At startup each service uses, in this order:
 
 1. AI 1 only: `FACE_SHAPE_CLASSIFIER=rule` → the old threshold rules; the page shows this mode and
-   hides the "Dùng phiên bản này" buttons.
+   hides the "Use this version" buttons.
 2. The version last chosen on `/admin/ai-models`, saved in the service's own database (table
    `model_settings`). If it cannot be loaded, the service logs a warning and goes on with step 3.
 3. The version in the service `.env` (`FACE_SHAPE_MODEL_VERSION` / `PREFERENCE_MODEL_VERSION`).
@@ -195,7 +198,7 @@ The commands below are the short path: train again on the data that is already p
 ### Run the trained models again (no retraining)
 
 Nothing to do: `docker compose up -d --wait` loads both. To show the saved evaluation without
-training, open a version's detail page on `/admin/ai-models` ("Xem chi tiết"), or the committed
+training, open a version's detail page on `/admin/ai-models` ("View details"), or the committed
 reports:
 
 - AI 1: `face-processing-service/models/face_shape/<version>/report/` (copied from
@@ -266,7 +269,7 @@ appear in the list. Choosing it after that needs no restart.
    ```
 
 2. Open `/admin/ai-models`: the new version (the folder name printed by `make export`) is in the
-   versions table. Click "Dùng phiên bản này" and confirm. The choice is saved and kept after a
+   versions table. Click "Use this version" and confirm. The choice is saved and kept after a
    restart.
 3. Optional: also make it the default for a fresh database by setting it in the service `.env`
    (`FACE_SHAPE_MODEL_VERSION=v6-full-real-20261208-svm` /
@@ -291,7 +294,7 @@ docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-co
 This syncs source changes for `api-gateway`, `product-service`, `payment-service`, `web` and
 `face-processing-service` straight into their running dev containers. `order-service`,
 `user-service` and `recommendation-service` have no dev target: a source change rebuilds the
-image and restarts the container (1–2 minutes for the Java services). Use the normal
+image and restarts the container. Use the normal
 `docker compose up` for a demo, not watch mode.
 
 ## Postgres databases
@@ -332,13 +335,7 @@ docker compose up -d --force-recreate pgbouncer
 ```
 
 Recreating `pgbouncer` drops every service's open database connections. Services reconnect on
-next use; the Java services (`order-service`, `user-service`) log HikariCP "Failed to validate
-connection" warnings once while they recover.
-
-The service `.env` files are not tracked by git. Every developer must change `DATABASE_URL` in
-their own six service `.env` files from `postgres:5432` to `pgbouncer:6432` (the same one-line
-change as in each `.env.example`). Without it the stack still works, but that service skips the
-pooler.
+next use.
 
 If a container fails with "port is already allocated", another local program uses that port
 (Postgres 5432, PgBouncer 6432, Redis 6379, MinIO 9000 / 9001, RabbitMQ 5672 / 15672). Add a

@@ -4,8 +4,7 @@ Catalog change notifications published by `product-service` on the `product-even
 Two consumers, each with its own queue:
 
 - `order-service` keeps every user's Redis cart in sync with the current product price, name,
-  image, status and stock (see `.planning/2026-09-29-17-unified-response-pagination-cart-sync.md`,
-  AC9/AC10).
+  image, status and stock.
 - `recommendation-service` deletes its Redis catalog cache, so the next recommendation reloads
   the catalog (see `infra/docs/adr/0005-redis-cache-and-event-invalidation.md`).
 
@@ -21,7 +20,7 @@ This is a separate exchange from the checkout saga's `order-saga-events`
 | Name | `product-events` |
 | Type | topic |
 | Durable | yes |
-| Declared by | `product-service` (`product-event-publisher.repository.ts`), `order-service` (`RabbitMqConfig`) and `recommendation-service` (`product_event_consumer.py`) — all assert it idempotently on startup with the same settings (durable topic). Declaring it with different arguments makes the channel fail. |
+| Declared by | `product-service` (`product-event-publisher.repository.ts`), `order-service` (`app/messaging/topology.py`) and `recommendation-service` (`product_event_consumer.py`) — all assert it idempotently on startup with the same settings (durable topic). Declaring it with different arguments makes the channel fail. |
 
 ## Routing keys
 
@@ -33,7 +32,7 @@ This is a separate exchange from the checkout saga's `order-saga-events`
 - Image changes (`uploadAndAttach`, `setThumbnail`, `remove` in `product-images.service.ts`)
   publish `product.updated` once per call.
 - Stock changes made by the checkout saga (reserve / release / commit in
-  `inventory.service.ts`) do **not** publish anything (AC12). The cart may show slightly stale
+  `inventory.service.ts`) do **not** publish anything. The cart may show slightly stale
   stock between admin edits; the checkout guard (`409 CART_CHANGED`) and the saga reservation
   are the safety net.
 - Product create does not publish (no cart can contain a new product yet). For

@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. `order-service` was later rewritten in Python ([ADR 0008](0008-two-backend-stacks.md)): the
+design below is the same, the class names are those of the first version.
 
 ## Context
 
