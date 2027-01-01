@@ -28,17 +28,22 @@ uploaded photo and classifies the **face shape** with measurements.
 ```
 app/
   routers/        # FastAPI routers, request/response wiring
-  services/       # landmark extraction, face-shape classification (rule-based)
+  services/       # landmark extraction, face-shape classification (ML model or rules)
   repositories/   # DB persistence + S3/MinIO client (kept, not used for uploads)
   db/             # (optional) analysis metadata persistence
   schemas/        # Pydantic DTOs (request/response models)
-  core/           # config (pydantic-settings), DI, app bootstrap
+  core/           # config (pydantic-settings), request id, i18n (English / Vietnamese messages)
 tests/            # unit tests incl. face-shape classifier thresholds
 ```
-> `app/main.py` (FastAPI entrypoint) is added with the implementation.
+
+## Language
+`message` and the texts in `error.details` follow the `Accept-Language` header (`vi` / `vi-*` →
+Vietnamese, anything else → English). All texts live in `app/core/i18n.py`; a test checks that both
+languages have the same keys. Errors carry a message key and are turned into text when the response
+is built. See [ADR 0007](../infra/docs/adr/0007-english-and-vietnamese.md).
 
 ## Notes
-- Face-shape thresholds are documented for the thesis report.
+- The rule-based thresholds are documented in `app/services/face_shape_service.py`.
 - MediaPipe/OpenCV need system libs (`libgl1`, `libglib2.0-0`) — already in the Dockerfile.
 - See [`.env.example`](.env.example) for S3/MinIO settings (still required at startup, even
   though no photo is uploaded).

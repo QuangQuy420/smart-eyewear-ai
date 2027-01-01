@@ -16,7 +16,7 @@ describe('RolesController', () => {
     );
   });
 
-  it('update returns the upstream result and clears every cached permission set (AC5)', async () => {
+  it('update returns the upstream result and clears every cached permission set', async () => {
     const upstream = { success: true, data: { id: 'r1' } };
     usersProxyService.updateRole.mockResolvedValue(upstream);
     const body = { name: 'EDITOR' };
@@ -27,7 +27,7 @@ describe('RolesController', () => {
     expect(permissionsCacheService.invalidateAll).toHaveBeenCalledTimes(1);
   });
 
-  it('update propagates an upstream error and does not invalidate (AC5)', async () => {
+  it('update propagates an upstream error and does not invalidate', async () => {
     const error = new Error('upstream 409');
     usersProxyService.updateRole.mockRejectedValue(error);
 

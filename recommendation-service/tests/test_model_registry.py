@@ -1,6 +1,5 @@
-"""Unit tests for `app/core/model_registry.py` — the preference model loaded at startup
-(plan 11, T3). The schema-mismatch check runs before `xgboost` is touched, so it uses a
-fake model folder; the committed model is loaded once to prove the real card passes.
+"""Unit tests for `app/core/model_registry.py` — the preference model loaded at startup.
+The schema-mismatch check runs before `xgboost` is touched, so it uses a fake model folder; the committed model is loaded once to prove the real card passes.
 `activate` and the startup resolution (`app.main._load_startup_preference_model`) run over a
 fake settings scope — never the real database.
 """
@@ -39,7 +38,7 @@ def _write_model(models_dir: Path, version: str, schema: str) -> None:
     )
 
 
-def test_load_raises_when_the_card_feature_schema_differs_from_the_code_AC12(
+def test_load_raises_when_the_card_feature_schema_differs_from_the_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(model_registry, "MODELS_DIR", tmp_path)
@@ -50,7 +49,7 @@ def test_load_raises_when_the_card_feature_schema_differs_from_the_code_AC12(
     assert get_preference_model() is None
 
 
-def test_load_raises_when_the_card_has_no_calibration_AC57(
+def test_load_raises_when_the_card_has_no_calibration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(model_registry, "MODELS_DIR", tmp_path)
@@ -78,7 +77,7 @@ def test_load_with_an_empty_version_is_legacy_mode() -> None:
     assert get_preference_model() is None
 
 
-def test_load_the_committed_model_holds_booster_and_card_AC12() -> None:
+def test_load_the_committed_model_holds_booster_and_card() -> None:
     booster, card = load_preference_model(_COMMITTED_VERSION)
 
     assert card["feature_schema_version"] == FEATURE_SCHEMA_VERSION
@@ -87,7 +86,7 @@ def test_load_the_committed_model_holds_booster_and_card_AC12() -> None:
     assert get_preference_model() == (booster, card)
 
 
-# --- Runtime switch + startup resolution (plan 2026-11-30 admin AI model versions) ---------
+# --- Runtime switch + startup resolution ---------
 # A fake `model_settings` scope stands in for Postgres: no test here may reach the real DB
 # (`conftest.py`'s `DATABASE_URL` points at a live local server).
 
@@ -118,7 +117,7 @@ class _FakeSettingsScope:
 _ADMIN = UUID("33333333-3333-3333-3333-333333333333")
 
 
-def test_activate_loads_persists_then_swaps_the_live_model_AC12_AC15() -> None:
+def test_activate_loads_persists_then_swaps_the_live_model() -> None:
     scope = _FakeSettingsScope()
 
     booster, card = asyncio.run(model_registry.activate(_COMMITTED_VERSION, _ADMIN, scope))
@@ -129,7 +128,7 @@ def test_activate_loads_persists_then_swaps_the_live_model_AC12_AC15() -> None:
     assert scope.upserts == [("active_model_version", _COMMITTED_VERSION, _ADMIN)]
 
 
-def test_activate_of_a_missing_version_raises_and_keeps_the_live_model_AC17() -> None:
+def test_activate_of_a_missing_version_raises_and_keeps_the_live_model() -> None:
     live = (object(), {"version": "v0-old-20260101-xgb"})
     model_registry._preference_model = live  # restored by the autouse fixture
     scope = _FakeSettingsScope()
@@ -141,7 +140,7 @@ def test_activate_of_a_missing_version_raises_and_keeps_the_live_model_AC17() ->
     assert scope.upserts == []
 
 
-def test_startup_uses_the_admin_chosen_db_version_over_the_env_AC15(
+def test_startup_uses_the_admin_chosen_db_version_over_the_env(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     scope = _FakeSettingsScope({"active_model_version": _COMMITTED_VERSION})
@@ -152,7 +151,7 @@ def test_startup_uses_the_admin_chosen_db_version_over_the_env_AC15(
     assert get_preference_model()[1]["version"] == _COMMITTED_VERSION
 
 
-def test_startup_falls_back_to_the_env_version_when_the_db_version_cannot_load_AC18(
+def test_startup_falls_back_to_the_env_version_when_the_db_version_cannot_load(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     scope = _FakeSettingsScope({"active_model_version": "v9-missing-20990101-xgb"})
@@ -167,7 +166,7 @@ def test_startup_falls_back_to_the_env_version_when_the_db_version_cannot_load_A
     assert "v9-missing-20990101-xgb" in caplog.text
 
 
-def test_startup_falls_back_to_the_env_version_when_the_db_is_unreachable_AC18(
+def test_startup_falls_back_to_the_env_version_when_the_db_is_unreachable(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     scope = _FakeSettingsScope(error=OSError("connection refused"))

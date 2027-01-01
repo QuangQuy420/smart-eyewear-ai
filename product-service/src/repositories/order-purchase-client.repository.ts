@@ -4,16 +4,17 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { LANGUAGE_HEADER } from '../common/i18n/language';
+import { localized } from '../common/i18n/translate';
+import { getLanguage } from '../common/request-context';
 
 const PURCHASE_CHECK_TIMEOUT_MS = 3000;
-const PURCHASE_CHECK_UNAVAILABLE_MESSAGE =
-  'Không thể xác minh lịch sử mua hàng, vui lòng thử lại sau';
 
 export interface IOrderPurchaseClient {
   /**
    * Asks order-service whether `userId` has an order in CONFIRMED or a later status that
-   * contains `productId` (AC5). Throws `ServiceUnavailableException` (503) when order-service
-   * is unreachable, times out (3 s), or answers non-2xx (AC12).
+   * contains `productId`. Throws `ServiceUnavailableException` (503) when order-service
+   * is unreachable, times out (3 s), or answers non-2xx.
    */
   hasPurchased(userId: string, productId: string): Promise<boolean>;
 }
@@ -46,7 +47,9 @@ export class HttpOrderPurchaseClient implements IOrderPurchaseClient {
       this.logger.error(
         'ORDER_SERVICE_URL/INTERNAL_API_KEY are not set — check your .env file.',
       );
-      throw new ServiceUnavailableException(PURCHASE_CHECK_UNAVAILABLE_MESSAGE);
+      throw new ServiceUnavailableException(
+        localized('review.purchaseCheckUnavailable'),
+      );
     }
 
     let body: PurchasedProductEnvelope;
@@ -54,7 +57,10 @@ export class HttpOrderPurchaseClient implements IOrderPurchaseClient {
       const response = await fetch(
         `${this.baseUrl}/internal/v1/users/${userId}/purchased-products/${productId}`,
         {
-          headers: { 'X-Internal-Key': this.internalApiKey },
+          headers: {
+            'X-Internal-Key': this.internalApiKey,
+            [LANGUAGE_HEADER]: getLanguage(),
+          },
           signal: AbortSignal.timeout(PURCHASE_CHECK_TIMEOUT_MS),
         },
       );
@@ -68,7 +74,9 @@ export class HttpOrderPurchaseClient implements IOrderPurchaseClient {
           error instanceof Error ? error.message : String(error)
         }`,
       );
-      throw new ServiceUnavailableException(PURCHASE_CHECK_UNAVAILABLE_MESSAGE);
+      throw new ServiceUnavailableException(
+        localized('review.purchaseCheckUnavailable'),
+      );
     }
     return body.data?.purchased === true;
   }

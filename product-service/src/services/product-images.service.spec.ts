@@ -116,7 +116,7 @@ describe('ProductImagesService', () => {
       expect(imageRepository.create).not.toHaveBeenCalled();
     });
 
-    it('rejects when the variant belongs to a different product (Q11 cross-check)', async () => {
+    it('rejects when the variant belongs to a different product', async () => {
       variantRepository.findById.mockResolvedValue({
         id: 'variant-1',
         productId: 'some-other-product',
@@ -134,7 +134,7 @@ describe('ProductImagesService', () => {
   });
 
   describe('uploadAndAttach (kind)', () => {
-    it('stores a GALLERY upload through create() with kind GALLERY (AC2)', async () => {
+    it('stores a GALLERY upload through create() with kind GALLERY', async () => {
       imageRepository.findByProductIds.mockResolvedValue([]);
       imageStorageRepository.upload.mockResolvedValue(
         'https://example.test/gallery.jpg',
@@ -157,7 +157,7 @@ describe('ProductImagesService', () => {
       expect(imageRepository.createDemotingTryOn).not.toHaveBeenCalled();
     });
 
-    it('publishes product.updated after the image is attached (AC9)', async () => {
+    it('publishes product.updated after the image is attached', async () => {
       imageRepository.findByProductIds.mockResolvedValue([]);
       imageStorageRepository.upload.mockResolvedValue(
         'https://example.test/gallery.jpg',
@@ -177,7 +177,7 @@ describe('ProductImagesService', () => {
       });
     });
 
-    it('stores a TRY_ON PNG through createDemotingTryOn so the previous TRY_ON is demoted (AC3)', async () => {
+    it('stores a TRY_ON PNG through createDemotingTryOn so the previous TRY_ON is demoted', async () => {
       imageRepository.findByProductIds.mockResolvedValue([]);
       imageStorageRepository.upload.mockResolvedValue(
         'https://example.test/try-on.png',
@@ -205,7 +205,7 @@ describe('ProductImagesService', () => {
       expect(imageRepository.create).not.toHaveBeenCalled();
     });
 
-    it('rejects a TRY_ON upload that is not a PNG, before uploading (AC3)', async () => {
+    it('rejects a TRY_ON upload that is not a PNG, before uploading', async () => {
       await expect(
         service.uploadAndAttach(
           'product-1',
@@ -219,7 +219,7 @@ describe('ProductImagesService', () => {
       expect(imageRepository.create).not.toHaveBeenCalled();
     });
 
-    it('returns 404 for a missing product without storing a file (AC26)', async () => {
+    it('returns 404 for a missing product without storing a file', async () => {
       productRepository.findByIdWithBrandAndCategory.mockResolvedValue(null);
 
       await expect(
@@ -229,13 +229,13 @@ describe('ProductImagesService', () => {
           makeFile('image/jpeg', JPEG_BYTES),
         ),
       ).rejects.toThrow(
-        new NotFoundException('Không tìm thấy sản phẩm missing-product'),
+        new NotFoundException('Product missing-product was not found'),
       );
       expect(imageStorageRepository.upload).not.toHaveBeenCalled();
       expect(imageRepository.create).not.toHaveBeenCalled();
     });
 
-    it('deletes the stored file and rethrows when the DB insert fails (AC26)', async () => {
+    it('deletes the stored file and rethrows when the DB insert fails', async () => {
       imageRepository.findByProductIds.mockResolvedValue([]);
       imageStorageRepository.upload.mockResolvedValue(
         'https://example.test/gallery.jpg',

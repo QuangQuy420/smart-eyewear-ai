@@ -157,7 +157,7 @@ class ReportFileDto(BaseModel):
 
 
 class ActivateModelRequest(BaseModel):
-    # Pattern checked by the service (400 "Tên phiên bản không hợp lệ", not VALIDATION_FAILED).
+    # Pattern checked by the service (400 `BAD_REQUEST`, not `VALIDATION_FAILED`).
     version: str
 
 

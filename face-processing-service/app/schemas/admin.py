@@ -56,7 +56,7 @@ class FaceShapeDistributionResponse(DateRangeResponse):
     items: list[FaceShapeCount]
 
 
-# --- Model versions (plan 2026-11-30) — field names follow infra/contracts ----------------
+# --- Model versions — field names follow infra/contracts ----------------
 
 
 class HeadlineMetric(BaseModel):

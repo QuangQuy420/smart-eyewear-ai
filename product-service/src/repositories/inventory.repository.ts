@@ -18,9 +18,10 @@ export interface StockShortage {
 export class InsufficientStockError extends Error {
   constructor(public readonly shortages: StockShortage[]) {
     super(
-      `Không đủ hàng cho biến thể: ${shortages
+      `Not enough stock for variant: ${shortages
         .map(
-          (s) => `${s.variantId} (yêu cầu ${s.requested}, còn ${s.available})`,
+          (s) =>
+            `${s.variantId} (requested ${s.requested}, available ${s.available})`,
         )
         .join('; ')}`,
     );
@@ -38,7 +39,7 @@ export class InvalidStockReservationError extends Error {
 
 export interface IInventoryRepository {
   /**
-   * All-or-nothing across every item (NFR1/AC1-AC3): locks every requested variant's
+   * All-or-nothing across every item: locks every requested variant's
    * `ps_product_variants` row (pessimistic write, sorted by variantId to keep lock order stable
    * across concurrent multi-item checkouts and avoid deadlocks), verifies
    * `quantity - reservedQuantity >= requested` for every item, then increments
@@ -77,10 +78,10 @@ export interface IInventoryRepository {
    * The caller supplies the transaction that also transitions the reservation rows to RESTOCKED.
    */
   restock(items: ReserveItem[], manager: EntityManager): Promise<void>;
-  /** Plain unlocked read of `quantity - reservedQuantity` per variant (FR7). */
+  /** Plain unlocked read of `quantity - reservedQuantity` per variant. */
   findAvailableByVariantIds(variantIds: string[]): Promise<Map<string, number>>;
   /**
-   * Admin stock edit (T-PS-variants) — `available` is the new *available* stock, so in one
+   * Admin stock edit — `available` is the new *available* stock, so in one
    * transaction with the variant row locked: `quantity = available + reservedQuantity`.
    * Leaves `reservedQuantity` untouched: this is an on-hand correction, not a reservation
    * event, so it must never be routed through `reserve()`/`release()`.

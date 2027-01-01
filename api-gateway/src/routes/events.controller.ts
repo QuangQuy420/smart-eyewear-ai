@@ -6,12 +6,12 @@ import {
   Req,
   UseGuards,
   UsePipes,
-  ValidationPipe,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { AuthenticatedUser } from '../auth/jwt.guard';
 import { OptionalJwtGuard } from '../auth/optional-jwt.guard';
 import { RateLimitTier } from '../auth/rate-limit';
+import { LocalizedValidationPipe } from '../common/i18n/localized-validation.pipe';
 import {
   BehaviorEvent,
   BehaviorEventPublisherService,
@@ -41,7 +41,7 @@ export class EventsController {
   @HttpCode(202)
   @RateLimitTier('events')
   @UseGuards(OptionalJwtGuard)
-  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @UsePipes(new LocalizedValidationPipe({ whitelist: true, transform: true }))
   track(
     @Body() body: TrackEventsDto,
     @Req() request: Request & { user?: AuthenticatedUser },

@@ -1,5 +1,5 @@
 """Unit tests for the face-shape classifiers (`app/services/face_classifier.py`) and for
-`FaceAnalysisService.analyze_and_store` wiring them in (plan 08).
+`FaceAnalysisService.analyze_and_store` wiring them in.
 
 Main flow only. The ML tests use the committed `v2-full-real-20261005-svm` export; no MediaPipe
 model or real photo is needed (`analyze_face` is replaced by a stub in the service test).
@@ -143,7 +143,7 @@ def test_analyze_and_store_runs_off_the_event_loop_and_persists_model_fields(mon
     assert response.probabilities[FaceShape.OBLONG] == 1.0
 
 
-# --- Plan 2026-11-30 (admin AI model versions): runtime switch, startup resolution, XGBoost ---
+# --- Runtime switch, startup resolution, XGBoost ---
 
 V1_VERSION = "v1-full-real-20260930-svm"
 V5_XGB_VERSION = "v5-full-real-synth-20261019-xgb"
@@ -188,7 +188,7 @@ def _analyze_with(classifier) -> dict:
     return repo.created
 
 
-def test_activate_swaps_the_classifier_of_the_next_analysis_and_persists_it_ac12_ac13_ac15(
+def test_activate_swaps_the_classifier_of_the_next_analysis_and_persists_it(
     monkeypatch, live_v2
 ) -> None:
     _stub_analyze_face(monkeypatch)
@@ -214,7 +214,7 @@ def test_request_that_captured_the_old_classifier_finishes_with_it(monkeypatch, 
     assert _analyze_with(captured)["model_version"] == MODEL_VERSION
 
 
-def test_activate_of_a_missing_version_raises_and_keeps_the_live_model_ac17(live_v2) -> None:
+def test_activate_of_a_missing_version_raises_and_keeps_the_live_model(live_v2) -> None:
     repo = _FakeModelSettingsRepository()
 
     with pytest.raises(ModelLoadError):
@@ -224,7 +224,7 @@ def test_activate_of_a_missing_version_raises_and_keeps_the_live_model_ac17(live
     assert repo.writes == []
 
 
-def test_startup_uses_the_stored_version_when_it_loads_ac15(monkeypatch) -> None:
+def test_startup_uses_the_stored_version_when_it_loads(monkeypatch) -> None:
     monkeypatch.setattr(face_classifier, "_classifier", None)
 
     async def stored() -> str:
@@ -236,7 +236,7 @@ def test_startup_uses_the_stored_version_when_it_loads_ac15(monkeypatch) -> None
     assert face_classifier.get_face_shape_classifier() is classifier
 
 
-def test_startup_falls_back_to_env_when_the_stored_version_cannot_load_ac18(
+def test_startup_falls_back_to_env_when_the_stored_version_cannot_load(
     monkeypatch, caplog
 ) -> None:
     monkeypatch.setattr(face_classifier, "_classifier", None)
@@ -254,7 +254,7 @@ def test_startup_falls_back_to_env_when_the_stored_version_cannot_load_ac18(
     )
 
 
-def test_xgboost_model_with_integer_classes_loads_and_predicts_ac19() -> None:
+def test_xgboost_model_with_integer_classes_loads_and_predicts() -> None:
     classifier = load_classifier(_settings(FACE_SHAPE_MODEL_VERSION=V5_XGB_VERSION))
 
     result = classifier.predict(_FEATURES, _LEGACY)

@@ -39,7 +39,7 @@ the face shape for contrast, and avoid a frame that echoes the face's own outlin
 These are a documented judgment call (consistent with how
 `face-processing-service/app/services/face_shape_service.py` documents its own
 rule-based classification thresholds as literature-based approximations, not a
-trained/validated model) — reasonable starting heuristics for a thesis project, easy
+trained/validated model) — reasonable starting heuristics, easy
 to tune later without touching any code path that consumes this table.
 """
 from app.schemas.recommend import FaceShape, FrameShape

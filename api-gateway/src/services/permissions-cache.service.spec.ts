@@ -44,7 +44,7 @@ describe('PermissionsCacheService', () => {
     );
   });
 
-  it('returns cached permissions without calling user-service on a hit (AC4)', async () => {
+  it('returns cached permissions without calling user-service on a hit', async () => {
     redis.get.mockResolvedValue(JSON.stringify(PERMISSIONS));
 
     await expect(service.getPermissions(USER_ID)).resolves.toEqual(PERMISSIONS);
@@ -54,7 +54,7 @@ describe('PermissionsCacheService', () => {
     expect(redis.setEx).not.toHaveBeenCalled();
   });
 
-  it('on a miss calls user-service once and caches the result with the TTL (AC4)', async () => {
+  it('on a miss calls user-service once and caches the result with the TTL', async () => {
     redis.get.mockResolvedValue(null);
 
     await expect(service.getPermissions(USER_ID)).resolves.toEqual(PERMISSIONS);
@@ -69,7 +69,7 @@ describe('PermissionsCacheService', () => {
     );
   });
 
-  it('writes the fetched value only against the generations read BEFORE the fetch, so an invalidation during the fetch wins (AC4)', async () => {
+  it('writes the fetched value only against the generations read BEFORE the fetch, so an invalidation during the fetch wins', async () => {
     redis.get.mockResolvedValue(null);
     redis.mgetOrThrow.mockResolvedValue(['3', '7']);
     // An invalidation lands while user-service is answering.
@@ -90,7 +90,7 @@ describe('PermissionsCacheService', () => {
     expect(redis.setEx).not.toHaveBeenCalled();
   });
 
-  it('falls back to user-service when Redis is down — real RedisService, never connected (AC6)', async () => {
+  it('falls back to user-service when Redis is down — real RedisService, never connected', async () => {
     // Real RedisService: lazyConnect + no offline queue, and onModuleInit is not
     // called, so every command fails at once without touching the network.
     const realRedis = new RedisService({
@@ -111,20 +111,20 @@ describe('PermissionsCacheService', () => {
     }
   });
 
-  it('invalidateUser deletes only that user key; invalidateAll deletes perm:* (AC5)', async () => {
+  it('invalidateUser deletes only that user key; invalidateAll deletes perm:*', async () => {
     await service.invalidateUser(USER_ID);
     await service.invalidateAll();
 
     expect(redis.del).toHaveBeenCalledWith('perm:user-1');
     expect(redis.delByPattern).toHaveBeenCalledWith('perm:*');
-    // Each invalidation also bumps its generation counter (AC4).
+    // Each invalidation also bumps its generation counter.
     expect(redis.incr).toHaveBeenCalledWith('permgen:user-1');
     expect(redis.incr).toHaveBeenCalledWith('permgen:all');
     expect(redis.expire).toHaveBeenCalledWith('permgen:user-1', 86400);
     expect(redis.expire).toHaveBeenCalledWith('permgen:all', 86400);
   });
 
-  it('after a 5xx from user-service, a cache miss within 10 s throws 503 without calling upstream (AC8)', async () => {
+  it('after a 5xx from user-service, a cache miss within 10 s throws 503 without calling upstream', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
     try {
       redis.get.mockResolvedValue(null);

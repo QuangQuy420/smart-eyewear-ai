@@ -8,6 +8,7 @@ import hmac
 from fastapi import Depends, Header, HTTPException, status
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import translate
 
 
 def require_internal_key(
@@ -25,5 +26,5 @@ def require_internal_key(
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Không có quyền truy cập nội bộ",
+            detail=translate("internal.forbidden"),
         )

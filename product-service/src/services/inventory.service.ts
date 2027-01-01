@@ -16,11 +16,10 @@ import {
 } from '../repositories/tokens';
 
 /**
- * Orchestrates the checkout saga's stock steps for `OrderSagaEventConsumer` (T-PS-3): reserve
+ * Orchestrates the checkout saga's stock steps for `OrderSagaEventConsumer`: reserve
  * on `stock.reserve.requested`, release on `stock.release.requested`, commit on
  * `payment.completed`, and restock on `stock.restock.requested` (refund of a cancelled, paid
- * order). Thin —
- * delegates locking/quantity math to `IInventoryRepository` and idempotency bookkeeping to
+ * order). Thin — delegates locking/quantity math to `IInventoryRepository` and idempotency bookkeeping to
  * `IStockReservationRepository`, and replies via `IOrderSagaEventPublisher`. A reply that
  * the broker did not confirm rejects, so the consumer nacks + requeues the request instead
  * of acking it with the reply lost; redelivery is safe because every step is idempotent.
@@ -41,7 +40,7 @@ export class InventoryService {
   ) {}
 
   /**
-   * Handles `stock.reserve.requested` (AC1-AC3). Idempotent (NFR2): a duplicate request
+   * Handles `stock.reserve.requested`. Idempotent: a duplicate request
    * for an order that already has a RESERVED row skips re-reserving and just re-publishes
    * `stock.reserved`, so a caller that missed the first reply can still progress without
    * double-incrementing `reservedQuantity`. An order whose rows already moved on
@@ -83,10 +82,11 @@ export class InventoryService {
       });
     } catch (error) {
       if (error instanceof InsufficientStockError) {
-        await this.sagaPublisher.publishStockReserveRejected(
-          orderId,
-          error.message,
-        );
+        await this.sagaPublisher.publishStockReserveRejected(orderId, {
+          reason: error.message,
+          reasonCode: 'INSUFFICIENT_STOCK',
+          reasonParams: { items: error.shortages },
+        });
         return;
       }
       throw error;
@@ -96,7 +96,7 @@ export class InventoryService {
   }
 
   /**
-   * Handles `stock.release.requested` (AC4/AC5/AC8). Idempotent (NFR2): only decrements
+   * Handles `stock.release.requested`. Idempotent: only decrements
    * `reservedQuantity` if a RESERVED row exists for this order — repeating the release for
    * an already-RELEASED (or never-reserved) order is a safe no-op. Publishes nothing back
    * (fire-and-forget compensation — order-service has already moved on).

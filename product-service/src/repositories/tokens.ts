@@ -1,6 +1,6 @@
 /**
  * DI tokens for repository interfaces (Dependency Inversion — services depend on these
- * interfaces, not on TypeORM directly). See coder.md §2.
+ * interfaces, not on TypeORM directly).
  */
 export const BRAND_REPOSITORY = Symbol('BRAND_REPOSITORY');
 export const CATEGORY_REPOSITORY = Symbol('CATEGORY_REPOSITORY');

@@ -85,7 +85,7 @@ class S3ImageStorageRepository:
             self._client.head_bucket(Bucket=self._bucket)
         except ClientError:
             self._client.create_bucket(Bucket=self._bucket)
-        # No `put_bucket_policy` call here on purpose — bucket stays private (AC8).
+        # No `put_bucket_policy` call here on purpose — bucket stays private.
 
     def upload(self, key: str, data: bytes, content_type: str) -> None:
         self._client.put_object(

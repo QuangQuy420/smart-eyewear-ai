@@ -1,5 +1,5 @@
-"""Unit tests for `HttpxFaceAnalysisClient` — face-processing-service's internal API
-(plan 11, T5). `httpx.MockTransport` swapped in via a monkeypatched `httpx.AsyncClient`,
+"""Unit tests for `HttpxFaceAnalysisClient` — face-processing-service's internal API.
+`httpx.MockTransport` swapped in via a monkeypatched `httpx.AsyncClient`,
 same as `test_product_client.py`; no real network.
 """
 import asyncio
@@ -33,7 +33,7 @@ def _install_mock_transport(monkeypatch: pytest.MonkeyPatch, transport: httpx.Mo
     )
 
 
-def test_get_by_id_sends_the_internal_key_and_parses_probabilities_AC7(
+def test_get_by_id_sends_the_internal_key_and_parses_probabilities(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured: dict = {}
@@ -44,7 +44,7 @@ def test_get_by_id_sends_the_internal_key_and_parses_probabilities_AC7(
             200,
             json={
                 "success": True,
-                "message": "Thành công",
+                "message": "Success",
                 "data": {
                     "analysisId": str(_ANALYSIS_ID),
                     "userId": str(_USER_ID),
@@ -65,17 +65,18 @@ def test_get_by_id_sends_the_internal_key_and_parses_probabilities_AC7(
     assert request.url.path == f"/internal/analyses/{_ANALYSIS_ID}"
     assert request.url.params["userId"] == str(_USER_ID)
     assert request.headers["X-Internal-Key"] == "test-internal-key"
+    assert request.headers["Accept-Language"] == "en"
     assert analysis.analysisId == str(_ANALYSIS_ID)
     assert analysis.faceShape == FaceShape.OVAL
     assert analysis.probabilities == {FaceShape.OVAL: 0.7, FaceShape.ROUND: 0.3}
 
 
-def test_get_latest_returns_none_when_the_user_has_no_analysis_AC5(
+def test_get_latest_returns_none_when_the_user_has_no_analysis(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == f"/internal/users/{_USER_ID}/latest-analysis"
-        return httpx.Response(404, json={"success": False, "message": "Không tìm thấy"})
+        return httpx.Response(404, json={"success": False, "message": "Not found"})
 
     _install_mock_transport(monkeypatch, httpx.MockTransport(handler))
 

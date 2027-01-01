@@ -1,4 +1,5 @@
 import { IsString, Matches } from 'class-validator';
+import { validationText } from '../../common/i18n/localized-validation.pipe';
 import { MODEL_VERSION_PATTERN } from '../../common/pattern.pipe';
 
 /**
@@ -7,9 +8,9 @@ import { MODEL_VERSION_PATTERN } from '../../common/pattern.pipe';
  * truth); this only rejects a malformed name at the gateway edge.
  */
 export class ActivateModelDto {
-  @IsString({ message: 'version phải là chuỗi' })
+  @IsString()
   @Matches(MODEL_VERSION_PATTERN, {
-    message: 'version không đúng định dạng phiên bản mô hình',
+    message: validationText('field.modelVersion'),
   })
   version: string;
 }

@@ -6,11 +6,6 @@ import { IOrderSagaEventPublisher } from '../repositories/order-saga-event-publi
 import { Payment } from '../db/entities/payment.entity';
 import { PaymentStatus } from '../db/enums/payment-status.enum';
 
-// Matches the plan's Open Question Q1 default — `PAYMENT_MIN_CARD_AMOUNT` env var is left
-// unset in these tests (see `configService.get` mock below), so `PaymentsService` falls back
-// to this same constant.
-const DEFAULT_MIN_CARD_AMOUNT = 1_000_000;
-
 function buildPayment(overrides: Partial<Payment> = {}): Payment {
   return {
     id: 'payment-id-1',
@@ -52,7 +47,7 @@ describe('PaymentsService', () => {
       publishPaymentRefunded: jest.fn().mockResolvedValue(undefined),
     };
     // No `PAYMENT_MIN_CARD_AMOUNT` override — PaymentsService's constructor falls back to
-    // its own DEFAULT_MIN_CARD_AMOUNT (1,000,000), which these tests assert against.
+    // its default minimum (1,000,000), which these tests assert against.
     configService = {
       get: jest.fn().mockReturnValue(undefined),
     };
@@ -65,7 +60,7 @@ describe('PaymentsService', () => {
     );
   });
 
-  it('pays a CARD request at/above the minimum, persists PAID, and publishes payment.completed (AC1)', async () => {
+  it('pays a CARD request at/above the minimum, persists PAID, and publishes payment.completed', async () => {
     const stored = buildPayment({
       id: 'payment-1',
       orderId: 'order-1',
@@ -99,8 +94,9 @@ describe('PaymentsService', () => {
     expect(sagaPublisher.publishPaymentFailed).not.toHaveBeenCalled();
   });
 
-  it('fails a CARD request below the minimum with a Vietnamese reason naming the minimum, persists FAILED (AC2)', async () => {
-    const failureReason = `Số tiền thanh toán dưới hạn mức tối thiểu (tối thiểu ${DEFAULT_MIN_CARD_AMOUNT.toLocaleString('vi-VN')} ₫)`;
+  it('fails a CARD request below the minimum with a reason naming the minimum, persists FAILED', async () => {
+    const failureReason =
+      'i18n:{"key":"reason.PAYMENT_BELOW_MINIMUM","params":{"minAmount":1000000}}';
     const stored = buildPayment({
       id: 'payment-2',
       orderId: 'order-2',
@@ -118,18 +114,20 @@ describe('PaymentsService', () => {
       'ORD-2',
       500_000,
       'CARD',
-      expect.stringContaining('1.000.000'),
-    );
-    expect(paymentRepository.createPaid).not.toHaveBeenCalled();
-    expect(sagaPublisher.publishPaymentFailed).toHaveBeenCalledWith(
-      'order-2',
       failureReason,
     );
+    expect(paymentRepository.createPaid).not.toHaveBeenCalled();
+    expect(sagaPublisher.publishPaymentFailed).toHaveBeenCalledWith('order-2', {
+      reason: 'The payment amount is below the minimum (minimum 1,000,000 VND)',
+      reasonCode: 'PAYMENT_BELOW_MINIMUM',
+      reasonParams: { minAmount: 1_000_000 },
+    });
     expect(sagaPublisher.publishPaymentCompleted).not.toHaveBeenCalled();
   });
 
-  it('fails a non-CARD payment method with a Vietnamese reason naming the unsupported method (AC3)', async () => {
-    const failureReason = 'Phương thức thanh toán không được hỗ trợ: COD';
+  it('fails a non-CARD payment method with a reason naming the unsupported method', async () => {
+    const failureReason =
+      'i18n:{"key":"reason.PAYMENT_METHOD_NOT_SUPPORTED","params":{"method":"COD"}}';
     const stored = buildPayment({
       id: 'payment-3',
       orderId: 'order-3',
@@ -153,17 +151,18 @@ describe('PaymentsService', () => {
       'ORD-3',
       2_000_000,
       'COD',
-      expect.stringContaining('COD'),
-    );
-    expect(paymentRepository.createPaid).not.toHaveBeenCalled();
-    expect(sagaPublisher.publishPaymentFailed).toHaveBeenCalledWith(
-      'order-3',
       failureReason,
     );
+    expect(paymentRepository.createPaid).not.toHaveBeenCalled();
+    expect(sagaPublisher.publishPaymentFailed).toHaveBeenCalledWith('order-3', {
+      reason: 'This payment method is not supported: COD',
+      reasonCode: 'PAYMENT_METHOD_NOT_SUPPORTED',
+      reasonParams: { method: 'COD' },
+    });
     expect(sagaPublisher.publishPaymentCompleted).not.toHaveBeenCalled();
   });
 
-  it('does not re-decide or re-persist a duplicate request for an already-PAID order, just re-publishes (AC4)', async () => {
+  it('does not re-decide or re-persist a duplicate request for an already-PAID order, just re-publishes', async () => {
     const stored = buildPayment({
       id: 'payment-4',
       orderId: 'order-4',
@@ -190,8 +189,9 @@ describe('PaymentsService', () => {
     expect(sagaPublisher.publishPaymentFailed).not.toHaveBeenCalled();
   });
 
-  it('does not re-decide or re-persist a duplicate request for an already-FAILED order, just re-publishes (AC4)', async () => {
-    const failureReason = `Số tiền thanh toán dưới hạn mức tối thiểu (tối thiểu ${DEFAULT_MIN_CARD_AMOUNT.toLocaleString('vi-VN')} ₫)`;
+  it('does not re-decide or re-persist a duplicate request for an already-FAILED order, just re-publishes the reason and its code', async () => {
+    const failureReason =
+      'i18n:{"key":"reason.PAYMENT_BELOW_MINIMUM","params":{"minAmount":1000000}}';
     const stored = buildPayment({
       id: 'payment-5',
       orderId: 'order-5',
@@ -205,14 +205,15 @@ describe('PaymentsService', () => {
 
     expect(paymentRepository.createPaid).not.toHaveBeenCalled();
     expect(paymentRepository.createFailed).not.toHaveBeenCalled();
-    expect(sagaPublisher.publishPaymentFailed).toHaveBeenCalledWith(
-      'order-5',
-      failureReason,
-    );
+    expect(sagaPublisher.publishPaymentFailed).toHaveBeenCalledWith('order-5', {
+      reason: 'The payment amount is below the minimum (minimum 1,000,000 VND)',
+      reasonCode: 'PAYMENT_BELOW_MINIMUM',
+      reasonParams: { minAmount: 1_000_000 },
+    });
     expect(sagaPublisher.publishPaymentCompleted).not.toHaveBeenCalled();
   });
   describe('refundPayment', () => {
-    it('refunds a PAID payment: flips it to REFUNDED and publishes payment.refunded (AC32)', async () => {
+    it('refunds a PAID payment: flips it to REFUNDED and publishes payment.refunded', async () => {
       paymentRepository.findByOrderId.mockResolvedValue(
         buildPayment({
           id: 'payment-6',
@@ -221,7 +222,7 @@ describe('PaymentsService', () => {
         }),
       );
 
-      await service.refundPayment('order-6', 'Đơn hàng đã bị huỷ');
+      await service.refundPayment('order-6', 'Order cancelled');
 
       expect(paymentRepository.changeStatus).toHaveBeenCalledWith(
         'order-6',
@@ -237,7 +238,7 @@ describe('PaymentsService', () => {
       expect(sagaPublisher.publishPaymentFailed).not.toHaveBeenCalled();
     });
 
-    it('a second refund request for an already-REFUNDED payment only re-publishes payment.refunded (AC32)', async () => {
+    it('a second refund request for an already-REFUNDED payment only re-publishes payment.refunded', async () => {
       paymentRepository.findByOrderId.mockResolvedValue(
         buildPayment({
           id: 'payment-7',
@@ -256,7 +257,7 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('publishes nothing when no payment is stored for the order (AC32)', async () => {
+    it('publishes nothing when no payment is stored for the order', async () => {
       paymentRepository.findByOrderId.mockResolvedValue(null);
 
       await service.refundPayment('order-missing');

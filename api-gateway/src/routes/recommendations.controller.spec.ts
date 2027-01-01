@@ -22,13 +22,13 @@ describe('RecommendationsController', () => {
   });
 
   describe('forYou', () => {
-    it('is protected by JwtGuard (AC10)', () => {
+    it('is protected by JwtGuard', () => {
       expect(
         Reflect.getMetadata(GUARDS_METADATA, RecommendationsController.prototype.forYou),
       ).toEqual([JwtGuard]);
     });
 
-    it('passes the authenticated userId and query to the proxy (AC10)', async () => {
+    it('passes the authenticated userId and query to the proxy', async () => {
       const request = { user: { userId: 'user-1' } } as unknown as Request & {
         user: AuthenticatedUser;
       };
@@ -44,13 +44,13 @@ describe('RecommendationsController', () => {
   describe('recommend', () => {
     const body = { faceShape: 'OVAL' };
 
-    it('is guarded by OptionalJwtGuard so guests stay allowed (AC1)', () => {
+    it('is guarded by OptionalJwtGuard so guests stay allowed', () => {
       expect(
         Reflect.getMetadata(GUARDS_METADATA, RecommendationsController.prototype.recommend),
       ).toEqual([OptionalJwtGuard]);
     });
 
-    it('passes the userId when a user is present (AC1)', async () => {
+    it('passes the userId when a user is present', async () => {
       const request = { user: { userId: 'user-1' } } as unknown as Request & {
         user?: AuthenticatedUser;
       };
@@ -60,7 +60,7 @@ describe('RecommendationsController', () => {
       expect(recommendationProxyService.recommend).toHaveBeenCalledWith(body, 'user-1');
     });
 
-    it('passes no userId for a guest (AC1)', async () => {
+    it('passes no userId for a guest', async () => {
       const request = {} as unknown as Request & { user?: AuthenticatedUser };
 
       await controller.recommend(body, request);

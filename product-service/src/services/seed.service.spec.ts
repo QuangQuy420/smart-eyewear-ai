@@ -124,7 +124,7 @@ describe('SeedService', () => {
     mockedReadFileSync.mockReset();
   });
 
-  it('rejects a seed file with fewer than 10 products (AC3 guard)', async () => {
+  it('rejects a seed file with fewer than 10 products', async () => {
     mockedReadFileSync.mockReturnValue(JSON.stringify(buildValidSeedFile(9)));
 
     await expect(service.run('seed.json')).rejects.toThrow(/at least 10/);
@@ -201,9 +201,11 @@ describe('SeedService', () => {
     expect(summary.productsFailed).toBe(1);
     expect(summary.productsCreated).toBe(19);
   });
-  it('passes material_type, measurements and image kind through to create (AC8, AC10)', async () => {
+  it('passes descriptions, material_type, measurements and image kind through to create', async () => {
     const seedFile = buildValidSeedFile(10);
     seedFile.products[0] = buildProduct(0, {
+      description: 'English text',
+      description_vi: 'Mô tả tiếng Việt',
       material_type: 'ACETATE',
       lens_width_mm: 52,
       bridge_width_mm: 18,
@@ -222,6 +224,8 @@ describe('SeedService', () => {
     expect(productRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         sku: 'SKU-0',
+        description: 'English text',
+        descriptionVi: 'Mô tả tiếng Việt',
         materialType: MaterialType.ACETATE,
         lensWidthMm: 52,
         bridgeWidthMm: 18,
@@ -245,7 +249,7 @@ describe('SeedService', () => {
     );
   });
 
-  it('fails only the product whose material_type is invalid (AC8)', async () => {
+  it('fails only the product whose material_type is invalid', async () => {
     const seedFile = buildValidSeedFile(10);
     seedFile.products[0] = buildProduct(0, { material_type: 'WOOD' });
     mockedReadFileSync.mockReturnValue(JSON.stringify(seedFile));

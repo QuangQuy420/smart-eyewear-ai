@@ -4,7 +4,7 @@
 # is required healthy via `depends_on` before this container starts).
 #
 # The prod image (final stage) only ships compiled `dist/` + `node_modules` (no package.json,
-# no ts-node) — CLAUDE.md documents `node_modules/.bin/typeorm migration:run -d
+# no ts-node) — use `node_modules/.bin/typeorm migration:run -d
 # dist/db/data-source.js` as the container-safe command. The `dev` stage still has the full
 # source + devDependencies (ts-node), so it uses the same CLI the `npm run migration:run` script
 # wraps (`typeorm-ts-node-commonjs -d src/db/data-source.ts`).

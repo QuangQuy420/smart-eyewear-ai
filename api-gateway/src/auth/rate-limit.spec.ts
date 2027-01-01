@@ -5,7 +5,7 @@ describe('userOrIpTracker', () => {
   const JWT_SECRET = Buffer.from('test-secret-at-least-32-bytes-long!!').toString('base64');
   const tracker = userOrIpTracker(JWT_SECRET);
 
-  it('tracks a caller with a valid JWT by userId (Q2, AC1)', () => {
+  it('tracks a caller with a valid JWT by userId', () => {
     const token = jwt.sign(
       { userId: 'u1', email: 'a@example.com', sub: 'alice' },
       Buffer.from(JWT_SECRET, 'base64'),
@@ -16,7 +16,7 @@ describe('userOrIpTracker', () => {
     ).toBe('u1');
   });
 
-  it('tracks a caller without a token or with an invalid token by IP (Q2, AC1)', () => {
+  it('tracks a caller without a token or with an invalid token by IP', () => {
     const badToken = jwt.sign({ userId: 'u1' }, 'some-other-secret');
 
     expect(tracker({ headers: {}, ip: '10.0.0.1' })).toBe('10.0.0.1');

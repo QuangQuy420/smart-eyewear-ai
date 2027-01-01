@@ -3,7 +3,7 @@
 `FaceShape` reuses the exact 6 values from `product-service`'s `FaceShape` enum
 (`product-service/src/db/enums/face-shape.enum.ts:6-13`) so results are directly
 comparable with product-service data later. Do not invent a 7th value or rename any
-of these (per the plan). This is a naming convention only, not a DB/FK constraint —
+of these. This is a naming convention only, not a DB/FK constraint —
 `face_processing_db` has no cross-database foreign keys to `product_db`.
 """
 import enum
@@ -41,7 +41,7 @@ class FaceAnalysis(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    # Which classifier produced the result — null for rows created before plan 08.
+    # Which classifier produced the result — null for rows created before the ML classifier.
     model_version: Mapped[str | None] = mapped_column(String(64))
     method: Mapped[str | None] = mapped_column(String(16))
     # {FaceShape value: probability} for all 6 shapes.

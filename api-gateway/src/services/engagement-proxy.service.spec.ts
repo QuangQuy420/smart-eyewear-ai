@@ -47,7 +47,7 @@ describe('EngagementProxyService', () => {
     it('forwards to POST /products/:id/reviews with X-User-Id + X-User-Name and returns the body unchanged', async () => {
       const body = {
         success: true,
-        message: 'Thành công',
+        message: 'Success',
         data: { id: 'r1', productId: 'p1', rating: 5, reviewerName: 'alice' },
       };
       httpService.post.mockReturnValue(of(axiosResponse(body)));
@@ -66,7 +66,7 @@ describe('EngagementProxyService', () => {
     it('passes through a downstream 403 envelope as an HttpException with the same status', async () => {
       const envelope = {
         success: false,
-        message: 'Bạn cần mua sản phẩm trước khi đánh giá',
+        message: 'Buy this product before you review it',
         error: { code: 'FORBIDDEN', details: null },
       };
       const axiosError = {

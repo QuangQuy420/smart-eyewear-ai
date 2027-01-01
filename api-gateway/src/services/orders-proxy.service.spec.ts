@@ -24,7 +24,7 @@ describe('OrdersProxyService', () => {
     it('forwards to POST /api/v1/carts/{userId}/refresh and returns the body', async () => {
       const body = {
         success: true,
-        message: 'Thành công',
+        message: 'Success',
         data: { cart: { items: [] }, changedVariantIds: ['v1'] },
       };
       httpService.post.mockReturnValue(
@@ -40,7 +40,7 @@ describe('OrdersProxyService', () => {
     });
   });
   describe('getOrderDetail', () => {
-    it('encodes the order id so ../ cannot reach another upstream path (AC1)', async () => {
+    it('encodes the order id so ../ cannot reach another upstream path', async () => {
       httpService.get.mockReturnValue(
         of({ data: { success: true }, status: 200 } as AxiosResponse),
       );

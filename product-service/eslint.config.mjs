@@ -6,10 +6,8 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    // `src/db/migrations/**` is TypeORM-CLI-generated SQL, not hand-written — don't
-    // reformat/lint generated code (coder.md §0: never run formatters that rewrite
-    // files wholesale; the same principle applies to not hand-wrapping generated SQL
-    // strings to satisfy prettier).
+    // `src/db/migrations/**` is TypeORM-CLI-generated SQL, so it is not linted or
+    // wrapped to satisfy prettier.
     ignores: ['eslint.config.mjs', 'dist/**', 'src/db/migrations/**'],
   },
   eslint.configs.recommended,

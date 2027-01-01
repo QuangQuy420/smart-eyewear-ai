@@ -1,5 +1,5 @@
 """FinalScore math shared by serving (`ranking_service.rank`) and the offline hybrid
-experiment (`ml/recommendation`, imported through `PYTHONPATH`, plan 12).
+experiment (`ml/recommendation`, imported through `PYTHONPATH`).
 
 - `normalize_preference` rescales the PreferenceScores of ONE candidate list:
   `none` keeps the calibrated values (median ≈ 0.01, so FaceFit dominates the sum),

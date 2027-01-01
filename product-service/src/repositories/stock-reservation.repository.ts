@@ -7,7 +7,7 @@ import { ReserveItem } from './inventory.repository';
 
 export interface IStockReservationRepository {
   /**
-   * Idempotency check before reserving (NFR2): the distinct statuses of every reservation row
+   * Idempotency check before reserving: the distinct statuses of every reservation row
    * already recorded for this order (empty when the order was never reserved).
    */
   findStatusesForOrder(orderId: string): Promise<StockReservationStatus[]>;
@@ -29,7 +29,7 @@ export interface IStockReservationRepository {
    * Flips every RESERVED row for this order to RELEASED. Returns `true` if any row was
    * flipped (i.e. the order was actually reserved), `false` if there was nothing to do —
    * a repeat release for an already-RELEASED (or never-reserved) order is then a safe
-   * no-op for the caller (NFR2/AC8). Accepts an optional `manager` so
+   * no-op for the caller. Accepts an optional `manager` so
    * `InventoryService.release()` can run this in the same transaction as the inventory
    * decrement, so a crash between the two never leaves `reservedQuantity` permanently
    * inflated.

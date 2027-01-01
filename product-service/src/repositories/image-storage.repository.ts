@@ -21,7 +21,7 @@ export interface IImageStorageRepository {
 }
 
 /**
- * Wraps `@aws-sdk/client-s3` against MinIO (S3-compatible) for product images (T10).
+ * Wraps `@aws-sdk/client-s3` against MinIO (S3-compatible) for product images.
  * Creates the `product-images` bucket on module init if it doesn't already exist.
  */
 @Injectable()

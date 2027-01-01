@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as amqplib from 'amqplib';
+import { FailureReason } from '../common/i18n/stored-reason';
 
 export interface IOrderSagaEventPublisher {
   publishPaymentCompleted(
@@ -13,7 +14,7 @@ export interface IOrderSagaEventPublisher {
     paymentId: string,
     transactionCode: string,
   ): Promise<void>;
-  publishPaymentFailed(orderId: string, reason: string): Promise<void>;
+  publishPaymentFailed(orderId: string, failure: FailureReason): Promise<void>;
   publishPaymentRefunded(orderId: string, paymentId: string): Promise<void>;
 }
 
@@ -186,11 +187,14 @@ export class RabbitMqOrderSagaEventPublisher
     });
   }
 
-  async publishPaymentFailed(orderId: string, reason: string): Promise<void> {
+  async publishPaymentFailed(
+    orderId: string,
+    failure: FailureReason,
+  ): Promise<void> {
     await this.publish(orderId, 'payment.failed', {
       orderId,
       occurredAt: new Date().toISOString(),
-      reason,
+      ...failure,
     });
   }
 

@@ -7,7 +7,7 @@ import { ProductStatus } from '../db/enums/product-status.enum';
 export interface IWishlistRepository {
   /**
    * `INSERT … ON CONFLICT DO NOTHING` on (user_id, product_id) — returns `true` only when a
-   * new row was inserted, so a repeated like is a safe no-op (AC1).
+   * new row was inserted, so a repeated like is a safe no-op.
    */
   add(
     userId: string,
@@ -22,7 +22,7 @@ export interface IWishlistRepository {
   ): Promise<boolean>;
   /**
    * One page (1-based) of the user's liked product ids, newest like first, restricted to
-   * PUBLISHED non-deleted products so `total` matches what the caller can hydrate (AC2).
+   * PUBLISHED non-deleted products so `total` matches what the caller can hydrate.
    */
   findPublishedProductIdsPage(
     userId: string,

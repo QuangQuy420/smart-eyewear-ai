@@ -1,6 +1,6 @@
-"""Router tests for the shared response envelope: `GET /analyses` pagination (AC3) and
-the error envelope on a 404 (AC2); plan 08: the new history fields, the head-pose 400 and
-`/internal/users/{userId}/latest-analysis`; plan 2026-12-19 (stop storing face images): no photo
+"""Router tests for the shared response envelope: `GET /analyses` pagination and
+the error envelope on a 404; the ML history fields, the head-pose 400 and
+`/internal/users/{userId}/latest-analysis`; no photo
 upload, no `imageUrl`, no storage call on delete.
 
 No real DB or MinIO — `get_face_analysis_service` is overridden with a real
@@ -77,8 +77,8 @@ class FakeFaceAnalysisRepository:
 
 
 class FakeImageStorage:
-    """Behaves like MinIO being down (AC5): every call is recorded, then fails. The service
-    keeps it injected but must never call it (plan 2026-12-19)."""
+    """Behaves like MinIO being down: every call is recorded, then fails. The service
+    keeps it injected but must never call it."""
 
     def __init__(self) -> None:
         self.calls: list[str] = []
@@ -153,7 +153,7 @@ def test_list_analyses_returns_model_fields(client: TestClient) -> None:
     assert item["quality"] is None
 
 
-def test_list_analyses_items_have_no_image_url_ac2_ac3(
+def test_list_analyses_items_have_no_image_url(
     client: TestClient, storage: FakeImageStorage, rows: list[SimpleNamespace]
 ) -> None:
     response = client.get("/analyses", headers={"X-User-Id": str(USER_ID)})
@@ -165,7 +165,7 @@ def test_list_analyses_items_have_no_image_url_ac2_ac3(
     assert storage.calls == []
 
 
-def test_delete_analysis_returns_no_content_without_calling_storage_ac6(
+def test_delete_analysis_returns_no_content_without_calling_storage(
     client: TestClient,
     storage: FakeImageStorage,
     repo: FakeFaceAnalysisRepository,
@@ -186,24 +186,28 @@ def test_delete_unknown_analysis_returns_not_found_envelope(client: TestClient) 
     assert response.status_code == 404
     body = response.json()
     assert body["success"] is False
-    assert body["message"] == "Không tìm thấy lịch sử phân tích."
+    assert body["message"] == "The analysis was not found in your history."
     assert body["error"]["code"] == "NOT_FOUND"
 
 
 class _PoseRejectingService:
     async def analyze_and_store(self, **kwargs):
-        raise FacePoseError(
-            "Khuôn mặt đang quay nghiêng quá nhiều — vui lòng nhìn thẳng vào camera và chụp lại."
-        )
+        raise FacePoseError("face.turned")
 
 
-def test_analyze_turned_face_returns_bad_request_with_vietnamese_hint() -> None:
+@pytest.mark.parametrize(
+    ("language", "hint"),
+    [("en", "look straight at the camera"), ("vi", "nhìn thẳng vào camera")],
+)
+def test_analyze_turned_face_returns_bad_request_with_a_localized_hint(
+    language: str, hint: str
+) -> None:
     app.dependency_overrides[get_face_analysis_service] = lambda: _PoseRejectingService()
     try:
         response = TestClient(app).post(
             "/analyze",
             files={"file": ("face.jpg", _image_bytes(8, 8), "image/jpeg")},
-            headers={"X-User-Id": str(USER_ID)},
+            headers={"X-User-Id": str(USER_ID), "Accept-Language": language},
         )
     finally:
         app.dependency_overrides.clear()
@@ -211,7 +215,7 @@ def test_analyze_turned_face_returns_bad_request_with_vietnamese_hint() -> None:
     assert response.status_code == 400
     body = response.json()
     assert body["error"]["code"] == "BAD_REQUEST"
-    assert "nhìn thẳng vào camera" in body["message"]
+    assert hint in body["message"]
 
 
 class _MustNotBeCalledService:
@@ -219,7 +223,7 @@ class _MustNotBeCalledService:
         raise AssertionError("analyze_and_store must not run for an over-limit image")
 
 
-def test_analyze_image_over_pixel_limit_returns_bad_request_ac48() -> None:
+def test_analyze_image_over_pixel_limit_returns_bad_request() -> None:
     # 6000 x 5000 = 30 MP > the 25 MP default; a 1-bit PNG keeps the upload tiny.
     big_png = _image_bytes(6000, 5000, fmt="PNG", mode="1")
     app.dependency_overrides[get_face_analysis_service] = lambda: _MustNotBeCalledService()
@@ -235,7 +239,7 @@ def test_analyze_image_over_pixel_limit_returns_bad_request_ac48() -> None:
     assert response.status_code == 400
     body = response.json()
     assert body["error"]["code"] == "BAD_REQUEST"
-    assert body["message"] == "Ảnh quá lớn — kích thước tối đa cho phép là 25 triệu điểm ảnh."
+    assert body["message"] == "The photo is too large. The maximum is 25 megapixels."
 
 
 def _fake_outcome(*args, **kwargs) -> FaceAnalysisOutcome:
@@ -266,7 +270,7 @@ class _CreatingRepo(FakeFaceAnalysisRepository):
         return row
 
 
-def test_analyze_persists_result_without_storing_photo_ac1_ac3_ac5(
+def test_analyze_persists_result_without_storing_photo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(face_analysis_service, "analyze_face", _fake_outcome)
@@ -323,10 +327,10 @@ def test_latest_analysis_for_user_without_analyses_is_not_found(client: TestClie
     response = client.get(f"/internal/users/{uuid.uuid4()}/latest-analysis", headers=_INTERNAL_KEY)
 
     assert response.status_code == 404
-    assert response.json()["message"] == "Người dùng chưa có kết quả phân tích khuôn mặt."
+    assert response.json()["message"] == "The user has no face analysis yet."
 
 
-def test_user_analysis_returns_owned_analysis_with_probabilities_ac7(
+def test_user_analysis_returns_owned_analysis_with_probabilities(
     client: TestClient, rows: list[SimpleNamespace]
 ) -> None:
     response = client.get(
@@ -354,4 +358,4 @@ def test_user_analysis_owned_by_another_user_is_not_found(
     assert response.status_code == 404
     body = response.json()
     assert body["error"]["code"] == "NOT_FOUND"
-    assert body["message"] == "Không tìm thấy kết quả phân tích khuôn mặt."
+    assert body["message"] == "The face analysis was not found."

@@ -20,7 +20,7 @@ from app.db.models import BehaviorEventType, Interaction
 from app.db.session import get_db_session, get_sessionmaker
 from app.schemas.behavior_event import BehaviorEvent
 
-# Admin analytics day buckets (plan 15) — calendar days in Vietnam time.
+# Admin analytics day buckets — calendar days in Vietnam time.
 ADMIN_TIMEZONE_NAME = "Asia/Ho_Chi_Minh"
 SIMULATOR_SOURCE = "simulator"
 # Admin `source` filter — `real` = every source except the simulator.

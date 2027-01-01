@@ -5,7 +5,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
@@ -14,6 +13,7 @@ import { PaginationQueryDto } from './dto/pagination-query.dto';
 import { ProductResponseDto } from './dto/product-response.dto';
 import { CurrentUserId } from './request-user.decorator';
 import { Paginated } from '../common/api-response';
+import { UuidPipe } from '../common/uuid.pipe';
 
 @Controller('wishlist')
 export class WishlistController {
@@ -45,7 +45,7 @@ export class WishlistController {
   @Post(':productId')
   add(
     @CurrentUserId() userId: string,
-    @Param('productId', ParseUUIDPipe) productId: string,
+    @Param('productId', UuidPipe) productId: string,
   ): Promise<{ created: boolean }> {
     return this.wishlistService.add(userId, productId);
   }
@@ -59,7 +59,7 @@ export class WishlistController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @CurrentUserId() userId: string,
-    @Param('productId', ParseUUIDPipe) productId: string,
+    @Param('productId', UuidPipe) productId: string,
   ): Promise<void> {
     await this.wishlistService.remove(userId, productId);
   }

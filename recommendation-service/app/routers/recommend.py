@@ -3,7 +3,7 @@
 
 Validates input (Pydantic body / query, `X-User-Id` header set by api-gateway), delegates
 ranking to `RecommendationService` via `Depends`, and maps downstream errors to clear HTTP
-statuses instead of an unhandled 500 (NFR3/AC6) — mirroring
+statuses instead of an unhandled 500 — mirroring
 `face-processing-service/app/routers/face.py`'s domain-error-to-HTTPException mapping.
 """
 import asyncio
@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.i18n import translate
 from app.db.session import get_db_session
 from app.repositories.catalog_cache import ICatalogCache, get_catalog_cache
 from app.repositories.product_client import (
@@ -43,14 +44,14 @@ def _require_user_id(x_user_id: str | None) -> uuid.UUID:
     if not x_user_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Thiếu header bắt buộc 'X-User-Id'.",
+            detail=translate("header.user_id_missing"),
         )
     try:
         return uuid.UUID(x_user_id)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Header 'X-User-Id' phải là UUID hợp lệ.",
+            detail=translate("header.user_id_invalid"),
         ) from exc
 
 
@@ -131,11 +132,11 @@ async def recommend(
         return await service.recommend(request, user_id=_optional_user_id(x_user_id))
     except ProductServiceTimeoutError as exc:
         raise HTTPException(
-            status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=exc.localized()
         ) from exc
     except ProductServiceUnavailableError as exc:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.localized()
         ) from exc
 
 
@@ -155,9 +156,9 @@ async def for_you(
         return await service.for_you(user_id, limit, faceAnalysisId)
     except ProductServiceTimeoutError as exc:
         raise HTTPException(
-            status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=exc.localized()
         ) from exc
     except (ProductServiceUnavailableError, BehaviorStoreUnavailableError) as exc:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.localized()
         ) from exc

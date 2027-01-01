@@ -3,7 +3,7 @@ api-gateway.
 
 Every route requires `X-Internal-Key` (`require_internal_key`, 403 otherwise). `from`/`to`
 are `YYYY-MM-DD` calendar days in `Asia/Ho_Chi_Minh`; a malformed date becomes 400
-`VALIDATION_FAILED`, a bad range 400 with a Vietnamese message. `/admin/models*` lists the
+`VALIDATION_FAILED`, a bad range 400 `BAD_REQUEST`. `/admin/models*` lists the
 exported face-shape model versions and switches the live one (`PUT /admin/models/active`,
 `X-User-Id` required); see infra/contracts/face-processing-service.md.
 """
@@ -61,19 +61,21 @@ async def get_face_shape_distribution(
     try:
         distribution = await service.face_shape_distribution(date_from, date_to)
     except InvalidDateRangeError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.localized()) from exc
     return ok(distribution)
 
 
-def _model_http_error(exc: Exception) -> HTTPException:
-    """Model-version domain errors → 400 / 404 / 409 with their Vietnamese message."""
+def _model_http_error(
+    exc: InvalidModelRequestError | ModelNotFoundError | RuleModeError,
+) -> HTTPException:
+    """Model-version domain errors → 400 / 404 / 409."""
     if isinstance(exc, ModelNotFoundError):
         status_code = status.HTTP_404_NOT_FOUND
     elif isinstance(exc, RuleModeError):
         status_code = status.HTTP_409_CONFLICT
     else:
         status_code = status.HTTP_400_BAD_REQUEST
-    return HTTPException(status_code=status_code, detail=str(exc))
+    return HTTPException(status_code=status_code, detail=exc.localized())
 
 
 _MODEL_ERRORS = (InvalidModelRequestError, ModelNotFoundError, RuleModeError)

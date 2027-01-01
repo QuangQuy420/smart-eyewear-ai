@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Observable, map } from 'rxjs';
-import { ApiSuccessResponse, Paginated, SUCCESS_MESSAGE } from './api-response';
+import { ApiSuccessResponse, Paginated } from './api-response';
+import { t } from './i18n/translate';
 import { SKIP_ENVELOPE_KEY } from './skip-envelope.decorator';
 
 /**
@@ -36,11 +37,11 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
     if (body instanceof Paginated) {
       return {
         success: true,
-        message: SUCCESS_MESSAGE,
+        message: t('success'),
         data: body.items,
         meta: body.meta,
       };
     }
-    return { success: true, message: SUCCESS_MESSAGE, data: body };
+    return { success: true, message: t('success'), data: body };
   }
 }

@@ -13,12 +13,11 @@ import { ProductVariant } from './product-variant.entity';
 import { ImageKind } from '../enums/image-kind.enum';
 
 /**
- * `ps_product_images` — see plan's Data model table.
- * Deviation from the literal ERD draft (Q11): adds `created_at`/`updated_at` (had none).
+ * `ps_product_images`.
  *
  * `variant_id` is an independent FK from `product_id` — the DB schema does NOT enforce
  * that the variant belongs to the same product; that is enforced at the application
- * layer (see `ProductImagesService`), per Q11.
+ * layer (see `ProductImagesService`).
  */
 @Entity('ps_product_images')
 @Index('UQ_ps_product_images_try_on', ['productId'], {

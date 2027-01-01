@@ -4,12 +4,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AllExceptionsFilter } from './all-exceptions.filter';
+import { localized } from './i18n/translate';
 
-function makeHost() {
+function makeHost(language?: string) {
   const json = jest.fn();
   const status = jest.fn().mockReturnValue({ json });
   const host = {
-    switchToHttp: () => ({ getResponse: () => ({ status }) }),
+    switchToHttp: () => ({
+      getRequest: () => ({ headers: { 'accept-language': language } }),
+      getResponse: () => ({ status }),
+    }),
   } as unknown as ArgumentsHost;
   return { host, status, json };
 }
@@ -17,20 +21,26 @@ function makeHost() {
 describe('AllExceptionsFilter', () => {
   const filter = new AllExceptionsFilter();
 
-  it('maps NotFoundException to a 404 NOT_FOUND envelope (AC2)', () => {
-    const { host, status, json } = makeHost();
+  it.each([
+    [undefined, 'Product p-1 was not found'],
+    ['vi-VN,vi;q=0.9', 'Không tìm thấy sản phẩm p-1'],
+  ])('maps NotFoundException to a 404 envelope for %p', (language, message) => {
+    const { host, status, json } = makeHost(language);
 
-    filter.catch(new NotFoundException('Không tìm thấy sản phẩm.'), host);
+    filter.catch(
+      new NotFoundException(localized('product.notFound', { id: 'p-1' })),
+      host,
+    );
 
     expect(status).toHaveBeenCalledWith(404);
     expect(json).toHaveBeenCalledWith({
       success: false,
-      message: 'Không tìm thấy sản phẩm.',
+      message,
       error: { code: 'NOT_FOUND', details: null },
     });
   });
 
-  it('maps ValidationPipe array messages to a 400 VALIDATION_FAILED envelope (AC4)', () => {
+  it('maps ValidationPipe array messages to a 400 VALIDATION_FAILED envelope', () => {
     const { host, status, json } = makeHost();
     const messages = [
       'page must not be less than 1',

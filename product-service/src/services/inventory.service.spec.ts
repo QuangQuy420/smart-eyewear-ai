@@ -1,6 +1,9 @@
 import { DataSource, EntityManager } from 'typeorm';
 import { InventoryService } from './inventory.service';
-import { IInventoryRepository } from '../repositories/inventory.repository';
+import {
+  IInventoryRepository,
+  InsufficientStockError,
+} from '../repositories/inventory.repository';
 import { IStockReservationRepository } from '../repositories/stock-reservation.repository';
 import { IOrderSagaEventPublisher } from '../repositories/order-saga-event-publisher.repository';
 import { StockReservation } from '../db/entities/stock-reservation.entity';
@@ -66,7 +69,7 @@ describe('InventoryService', () => {
   });
 
   describe('reserve', () => {
-    it('ignores a repeated reserve request for an order whose stock is already COMMITTED (AC24)', async () => {
+    it('ignores a repeated reserve request for an order whose stock is already COMMITTED', async () => {
       stockReservationRepository.findStatusesForOrder.mockResolvedValue([
         StockReservationStatus.COMMITTED,
       ]);
@@ -80,10 +83,36 @@ describe('InventoryService', () => {
       expect(sagaPublisher.publishStockReserved).not.toHaveBeenCalled();
       expect(sagaPublisher.publishStockReserveRejected).not.toHaveBeenCalled();
     });
+
+    it('rejects the whole order with a code and every shortage when stock is missing', async () => {
+      const shortages = [
+        { variantId: 'variant-1', requested: 2, available: 1 },
+        { variantId: 'variant-2', requested: 3, available: 0 },
+      ];
+      stockReservationRepository.findStatusesForOrder.mockResolvedValue([]);
+      inventoryRepository.reserve.mockRejectedValue(
+        new InsufficientStockError(shortages),
+      );
+
+      await service.reserve('order-1', [
+        { variantId: 'variant-1', quantity: 2 },
+        { variantId: 'variant-2', quantity: 3 },
+      ]);
+
+      expect(sagaPublisher.publishStockReserveRejected).toHaveBeenCalledWith(
+        'order-1',
+        {
+          reason:
+            'Not enough stock for variant: variant-1 (requested 2, available 1); variant-2 (requested 3, available 0)',
+          reasonCode: 'INSUFFICIENT_STOCK',
+          reasonParams: { items: shortages },
+        },
+      );
+    });
   });
 
   describe('restock', () => {
-    it('adds COMMITTED quantities back and marks them RESTOCKED; releases rows still RESERVED (AC32)', async () => {
+    it('adds COMMITTED quantities back and marks them RESTOCKED; releases rows still RESERVED', async () => {
       const committed = makeReservation({
         id: 'r-1',
         variantId: 'variant-1',
@@ -124,7 +153,7 @@ describe('InventoryService', () => {
       );
     });
 
-    it('is a no-op when the order has no RESERVED or COMMITTED rows (AC32)', async () => {
+    it('is a no-op when the order has no RESERVED or COMMITTED rows', async () => {
       stockReservationRepository.lockReservedOrCommittedForOrder.mockResolvedValue(
         [],
       );

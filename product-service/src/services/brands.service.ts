@@ -13,6 +13,7 @@ import { BrandResponseDto } from '../routes/dto/brand-response.dto';
 import { UpdateBrandDto } from '../routes/dto/update-brand.dto';
 import { PaginationQueryDto } from '../routes/dto/pagination-query.dto';
 import { Paginated, paginated } from '../common/api-response';
+import { localized } from '../common/i18n/translate';
 
 @Injectable()
 export class BrandsService {
@@ -39,7 +40,7 @@ export class BrandsService {
   async findOne(id: string): Promise<BrandResponseDto> {
     const brand = await this.brandRepository.findById(id);
     if (!brand) {
-      throw new NotFoundException('Không tìm thấy thương hiệu.');
+      throw new NotFoundException(localized('brand.notFound'));
     }
     return this.toResponseDto(brand);
   }
@@ -57,7 +58,7 @@ export class BrandsService {
       return this.toResponseDto(brand);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException('Tên thương hiệu đã tồn tại.');
+        throw new ConflictException(localized('brand.nameTaken'));
       }
       throw error;
     }
@@ -66,7 +67,7 @@ export class BrandsService {
   async update(id: string, dto: UpdateBrandDto): Promise<BrandResponseDto> {
     const existing = await this.brandRepository.findById(id);
     if (!existing) {
-      throw new NotFoundException('Không tìm thấy thương hiệu.');
+      throw new NotFoundException(localized('brand.notFound'));
     }
 
     const name = dto.name?.trim();
@@ -83,12 +84,12 @@ export class BrandsService {
           : {}),
       });
       if (!brand) {
-        throw new NotFoundException('Không tìm thấy thương hiệu.');
+        throw new NotFoundException(localized('brand.notFound'));
       }
       return this.toResponseDto(brand);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException('Tên thương hiệu đã tồn tại.');
+        throw new ConflictException(localized('brand.nameTaken'));
       }
       throw error;
     }
@@ -97,22 +98,18 @@ export class BrandsService {
   async remove(id: string): Promise<void> {
     const brand = await this.brandRepository.findById(id);
     if (!brand) {
-      throw new NotFoundException('Không tìm thấy thương hiệu.');
+      throw new NotFoundException(localized('brand.notFound'));
     }
 
     if (await this.brandRepository.countProducts(id)) {
-      throw new ConflictException(
-        'Không thể xoá thương hiệu vì vẫn còn sản phẩm đang sử dụng. Vui lòng chuyển hoặc xoá sản phẩm trước.',
-      );
+      throw new ConflictException(localized('brand.inUse'));
     }
 
     try {
       await this.brandRepository.delete(id);
     } catch (error) {
       if (this.isForeignKeyViolation(error)) {
-        throw new ConflictException(
-          'Không thể xoá thương hiệu vì vẫn còn sản phẩm đang sử dụng. Vui lòng chuyển hoặc xoá sản phẩm trước.',
-        );
+        throw new ConflictException(localized('brand.inUse'));
       }
       throw error;
     }
@@ -123,7 +120,7 @@ export class BrandsService {
       this.toNameKey(name),
     );
     if (existing && existing.id !== id) {
-      throw new ConflictException('Tên thương hiệu đã tồn tại.');
+      throw new ConflictException(localized('brand.nameTaken'));
     }
   }
 

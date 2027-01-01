@@ -41,11 +41,11 @@ describe('RecommendationProxyService', () => {
     const body = { faceShape: 'OVAL', limit: 8 };
     const envelope = {
       success: true,
-      message: 'Thành công',
+      message: 'Success',
       data: { items: [{ productId: 'p1' }] },
     };
 
-    it('forwards X-User-Id to POST /recommend when a user is present (AC1)', async () => {
+    it('forwards X-User-Id to POST /recommend when a user is present', async () => {
       httpService.post.mockReturnValue(of(axiosResponse(envelope)));
 
       const result = await service.recommend(body, 'user-1');
@@ -58,7 +58,7 @@ describe('RecommendationProxyService', () => {
       expect(result).toEqual(envelope);
     });
 
-    it('sends no X-User-Id header for a guest (AC1)', async () => {
+    it('sends no X-User-Id header for a guest', async () => {
       httpService.post.mockReturnValue(of(axiosResponse(envelope)));
 
       await service.recommend(body);
@@ -73,14 +73,14 @@ describe('RecommendationProxyService', () => {
 
   describe('chat', () => {
     const body = {
-      messages: [{ role: 'user', content: 'Mặt tròn nên đeo kính gì?' }],
+      messages: [{ role: 'user', content: 'Which glasses suit a round face?' }],
     };
 
-    it('forwards the body to POST /chat with a 30 s timeout and returns the downstream data (AC2)', async () => {
+    it('forwards the body to POST /chat with a 30 s timeout and returns the downstream data', async () => {
       const envelope = {
         success: true,
-        message: 'Thành công',
-        data: { reply: 'Bạn nên chọn gọng vuông.', products: [{ id: 'p1' }] },
+        message: 'Success',
+        data: { reply: 'Try a square frame.', products: [{ id: 'p1' }] },
       };
       httpService.post.mockReturnValue(of(axiosResponse(envelope)));
 
@@ -94,7 +94,7 @@ describe('RecommendationProxyService', () => {
       expect(result).toEqual(envelope);
     });
 
-    it('maps a downstream timeout to 504 Gateway Timeout (AC7)', async () => {
+    it('maps a downstream timeout to 504 Gateway Timeout', async () => {
       const axiosError = {
         isAxiosError: true,
         code: 'ECONNABORTED',
@@ -104,16 +104,16 @@ describe('RecommendationProxyService', () => {
 
       await expect(service.chat(body)).rejects.toMatchObject({
         status: HttpStatus.GATEWAY_TIMEOUT,
-        response: 'recommendation-service không phản hồi kịp thời',
+        message: 'recommendation-service did not respond in time',
       });
     });
   });
 
   describe('forYou', () => {
-    it('forwards X-User-Id + query to GET /recommendations/for-you and returns the body unchanged (AC10)', async () => {
+    it('forwards X-User-Id + query to GET /recommendations/for-you and returns the body unchanged', async () => {
       const envelope = {
         success: true,
-        message: 'Thành công',
+        message: 'Success',
         data: { items: [{ productId: 'p2' }] },
       };
       httpService.get.mockReturnValue(of(axiosResponse(envelope)));
@@ -131,7 +131,7 @@ describe('RecommendationProxyService', () => {
     it('passes through a downstream error envelope as an HttpException with the same status', async () => {
       const envelope = {
         success: false,
-        message: 'Thiếu thông tin người dùng',
+        message: 'The user id is missing',
         error: { code: 'BAD_REQUEST', details: null },
       };
       const axiosError = {

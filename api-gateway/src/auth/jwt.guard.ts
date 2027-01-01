@@ -10,6 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import * as jwt from 'jsonwebtoken';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 import { PermissionsCacheService } from '../services/permissions-cache.service';
 
@@ -122,20 +123,18 @@ export async function checkTokenState(
 }
 
 /**
- * Edge JWT verification (Q1, chose option A: verify at api-gateway, no
- * separate service). Reads `Authorization: Bearer <token>`, verifies the
+ * Edge JWT verification. Reads `Authorization: Bearer <token>`, verifies the
  * signature against the shared `JWT_SECRET`, and attaches the decoded
  * `{ userId, email, username }` claims onto `request.user` for downstream
- * guards/controllers to read. The JWT no longer carries a `role`/`roles`
+ * guards/controllers to read. The JWT carries no `role`/`roles`
  * claim — authorization is decided live via `PermissionsGuard`
  * (`permissions.guard.ts`), which reads the caller's *current* permissions
  * (user-service, cached ≤ 60 s in Redis), not from a token snapshot.
  *
- * `user-service`'s `JwtUtil.getSigningKey()` Base64-decodes `JWT_SECRET`
- * before using it as the HMAC-SHA256 key (`Keys.hmacShaKeyFor(Decoders
- * .BASE64.decode(secret))`) — the gateway must decode the same way,
- * otherwise every signature verification fails even with matching
- * `JWT_SECRET` values in both `.env` files.
+ * `user-service` Base64-decodes `JWT_SECRET` before using it as the
+ * HMAC-SHA256 key — the gateway must decode the same way, otherwise every
+ * signature verification fails even with matching `JWT_SECRET` values in both
+ * `.env` files.
  *
  * Token revocation: a signature-valid token is still rejected when the
  * account is not ACTIVE or the token predates the last password change /
@@ -155,20 +154,18 @@ export class JwtGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
 
     if (!extractBearerToken(request)) {
-      throw new UnauthorizedException('Thiếu token xác thực (bearer token)');
+      throw new UnauthorizedException(localized('auth.tokenMissing'));
     }
 
     const jwtSecret = this.configService.get<AppConfig>('app')!.jwtSecret;
     const user = verifyBearerToken(request, jwtSecret);
     if (!user) {
-      throw new UnauthorizedException('Token không hợp lệ hoặc đã hết hạn');
+      throw new UnauthorizedException(localized('auth.tokenInvalid'));
     }
 
     const check = await checkTokenState(user, this.permissionsCacheService);
     if (check === 'revoked') {
-      throw new UnauthorizedException(
-        'Phiên đăng nhập đã bị thu hồi, vui lòng đăng nhập lại',
-      );
+      throw new UnauthorizedException(localized('auth.sessionRevoked'));
     }
 
     (request as Request & { user: AuthenticatedUser }).user = user;

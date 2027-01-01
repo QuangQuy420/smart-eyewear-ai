@@ -23,9 +23,9 @@ export interface TransferResult {
 }
 
 export interface IPaymentRepository {
-  /** Idempotency check (FR3): is there already a stored payment for this order? */
+  /** Idempotency check: is there already a stored payment for this order? */
   findByOrderId(orderId: string): Promise<Payment | null>;
-  /** Persists a successful outcome (FR1/FR2). */
+  /** Persists a successful outcome. */
   createPaid(
     orderId: string,
     userId: string,
@@ -34,7 +34,7 @@ export interface IPaymentRepository {
     paymentMethod: string,
     transactionCode: string,
   ): Promise<Payment>;
-  /** Persists a failed outcome (FR1/FR2), with a Vietnamese `reason`. */
+  /** Persists a failed outcome, with its stored reason (see `toStoredReason`). */
   createFailed(
     orderId: string,
     userId: string,

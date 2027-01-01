@@ -1,6 +1,6 @@
 """Landmark normalization + geometric face-shape features (pure numpy).
 
-Shared by the offline dataset pipeline (`ml/face-shape`, plan 06/07) and — from plan 08 —
+Shared by the offline dataset pipeline (`ml/face-shape`) and
 the `/analyze` endpoint, so training and serving compute features with the **same** code
 (train/serve parity). Any change to the landmark set, `normalize` or `compute_features`
 must bump `FEATURE_SCHEMA_VERSION` and re-run the dataset/training pipeline.
@@ -156,7 +156,7 @@ def normalize(points: np.ndarray, align_roll: bool = True) -> np.ndarray:
     """Pose-normalize pixel landmarks (output of `to_pixels`).
 
     (a) if `align_roll`: rotate around the eye midpoint so the outer-eye line 33 -> 263 is
-        horizontal (the plan-07 ablation turns this off);
+        horizontal (the ablation study turns this off);
     (b) translate so the cheekbone midpoint (234/454) is the origin;
     (c) scale so the cheekbone width (234 <-> 454) is 1.0.
 
@@ -261,53 +261,55 @@ def compute_features(points: np.ndarray) -> dict[str, float]:
     jaw_angle_r = _angle_at(p, idx.JAW_R, idx.CHEEKBONE_R, idx.CHIN)
 
     values = {
-        # --- Dài so với rộng ---
-        # Chiều dài mặt (đỉnh lưới 10 -> cằm 152) / bề rộng gò má. Lớn = mặt dài, nhỏ = mặt tròn/ngắn.
+        # --- Length against width ---
+        # Face length (mesh top 10 -> chin 152) / cheekbone width. High = long face, low = round/short.
         "lw_ratio": face_length / cheek,
-        # Như trên, nhưng đỉnh mặt được kéo dài thêm lên phía chân tóc (điểm 10 chưa phải chân tóc).
+        # Same, with the top extended toward the hairline (point 10 is below the hairline).
         "lw_ratio_ext": float(np.linalg.norm(top_ext - p[idx.CHIN])) / cheek,
-        # --- Tỉ lệ theo chiều dọc ---
-        # Phần trán (đỉnh 10 -> giữa hai lông mày 9) / chiều dài mặt.
+        # --- Vertical ratios ---
+        # Forehead part (top 10 -> between the eyebrows 9) / face length.
         "upper_face_ratio": _dist(p, idx.TOP, idx.GLABELLA) / face_length,
-        # Khoảng cách dọc từ đường nối hai góc hàm xuống cằm / chiều dài mặt. Lớn = hàm dưới cao.
+        # Vertical distance from the line between the jaw corners to the chin / face length.
+        # High = tall lower jaw.
         "jaw_height_ratio": abs(p[idx.CHIN][1] - jaw_mid_y) / face_length,
-        # --- Bề rộng các tầng so với gò má ---
-        # Bề rộng trán / bề rộng gò má.
+        # --- Widths against the cheekbones ---
+        # Forehead width / cheekbone width.
         "forehead_cheek": forehead / cheek,
-        # Bề rộng thái dương / bề rộng gò má.
+        # Temple width / cheekbone width.
         "temple_cheek": _dist(p, idx.TEMPLE_R, idx.TEMPLE_L) / cheek,
-        # Bề rộng hàm (cặp điểm 172-397, gần góc hàm) / bề rộng gò má. Lớn = hàm rộng (mặt vuông).
+        # Jaw width (points 172-397, near the jaw corners) / cheekbone width. High = wide jaw (square).
         "jaw_cheek": jaw / cheek,
-        # Bề rộng hàm đo ở cặp điểm thứ hai (58-288, cao hơn một chút) / bề rộng gò má.
+        # Jaw width at a second pair of points (58-288, slightly higher) / cheekbone width.
         "jaw2_cheek": _dist(p, idx.JAW2_R, idx.JAW2_L) / cheek,
-        # Bề rộng cằm / bề rộng hàm. Nhỏ = cằm thon nhọn so với hàm.
+        # Chin width / jaw width. Low = chin narrow compared with the jaw.
         "chin_jaw": _dist(p, idx.CHIN_WIDTH_R, idx.CHIN_WIDTH_L) / jaw,
-        # Bề rộng trán / bề rộng hàm. Lớn hơn 1 = trán rộng hơn hàm (kiểu mặt trái tim).
+        # Forehead width / jaw width. Above 1 = forehead wider than the jaw (heart shape).
         "forehead_jaw": forehead / jaw,
-        # --- Góc (độ) ---
-        # Góc tại góc hàm trái, giữa hai tia đi tới gò má trái và tới cằm.
+        # --- Angles (degrees) ---
+        # Angle at the left jaw corner, between the rays to the left cheekbone and to the chin.
         "jaw_angle_l": jaw_angle_l,
-        # Góc tại góc hàm phải, giữa hai tia đi tới gò má phải và tới cằm.
+        # Angle at the right jaw corner, between the rays to the right cheekbone and to the chin.
         "jaw_angle_r": jaw_angle_r,
-        # Trung bình hai góc hàm. Nhỏ = hàm gãy góc rõ, lớn = hàm thoải.
+        # Mean of the two jaw angles. Low = sharp jaw corners, high = soft jaw.
         "jaw_angle_mean": (jaw_angle_l + jaw_angle_r) / 2,
-        # Góc tại đỉnh cằm, giữa hai tia đi tới hai điểm bề rộng cằm. Nhỏ = cằm nhọn, lớn = cằm bẹt.
+        # Angle at the chin tip, between the rays to the two chin-width points.
+        # Low = pointed chin, high = flat chin.
         "chin_angle": _angle_at(p, idx.CHIN, idx.CHIN_WIDTH_R, idx.CHIN_WIDTH_L),
-        # --- Tỉ lệ theo chiều dọc (tiếp) ---
-        # Phần dưới mặt (đầu mũi -> cằm) / chiều dài mặt.
+        # --- Vertical ratios (continued) ---
+        # Lower face (nose tip -> chin) / face length.
         "lower_face_ratio": _dist(p, idx.NOSE_TIP, idx.CHIN) / face_length,
-        # Phần giữa mặt (giữa hai lông mày -> đầu mũi) / chiều dài mặt.
+        # Middle face (between the eyebrows -> nose tip) / face length.
         "mid_face_ratio": _dist(p, idx.GLABELLA, idx.NOSE_TIP) / face_length,
-        # --- Đường viền ---
-        # Độ lệch chuẩn của các góc đổi hướng dọc viền dưới (gò má -> cằm -> gò má).
-        # Lớn = viền gãy tập trung ở góc hàm (hàm vuông), nhỏ = viền cong đều (hàm tròn).
+        # --- Contour ---
+        # Standard deviation of the turning angles along the lower contour (cheek -> chin -> cheek).
+        # High = the turning is concentrated at the jaw corners (square), low = even curve (round).
         "contour_curvature": _contour_curvature(p),
-        # Độ dốc của bề rộng mặt đo ở 5 độ cao từ trên xuống. Âm = mặt thon dần về phía cằm.
+        # Slope of the face width at 5 heights, top to bottom. Negative = narrows toward the chin.
         "width_profile_slope": _width_profile_slope(p) / cheek,
-        # --- Khác ---
-        # Khoảng cách hai tâm mống mắt / bề rộng gò má.
+        # --- Other ---
+        # Distance between the iris centers / cheekbone width.
         "ipd_cheek": _dist(p, idx.IRIS_R, idx.IRIS_L) / cheek,
-        # Độ lệch trung bình giữa viền mặt bên trái và ảnh gương của bên phải. 0 = đối xứng hoàn toàn.
+        # Mean distance between the left contour and the mirrored right one. 0 = fully symmetric.
         "symmetry": _symmetry(p) / cheek,
     }
     return {name: float(values[name]) for name in FEATURE_NAMES}

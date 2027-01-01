@@ -41,9 +41,8 @@ class GenderTarget(str, enum.Enum):
 class RecommendRequest(BaseModel):
     """Request body for `POST /recommend`.
 
-    Note: a `color` filter was deliberately deferred (plan scope decision) — color
-    lives per-variant in product-service, one level deeper than what `GET /products`
-    filters on today; don't add it here without also touching variant-level filtering.
+    There is no `color` filter: color lives per variant in product-service, one level deeper
+    than what `GET /products` filters on, so it would need variant-level filtering there too.
     """
 
     faceShape: FaceShape

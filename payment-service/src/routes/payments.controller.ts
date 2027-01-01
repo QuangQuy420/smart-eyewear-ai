@@ -6,7 +6,6 @@ import {
   Logger,
   NotFoundException,
   Param,
-  ParseUUIDPipe,
   Post,
   Req,
   Res,
@@ -14,6 +13,10 @@ import {
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { localized } from '../common/i18n/translate';
+import { storedReasonText } from '../common/i18n/stored-reason';
+import { getLanguage } from '../common/request-context';
+import { UuidPipe } from '../common/uuid.pipe';
 import { SepayConfig } from '../config/sepay-config';
 import { Payment } from '../db/entities/payment.entity';
 import { PaymentsService, TransferInfo } from '../services/payments.service';
@@ -25,9 +28,8 @@ import { PaymentResponseDto } from './dto/payment-response.dto';
 
 /**
  * SePay bank-transfer routes (reached through `api-gateway`) plus an internal/debug lookup
- * (FR4, not routed). There is no `POST /payments`:
- * checkout no longer calls payment-service synchronously, it goes through
- * `payment.create.requested` on `order-saga-events` instead (see
+ * (not routed). There is no `POST /payments`: checkout goes through
+ * `payment.create.requested` on `order-saga-events` (see
  * `OrderSagaEventConsumer`/`PaymentsService.processPayment`).
  */
 @Controller('payments')
@@ -61,7 +63,7 @@ export class PaymentsController {
         timestamp,
       )
     ) {
-      throw new UnauthorizedException('Chữ ký webhook không hợp lệ');
+      throw new UnauthorizedException(localized('payment.webhookSignature'));
     }
 
     const transfer = parseSepayTransfer(rawBody);
@@ -81,12 +83,12 @@ export class PaymentsController {
    */
   @Get(':orderId/users/:userId/transfer-info')
   async getTransferInfo(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('orderId', UuidPipe) orderId: string,
+    @Param('userId', UuidPipe) userId: string,
   ): Promise<TransferInfo> {
     const info = await this.paymentsService.getTransferInfo(orderId, userId);
     if (!info) {
-      throw new NotFoundException('Chưa có thông tin chuyển khoản cho đơn này');
+      throw new NotFoundException(localized('payment.noTransferInfo'));
     }
     return info;
   }
@@ -99,7 +101,7 @@ export class PaymentsController {
   @Post(':orderId/confirm-refund')
   @HttpCode(200)
   async confirmRefund(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', UuidPipe) orderId: string,
   ): Promise<PaymentResponseDto> {
     return this.toDto(
       await this.paymentsService.confirmRefund(orderId),
@@ -114,7 +116,7 @@ export class PaymentsController {
    */
   @Get(':orderId')
   async findByOrderId(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('orderId', UuidPipe) orderId: string,
   ): Promise<PaymentResponseDto> {
     return this.toDto(
       await this.paymentsService.getByOrderId(orderId),
@@ -124,9 +126,7 @@ export class PaymentsController {
 
   private toDto(payment: Payment | null, orderId: string): PaymentResponseDto {
     if (!payment) {
-      throw new NotFoundException(
-        `Không tìm thấy thanh toán cho đơn hàng ${orderId}`,
-      );
+      throw new NotFoundException(localized('payment.notFound', { orderId }));
     }
     return {
       id: payment.id,
@@ -137,7 +137,9 @@ export class PaymentsController {
       paymentMethod: payment.paymentMethod,
       status: payment.status,
       transactionCode: payment.transactionCode,
-      failureReason: payment.failureReason,
+      failureReason:
+        payment.failureReason &&
+        storedReasonText(payment.failureReason, getLanguage()),
       createdAt: payment.createdAt,
       updatedAt: payment.updatedAt,
     };

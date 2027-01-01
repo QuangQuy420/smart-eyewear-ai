@@ -42,10 +42,10 @@ const DEFAULT_SAGA_QUEUE_DELIVERY_LIMIT = 10;
 /**
  * Consumes the checkout saga's stock steps (`stock.reserve.requested` /
  * `stock.release.requested` / `payment.completed` / `stock.restock.requested`) off the
- * `order-saga-events` topic exchange (T-PS-3). Mirrors
+ * `order-saga-events` topic exchange. Mirrors
  * `RabbitMqProductEventPublisher`'s raw `amqplib` connect/retry/reconnect style. Manually
  * acks after the handler completes; nacks + requeues on unexpected (e.g. transient DB)
- * errors so a broker restart or brief DB blip doesn't drop a saga message (NFR3). Domain
+ * errors so a broker restart or brief DB blip doesn't drop a saga message. Domain
  * rejections (insufficient stock) are not errors here — `InventoryService.reserve()`
  * already turns those into a `stock.reserve.rejected` reply and resolves normally.
  *
@@ -227,8 +227,8 @@ export class OrderSagaEventConsumer implements OnModuleInit, OnModuleDestroy {
       );
     } catch (error) {
       // Permanent failure — the message itself is malformed, so redelivery would never
-      // succeed. Drop it (no dead-letter exchange configured) instead of requeuing forever
-      // and blocking every message behind it under prefetch(1).
+      // succeed. Send it to the dead-letter exchange instead of requeuing it forever and
+      // blocking every message behind it under prefetch(1).
       this.logger.error(
         `Dropping malformed "${routingKey}" message — nacking without requeue: ${
           error instanceof Error ? error.message : String(error)

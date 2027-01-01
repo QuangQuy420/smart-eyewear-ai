@@ -1,7 +1,8 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, Reflector } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { LocalizedThrottlerGuard } from './auth/localized-throttler.guard';
 import {
   RATE_LIMIT_TIER,
   RateLimitTierName,
@@ -56,7 +57,6 @@ import { AdminAnalyticsModule } from './routes/admin-analytics.module';
                     },
                   ],
                   getTracker: userOrIpTracker(app.jwtSecret),
-                  errorMessage: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút',
                 };
               },
             }),
@@ -77,7 +77,7 @@ import { AdminAnalyticsModule } from './routes/admin-analytics.module';
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: GatewayExceptionFilter },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: LocalizedThrottlerGuard },
   ],
 })
 export class AppModule implements NestModule {

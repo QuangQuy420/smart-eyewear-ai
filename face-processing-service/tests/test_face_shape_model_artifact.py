@@ -1,5 +1,5 @@
 """Checks on the committed face-shape model export (`models/face_shape/<version>/`) produced by
-`ml/face-shape` (plan 07). Loading it in `/analyze` is plan 08; here we only make sure the
+`ml/face-shape`. Loading it in `/analyze` is tested elsewhere; here we only make sure the
 artifact is loadable with the pinned scikit-learn/joblib and matches the feature schema.
 
 Main flow only: the model card fields, and a `predict_proba` round-trip.
@@ -52,7 +52,7 @@ def test_model_predicts_probabilities_for_every_face_shape(model_dir: Path):
     classes = list(model.classes_)
     if card["algorithm"] == "XGBoost":
         # XGBoost exports are trained on integer labels: `classes_` is `0..n-1` and index i
-        # is `card["classes"][i]` (plan 2026-11-30, AC19).
+        # is `card["classes"][i]`.
         assert [int(c) for c in classes] == list(range(len(card["classes"])))
         assert all(isinstance(c, (int, np.integer)) for c in classes)
     else:

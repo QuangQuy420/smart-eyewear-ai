@@ -7,7 +7,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -29,9 +28,12 @@ import { UploadProductImageDto } from './dto/upload-product-image.dto';
 import { SetImageThumbnailDto } from './dto/set-image-thumbnail.dto';
 import { ImageKind } from '../db/enums/image-kind.enum';
 import { Paginated } from '../common/api-response';
+import { localized } from '../common/i18n/translate';
+import { UuidPipe } from '../common/uuid.pipe';
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_SIZE_MB = 5;
+const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
 
 @Controller('products')
 export class ProductsController {
@@ -76,7 +78,7 @@ export class ProductsController {
    */
   @Get(':id')
   findOne(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidPipe) id: string,
     @Query() query: IncludeAllStatusesQueryDto,
   ): Promise<ProductResponseDto> {
     return this.productsService.findOne(id, query);
@@ -99,7 +101,7 @@ export class ProductsController {
    */
   @Patch(':id')
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidPipe) id: string,
     @Body() dto: UpdateProductDto,
   ): Promise<ProductResponseDto> {
     return this.productsService.update(id, dto);
@@ -112,7 +114,7 @@ export class ProductsController {
    */
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  remove(@Param('id', UuidPipe) id: string): Promise<void> {
     return this.productsService.remove(id);
   }
 
@@ -127,20 +129,24 @@ export class ProductsController {
     FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_SIZE_BYTES } }),
   )
   async uploadImage(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidPipe) id: string,
     @Body() body: UploadProductImageDto,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<ProductImageResponseDto> {
     if (!file) {
-      throw new BadRequestException('Cần có tệp tin');
+      throw new BadRequestException(localized('image.fileMissing'));
     }
     if (!ALLOWED_IMAGE_MIME_TYPES.includes(file.mimetype)) {
       throw new BadRequestException(
-        `Tệp phải là 1 trong các định dạng: ${ALLOWED_IMAGE_MIME_TYPES.join(', ')}`,
+        localized('image.fileType', {
+          types: ALLOWED_IMAGE_MIME_TYPES.join(', '),
+        }),
       );
     }
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      throw new BadRequestException('Tệp phải nhỏ hơn hoặc bằng 5 MB');
+      throw new BadRequestException(
+        localized('image.fileTooLarge', { maxMb: MAX_IMAGE_SIZE_MB }),
+      );
     }
 
     // Checks the product (404) and the variant before anything is stored.
@@ -161,12 +167,12 @@ export class ProductsController {
    */
   @Patch(':id/images/:imageId')
   async setImageThumbnail(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('imageId', ParseUUIDPipe) imageId: string,
+    @Param('id', UuidPipe) id: string,
+    @Param('imageId', UuidPipe) imageId: string,
     @Body() body: SetImageThumbnailDto,
   ): Promise<ProductImageResponseDto> {
     if (!body.isThumbnail) {
-      throw new BadRequestException('isThumbnail phải là true');
+      throw new BadRequestException(localized('image.thumbnailTrue'));
     }
     const image = await this.productImagesService.setThumbnail(id, imageId);
 
@@ -181,8 +187,8 @@ export class ProductsController {
   @Delete(':id/images/:imageId')
   @HttpCode(HttpStatus.NO_CONTENT)
   removeImage(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('imageId', ParseUUIDPipe) imageId: string,
+    @Param('id', UuidPipe) id: string,
+    @Param('imageId', UuidPipe) imageId: string,
   ): Promise<void> {
     return this.productImagesService.remove(id, imageId);
   }

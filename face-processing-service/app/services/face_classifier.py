@@ -31,7 +31,7 @@ from app.services.face_shape_service import classify_face_shape
 
 logger = logging.getLogger(__name__)
 
-# Exported models live in `models/face_shape/<version>/` (see ml/face-shape, plan 07).
+# Exported models live in `models/face_shape/<version>/` (see ml/face-shape).
 MODELS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "models", "face_shape")
 _MODEL_FILE = "model.joblib"
 _MODEL_CARD_FILE = "model_card.json"
@@ -44,19 +44,20 @@ _XGBOOST_ALGORITHM = "XGBoost"
 # Exported model id `<run-name>-<algo>` — validated before it is ever joined into a path.
 VERSION_PATTERN = re.compile(r"v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*")
 
-# Short Vietnamese reasons shown to the admin (`ModelLoadError.reason`); the English message
-# (with paths / raw errors) is for logs and startup only.
-REASON_MISSING_FILE = "thiếu tệp mô hình"
-REASON_BAD_CARD = "không đọc được model card"
-REASON_FEATURE_SCHEMA = "lược đồ đặc trưng không khớp"
-REASON_CLASSES = "danh sách lớp không hợp lệ"
-REASON_LIBRARY = "phiên bản thư viện không tương thích"
-REASON_MODEL_FILE = "không nạp được tệp mô hình"
+# Message keys (`app/core/i18n.py`) of the short reasons shown to the admin
+# (`ModelLoadError.reason`); the error text (with paths / raw errors) is for logs and startup only.
+REASON_MISSING_FILE = "model.reason.missing_file"
+REASON_BAD_CARD = "model.reason.bad_card"
+REASON_FEATURE_SCHEMA = "model.reason.feature_schema"
+REASON_CLASSES = "model.reason.classes"
+REASON_LIBRARY = "model.reason.library"
+REASON_MODEL_FILE = "model.reason.model_file"
 
 
 class ModelLoadError(Exception):
     """The configured model can't be served (missing files or schema/version mismatch).
-    `str(exc)` is the English detail for logs; `reason` is safe to show to a client."""
+    `str(exc)` is the detail for logs; `reason` is the message key of a text that is safe to show
+    to a client."""
 
     def __init__(self, message: str, reason: str = REASON_MODEL_FILE) -> None:
         super().__init__(message)

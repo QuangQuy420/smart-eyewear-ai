@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AxiosError, AxiosResponse } from 'axios';
 import { firstValueFrom, Observable } from 'rxjs';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 
 /** Thin HTTP client for `payment-service` (bank transfers only). */
@@ -73,12 +74,12 @@ export class PaymentsProxyService {
       this.logger.error(`payment-service call failed: ${error.message}`);
       if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
         throw new HttpException(
-          'payment-service không phản hồi kịp thời',
+          localized('upstream.timeout', { service: 'payment-service' }),
           HttpStatus.GATEWAY_TIMEOUT,
         );
       }
       throw new HttpException(
-        'Không thể kết nối tới payment-service',
+        localized('upstream.unavailable', { service: 'payment-service' }),
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }

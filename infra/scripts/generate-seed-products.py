@@ -4,14 +4,16 @@
 Stdlib only, deterministic (`random.seed(42)`): running it twice writes byte-identical output.
 
 - brands/categories and the 10 ORIGINAL products are read from the current products.json
-  and kept verbatim (sku/name/slug/description/prices/face_shapes/first variant/images);
+  and kept verbatim (sku/name/slug/descriptions/prices/face_shapes/first variant/images);
   they only gain `material_type`, frame measurements, 1-3 extra variants and an image `kind`.
 - ~50 extra products are generated over the 8 brands x 8 frame shapes. They are
-  ILLUSTRATIVE data for the thesis: model names are made up and images reuse the files of
+  ILLUSTRATIVE data: model names are made up and images reuse the files of
   an original product with the same frame shape (OVAL/WAYFARER have none, so they borrow
   the closest-looking frames).
 - Every product gets exactly one product-level `kind: "TRY_ON"` image: a transparent PNG
   from web/public/products/frames/ (checked to have an alpha channel).
+- `description` is English and `description_vi` Vietnamese. Brand, category, color and material
+  names are English only: web translates them by name.
 
 Usage: python3 infra/scripts/generate-seed-products.py
 """
@@ -31,10 +33,10 @@ SEED_COMMENT = (
     "brand/category are referenced by name so the seed runner can look up/create the parent rows. "
     "frame_shape is the FRAME shape (enum: ROUND|SQUARE|OVAL|CAT_EYE|AVIATOR|RECTANGLE|WAYFARER|RIMLESS); "
     "face_shapes lists the FACE shapes the product suits. material_type is one of "
-    "ACETATE|METAL|TITANIUM|TR90|PLASTIC|MIXED (material stays the free-text Vietnamese label); "
+    "ACETATE|METAL|TITANIUM|TR90|PLASTIC|MIXED (material is its free-text label); description is English, description_vi Vietnamese; "
     "lens/bridge/temple/frame width are integers in mm. Image kind is GALLERY or TRY_ON (exactly one "
     "product-level TRY_ON transparent PNG per product). base_price/extra_price are in VND (no decimals "
-    "in practice, stored as numeric(10,2)). Products after the first 10 are illustrative data for the thesis."
+    "in practice, stored as numeric(10,2)). Products after the first 10 are illustrative data."
 )
 
 ORIGINAL_SKUS = (
@@ -58,19 +60,48 @@ SHAPE_LABEL_EN = {
     "ROUND": "Round", "OVAL": "Oval", "CAT_EYE": "Cat-Eye", "AVIATOR": "Aviator",
     "RECTANGLE": "Rectangle", "SQUARE": "Square", "WAYFARER": "Wayfarer", "RIMLESS": "Rimless",
 }
-SHAPE_LABEL_VI = {
+SHAPE_PHRASE_EN = {
+    "ROUND": "Round", "OVAL": "Oval", "CAT_EYE": "Cat-eye", "AVIATOR": "Aviator",
+    "RECTANGLE": "Rectangular", "SQUARE": "Square", "WAYFARER": "Wayfarer", "RIMLESS": "Rimless",
+}
+SHAPE_PHRASE_VI = {
     "ROUND": "dáng tròn", "OVAL": "dáng oval", "CAT_EYE": "dáng mắt mèo", "AVIATOR": "dáng phi công",
     "RECTANGLE": "dáng chữ nhật", "SQUARE": "dáng vuông", "WAYFARER": "dáng wayfarer", "RIMLESS": "không viền",
 }
-SHAPE_STYLES_VI = {
-    "ROUND": ["mang hơi hướng cổ điển, tri thức", "mềm mại, giúp gương mặt góc cạnh trông dịu hơn"],
-    "OVAL": ["cân đối, nhẹ nhàng, dễ đeo hằng ngày", "thanh lịch, phù hợp môi trường công sở"],
-    "CAT_EYE": ["nữ tính, tôn nét cá tính", "khoé gọng xếch nhẹ, trẻ trung và thời thượng"],
-    "AVIATOR": ["cầu mũi kép, phong cách mạnh mẽ, phóng khoáng", "cổ điển, lịch lãm, hợp cả đi làm lẫn dạo phố"],
-    "RECTANGLE": ["đường nét gọn gàng, chuyên nghiệp", "tối giản, phù hợp môi trường công sở"],
-    "SQUARE": ["bản gọng dày, cá tính và hiện đại", "góc cạnh rõ ràng, tạo điểm nhấn cho gương mặt"],
-    "WAYFARER": ["kinh điển, trẻ trung, dễ phối đồ", "phần mày gọng đậm, phong cách năng động"],
-    "RIMLESS": ["siêu nhẹ, gần như không cảm giác khi đeo", "tối giản, tinh tế, hợp phong cách lịch lãm"],
+# (English, Vietnamese)
+SHAPE_STYLES = {
+    "ROUND": [
+        ("A classic, studious look", "mang hơi hướng cổ điển, tri thức"),
+        ("Soft lines that ease angular features", "mềm mại, giúp gương mặt góc cạnh trông dịu hơn"),
+    ],
+    "OVAL": [
+        ("Balanced and light, easy to wear every day", "cân đối, nhẹ nhàng, dễ đeo hằng ngày"),
+        ("Elegant, a good match for the office", "thanh lịch, phù hợp môi trường công sở"),
+    ],
+    "CAT_EYE": [
+        ("Feminine, with plenty of character", "nữ tính, tôn nét cá tính"),
+        ("Slightly upswept corners, youthful and on trend", "khoé gọng xếch nhẹ, trẻ trung và thời thượng"),
+    ],
+    "AVIATOR": [
+        ("A double bridge for a bold, free-spirited look", "cầu mũi kép, phong cách mạnh mẽ, phóng khoáng"),
+        ("Classic and smart, for work or a day out", "cổ điển, lịch lãm, hợp cả đi làm lẫn dạo phố"),
+    ],
+    "RECTANGLE": [
+        ("Clean, professional lines", "đường nét gọn gàng, chuyên nghiệp"),
+        ("Minimal, a good match for the office", "tối giản, phù hợp môi trường công sở"),
+    ],
+    "SQUARE": [
+        ("Thick rims, bold and modern", "bản gọng dày, cá tính và hiện đại"),
+        ("Sharp corners that define the face", "góc cạnh rõ ràng, tạo điểm nhấn cho gương mặt"),
+    ],
+    "WAYFARER": [
+        ("A youthful classic that goes with any outfit", "kinh điển, trẻ trung, dễ phối đồ"),
+        ("A strong brow line and an active style", "phần mày gọng đậm, phong cách năng động"),
+    ],
+    "RIMLESS": [
+        ("So light that you barely feel it", "siêu nhẹ, gần như không cảm giác khi đeo"),
+        ("Minimal and refined, for a polished look", "tối giản, tinh tế, hợp phong cách lịch lãm"),
+    ],
 }
 
 # Frame shapes without an original product borrow the closest-looking original frames.
@@ -79,21 +110,29 @@ IMAGE_SOURCE_FALLBACK = {
     "WAYFARER": ("PR-SQR-032",),
 }
 
-MATERIAL_LABEL_VI = {
-    "ACETATE": "Nhựa Acetate", "METAL": "Kim loại", "TITANIUM": "Titan",
-    "TR90": "Nhựa dẻo TR90", "PLASTIC": "Nhựa", "MIXED": "Kết hợp kim loại & nhựa",
+MATERIAL_LABEL = {
+    "ACETATE": "Acetate", "METAL": "Metal", "TITANIUM": "Titanium",
+    "TR90": "TR90", "PLASTIC": "Plastic", "MIXED": "Metal and plastic",
+}
+MATERIAL_PHRASE_EN = {
+    "ACETATE": "acetate", "METAL": "metal", "TITANIUM": "titanium",
+    "TR90": "TR90", "PLASTIC": "plastic", "MIXED": "metal-and-plastic",
 }
 MATERIAL_PHRASE_VI = {
     "ACETATE": "nhựa Acetate", "METAL": "kim loại", "TITANIUM": "titan",
     "TR90": "nhựa dẻo TR90", "PLASTIC": "nhựa", "MIXED": "kết hợp kim loại và nhựa",
 }
-MATERIAL_BENEFIT_VI = {
-    "ACETATE": "chất liệu Acetate bền màu, bóng đẹp",
-    "METAL": "khung kim loại mảnh mai nhưng chắc chắn",
-    "TITANIUM": "titan siêu nhẹ, chống gỉ, không gây kích ứng da",
-    "TR90": "nhựa TR90 dẻo dai, chịu va đập tốt",
-    "PLASTIC": "nhựa nhẹ, giá dễ tiếp cận",
-    "MIXED": "kết hợp độ chắc của kim loại và vẻ ấm áp của nhựa",
+# (English, Vietnamese)
+MATERIAL_BENEFIT = {
+    "ACETATE": ("Acetate keeps its color and shine", "chất liệu Acetate bền màu, bóng đẹp"),
+    "METAL": ("The metal is slim but sturdy", "khung kim loại mảnh mai nhưng chắc chắn"),
+    "TITANIUM": (
+        "Titanium is ultralight, rust-resistant and gentle on the skin",
+        "titan siêu nhẹ, chống gỉ, không gây kích ứng da",
+    ),
+    "TR90": ("TR90 is flexible and handles knocks well", "nhựa TR90 dẻo dai, chịu va đập tốt"),
+    "PLASTIC": ("Light plastic at a friendly price", "nhựa nhẹ, giá dễ tiếp cận"),
+    "MIXED": ("Metal for strength, plastic for warmth", "kết hợp độ chắc của kim loại và vẻ ấm áp của nhựa"),
 }
 # Rotated per frame shape so the 6 material types are spread without odd combos
 # (e.g. no acetate rimless frames).
@@ -103,20 +142,25 @@ SHAPE_MATERIALS = {
     "ROUND": ("ACETATE", "METAL", "TR90", "TITANIUM", "PLASTIC", "MIXED"),
 }
 DEFAULT_MATERIALS = ("ACETATE", "TR90", "PLASTIC", "MIXED", "ACETATE", "METAL")
-LEGACY_MATERIAL_TYPE = {"Nhựa Acetate": "ACETATE", "Kim loại": "METAL"}
+LEGACY_MATERIAL_TYPE = {"Acetate": "ACETATE", "Metal": "METAL"}
 
-# (name, hex, sku code)
+# sku code -> (name, hex)
 PALETTE = {
-    "BLK": ("Đen", "#1A1A1A"),
-    "SLV": ("Bạc", "#B8B8B8"),
-    "GLD": ("Vàng", "#C9A646"),
-    "RGD": ("Vàng hồng", "#B76E79"),
-    "GRY": ("Xám khói", "#6B6B6B"),
-    "TRT": ("Đồi mồi", "#7B4A2A"),
-    "CLR": ("Trong suốt", "#E8E8E8"),
-    "NVY": ("Xanh navy", "#1F3A5F"),
-    "WIN": ("Đỏ rượu vang", "#7B1E2B"),
-    "NUD": ("Hồng nude", "#E8B4A8"),
+    "BLK": ("Black", "#1A1A1A"),
+    "SLV": ("Silver", "#B8B8B8"),
+    "GLD": ("Gold", "#C9A646"),
+    "RGD": ("Rose Gold", "#B76E79"),
+    "GRY": ("Smoke Grey", "#6B6B6B"),
+    "TRT": ("Tortoise", "#7B4A2A"),
+    "CLR": ("Clear", "#E8E8E8"),
+    "NVY": ("Navy", "#1F3A5F"),
+    "WIN": ("Wine Red", "#7B1E2B"),
+    "NUD": ("Nude Pink", "#E8B4A8"),
+}
+COLOR_PHRASE_VI = {
+    "Black": "đen", "Silver": "bạc", "Gold": "vàng", "Rose Gold": "vàng hồng", "Smoke Grey": "xám khói",
+    "Tortoise": "đồi mồi", "Clear": "trong suốt", "Navy": "xanh navy", "Wine Red": "đỏ rượu vang",
+    "Nude Pink": "hồng nude",
 }
 METAL_COLOR_CODES = ("SLV", "GLD", "RGD", "BLK", "GRY")
 PLASTIC_COLOR_CODES = ("BLK", "TRT", "CLR", "NVY", "WIN", "NUD", "GRY")
@@ -179,7 +223,7 @@ GENDER_PATTERN = ("UNISEX", "FEMALE", "MALE", "UNISEX", "FEMALE", "MALE", "UNISE
 GENDER_BASE_SIZES = {"FEMALE": ("S", "M"), "MALE": ("M", "L"), "UNISEX": ("S", "M", "L")}
 
 FIRST_NEW_SKU_NUMBER = 35
-CATEGORY = "Gọng kính"
+CATEGORY = "Optical frames"
 
 
 def load_face_fit(min_score: float = 7.0) -> dict[str, list[str]]:
@@ -297,7 +341,7 @@ def enrich_original(rng: random.Random, original: dict) -> dict:
     material_type = LEGACY_MATERIAL_TYPE[original["material"]]
     first = original["variants"][0]
     product = {key: original[key] for key in (
-        "sku", "name", "slug", "description", "brand", "category",
+        "sku", "name", "slug", "description", "description_vi", "brand", "category",
         "frame_shape", "face_shapes", "gender_target", "material",
     )}
     product["material_type"] = material_type
@@ -346,10 +390,17 @@ def generate_product(
     low, high = PRICE_BANDS[rng.choice(BRAND_PRICE_BANDS[brand])]
     base_price = rng.randrange(low, high + 1, 10000)
 
+    color = variants[0]["color"]
+    color_phrase = "a clear finish" if color == "Clear" else color.lower()
+    style_en, style_vi = rng.choice(SHAPE_STYLES[frame_shape])
+    benefit_en, benefit_vi = MATERIAL_BENEFIT[material_type]
     description = (
-        f"Gọng {MATERIAL_PHRASE_VI[material_type]} {SHAPE_LABEL_VI[frame_shape]} "
-        f"tông {variants[0]['color'].lower()}, {rng.choice(SHAPE_STYLES_VI[frame_shape])}; "
-        f"{MATERIAL_BENEFIT_VI[material_type]}."
+        f"{SHAPE_PHRASE_EN[frame_shape]} {MATERIAL_PHRASE_EN[material_type]} frame in {color_phrase}. "
+        f"{style_en}. {benefit_en}."
+    )
+    description_vi = (
+        f"Gọng {MATERIAL_PHRASE_VI[material_type]} {SHAPE_PHRASE_VI[frame_shape]} "
+        f"tông {COLOR_PHRASE_VI[color]}, {style_vi}; {benefit_vi}."
     )
 
     assert_transparent_png(family["png"])
@@ -362,12 +413,13 @@ def generate_product(
         "name": name,
         "slug": slug,
         "description": description,
+        "description_vi": description_vi,
         "brand": brand,
         "category": CATEGORY,
         "frame_shape": frame_shape,
         "face_shapes": face_fit[frame_shape],
         "gender_target": gender,
-        "material": MATERIAL_LABEL_VI[material_type],
+        "material": MATERIAL_LABEL[material_type],
         "material_type": material_type,
     }
     product.update(measurements(rng, frame_shape, base_size))

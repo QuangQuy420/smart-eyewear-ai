@@ -1,7 +1,6 @@
 """Unit tests for the ranker feature engineering (`app.ml.features`) — pure functions,
-no mocks. Expected values are computed by hand from the plan's Design section
-(`.planning/2026-09-29-09-recsys-behavior-dataset.md`, "Feature engineering"), not
-read back from the code.
+no mocks. Expected values are computed by hand, not read back
+from the code.
 
 Toy catalog: p1 (brand A, ROUND, METAL, 2 colors, 100) and p2 (brand B, SQUARE, null
 material, 1 color, 300).
@@ -55,7 +54,7 @@ def _past_events() -> list[Event]:
     ]
 
 
-def test_event_weights_labels_and_decay_follow_c4_table_ac8() -> None:
+def test_event_weights_labels_and_decay_follow_c4_table() -> None:
     assert EVENT_WEIGHTS == {
         "VIEW": 1.0,
         "TRY_ON": 2.0,
@@ -69,7 +68,7 @@ def test_event_weights_labels_and_decay_follow_c4_table_ac8() -> None:
     assert POSITIVE_TYPES == ("VIEW", "TRY_ON", "LIKE", "ADD_TO_CART", "PURCHASE")
 
 
-def test_user_profile_decays_weights_and_unlike_cancels_earlier_like_ac8() -> None:
+def test_user_profile_decays_weights_and_unlike_cancels_earlier_like() -> None:
     profile = build_user_profile(_past_events(), CATALOG, NOW)
 
     shapes = dict(zip(["ROUND", "SQUARE", "OVAL", "CAT_EYE", "AVIATOR", "RECTANGLE", "WAYFARER", "RIMLESS"], profile.shape_dist))
@@ -96,7 +95,7 @@ def test_user_profile_decays_weights_and_unlike_cancels_earlier_like_ac8() -> No
     assert profile.brand_event_counts == {"A": 1, "B": 1}
 
 
-def test_events_at_or_after_now_are_ignored_ac11() -> None:
+def test_events_at_or_after_now_are_ignored() -> None:
     future = [
         _event("p1", "PURCHASE", 0),  # exactly at `now`
         _event("p2", "UNLIKE", -1),  # a later UNLIKE must not hide the LIKE at -3d
@@ -118,7 +117,7 @@ def test_events_at_or_after_now_are_ignored_ac11() -> None:
     assert only_future.price_mean == 0 and only_future.price_std == 0
 
 
-def test_product_stats_future_dated_event_decays_at_most_one_AC55() -> None:
+def test_product_stats_future_dated_event_decays_at_most_one() -> None:
     stats = ProductStats()
     stats.add(Event(USER, "p1", "PURCHASE", NOW + timedelta(days=30)))
 
@@ -150,7 +149,7 @@ def test_cross_features_cosine_affinities_and_price_z_on_toy_catalog() -> None:
     assert build_cross_features(profile, P2).cos_material == 0.0
 
 
-def test_vectorize_has_63_named_values_and_no_face_feature_ac12() -> None:
+def test_vectorize_has_63_named_values_and_no_face_feature() -> None:
     profile = build_user_profile(_past_events(), CATALOG, NOW)
     stats = ProductStats()
     stats.add(_event("p1", "VIEW", 10))

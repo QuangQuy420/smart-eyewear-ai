@@ -19,8 +19,7 @@ class Settings(BaseSettings):
     # product-service REST client (see app/repositories/product_client.py)
     PRODUCT_SERVICE_URL: str
     # HTTP timeout for calls to product-service, in seconds — kept short so a slow/unreachable
-    # downstream fails fast instead of hanging the request (coder.md §3: handle
-    # timeouts/unreachability explicitly, don't let it become an unhandled 500).
+    # downstream fails fast instead of hanging the request.
     PRODUCT_SERVICE_TIMEOUT_SECONDS: float = 5.0
 
     # recommendation_db (behavior event store, see app/db/) — async URL, e.g.

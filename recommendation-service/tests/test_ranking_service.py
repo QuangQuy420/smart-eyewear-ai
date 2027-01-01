@@ -1,4 +1,4 @@
-"""Unit tests for `app/services/ranking_service.py` — the hybrid ranking math (plan 11, T6):
+"""Unit tests for `app/services/ranking_service.py` — the hybrid ranking math:
 `final = α·preference + β·faceFit`, cold-start popularity, diversity caps, reasons.
 
 Pure functions over plain inputs. The preference model is a tiny fake `xgboost.Booster`
@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pytest
 
+from app.core.i18n import Message
 from app.ml import features as F
 from app.ml.face_fit import face_fit
 from app.schemas.recommend import FaceShape
@@ -63,7 +64,7 @@ def _catalog(*products: F.Product) -> dict[str, F.Product]:
     return {p.product_id: p for p in products}
 
 
-def test_users_with_different_behavior_get_different_rankings_AC2() -> None:
+def test_users_with_different_behavior_get_different_rankings() -> None:
     catalog = _catalog(
         _product("r1", "ROUND"),
         _product("s1", "SQUARE"),
@@ -80,7 +81,7 @@ def test_users_with_different_behavior_get_different_rankings_AC2() -> None:
     assert top_for([_event("u-square", "s1"), _event("u-square", "s1", F.LIKE)]) == "s2"
 
 
-def test_final_score_is_alpha_preference_plus_beta_face_fit_with_scores_in_0_1_AC3_AC4_AC7() -> None:
+def test_final_score_is_alpha_preference_plus_beta_face_fit_with_scores_in_0_1() -> None:
     catalog = _catalog(_product("r1", "ROUND"), _product("r2", "ROUND"), _product("s2", "SQUARE"))
     probs = {FaceShape.ROUND: 0.7, FaceShape.OVAL: 0.3}
     face = FaceInput(probs, FaceShape.ROUND)
@@ -95,16 +96,17 @@ def test_final_score_is_alpha_preference_plus_beta_face_fit_with_scores_in_0_1_A
         assert 0.0 < item.preference < 1.0
         assert 0.0 <= item.face_fit <= 1.0
         assert item.final == pytest.approx(0.6 * item.preference + 0.4 * item.face_fit)
-    # FaceFit uses the whole probability vector (AC7).
+    # FaceFit uses the whole probability vector.
     assert by_id["s2"].face_fit == pytest.approx(face_fit(probs, "SQUARE"))
     assert by_id["s2"].face_fit == pytest.approx(0.7 * 1.0 + 0.3 * 0.8)
-    # Vietnamese reasons, top-1 face-shape label, at most 2 (AC3).
-    assert by_id["s2"].reasons[0] == "Hợp dáng mặt Tròn"
-    assert by_id["r2"].reasons[0] == "Giống kiểu gọng bạn hay xem"
+    # Top-1 face-shape label, at most 2 reasons, text in both languages.
+    assert by_id["s2"].reasons[0].text("en") == "Suits round faces"
+    assert by_id["s2"].reasons[0].text("vi") == "Hợp dáng mặt Tròn"
+    assert by_id["r2"].reasons[0].text("vi") == "Giống kiểu gọng bạn hay xem"
     assert all(len(item.reasons) <= 2 for item in ranked)
 
 
-def test_without_a_face_analysis_beta_is_zero_and_only_preference_counts_AC5() -> None:
+def test_without_a_face_analysis_beta_is_zero_and_only_preference_counts() -> None:
     alpha, beta = effective_weights(0.6, 0.4, has_model=True, has_face=False)
     catalog = _catalog(_product("r1", "ROUND"), _product("r2", "ROUND"), _product("s2", "SQUARE"))
 
@@ -126,7 +128,7 @@ def test_without_a_face_analysis_beta_is_zero_and_only_preference_counts_AC5() -
     assert ranked[0].product_id == "r2"
 
 
-def test_cold_start_preference_is_normalized_popularity_and_fills_the_limit_AC6() -> None:
+def test_cold_start_preference_is_normalized_popularity_and_fills_the_limit() -> None:
     catalog = _catalog(
         _product("p1", "ROUND"), _product("p2", "SQUARE"), _product("p3", "OVAL"), _product("p4", "CAT_EYE")
     )
@@ -142,10 +144,10 @@ def test_cold_start_preference_is_normalized_popularity_and_fills_the_limit_AC6(
     assert preference == pytest.approx({"p1": 1.0, "p2": 2 / 3, "p3": 0.5 / 3, "p4": 0.5 / 3})
     assert [item.product_id for item in top][:2] == ["p1", "p2"]
     assert len(top) == 4
-    assert "Được nhiều người mua" in ranked[0].reasons
+    assert Message("reason.popular") in ranked[0].reasons
 
 
-def test_rank_norm_rescales_model_preferences_to_0_1_and_default_keeps_calibrated_scores_AC12() -> None:
+def test_rank_norm_rescales_model_preferences_to_0_1_and_default_keeps_calibrated_scores() -> None:
     catalog = _catalog(_product("r1", "ROUND"), _product("r2", "ROUND"), _product("s2", "SQUARE"))
     face = FaceInput({FaceShape.ROUND: 1.0}, FaceShape.ROUND)
     events = [_event("u1", "r1"), _event("u1", "r1", F.LIKE)]
@@ -174,7 +176,7 @@ def _scored(pid: str, final: float) -> ScoredProduct:
     return ScoredProduct(pid, final, 0.0, final, 0.0, ())
 
 
-def test_diversify_caps_top_10_at_3_per_frame_shape_and_3_per_brand_AC9() -> None:
+def test_diversify_caps_top_10_at_3_per_frame_shape_and_3_per_brand() -> None:
     # 6 high-scoring ROUND frames of brand A, then one product per other shape/brand.
     others = ["SQUARE", "OVAL", "CAT_EYE", "AVIATOR", "RECTANGLE", "WAYFARER", "RIMLESS"]
     catalog = _catalog(

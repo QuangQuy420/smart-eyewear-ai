@@ -22,12 +22,10 @@ import { CreateVariantDto } from '../routes/dto/create-variant.dto';
 import { UpdateVariantDto } from '../routes/dto/update-variant.dto';
 import { ProductVariantResponseDto } from '../routes/dto/product-response.dto';
 import { ProductVariant } from '../db/entities/product-variant.entity';
+import { localized, LocalizedText } from '../common/i18n/translate';
 
 const COLOR_SIZE_UNIQUE_INDEX =
   'UQ_ps_product_variants_product_color_size_active';
-
-const VARIANT_IN_USE_MESSAGE =
-  'Không thể xoá phiên bản vì đang có đơn hàng giữ hàng. Vui lòng thử lại sau khi đơn được xử lý.';
 
 /**
  * Owns `ps_product_variants`, including the variant's stock quantities. A variant without a
@@ -56,7 +54,9 @@ export class ProductVariantsService {
     const product =
       await this.productRepository.findByIdWithBrandAndCategory(productId);
     if (!product) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${productId}`);
+      throw new NotFoundException(
+        localized('product.notFound', { id: productId }),
+      );
     }
 
     await this.assertNoDuplicateColorSize(productId, dto.color, dto.size);
@@ -139,7 +139,7 @@ export class ProductVariantsService {
     if (
       await this.stockReservationRepository.hasReservedForVariant(variantId)
     ) {
-      throw new ConflictException(VARIANT_IN_USE_MESSAGE);
+      throw new ConflictException(localized('variant.inUse'));
     }
     await this.variantRepository.softDelete(variantId);
 
@@ -153,7 +153,7 @@ export class ProductVariantsService {
     const variant = await this.variantRepository.findById(variantId);
     if (!variant || variant.productId !== productId) {
       throw new NotFoundException(
-        `Không tìm thấy phiên bản ${variantId} của sản phẩm ${productId}`,
+        localized('variant.notFound', { id: variantId, productId }),
       );
     }
     return variant;
@@ -178,8 +178,11 @@ export class ProductVariantsService {
     }
   }
 
-  private duplicateColorSizeMessage(color: string, size: string): string {
-    return `Sản phẩm đã có phiên bản màu "${color}", kích thước "${size}"`;
+  private duplicateColorSizeMessage(
+    color: string,
+    size: string,
+  ): LocalizedText {
+    return localized('variant.duplicate', { color, size });
   }
 
   /**
@@ -200,9 +203,7 @@ export class ProductVariantsService {
     if (driverError.constraint === COLOR_SIZE_UNIQUE_INDEX) {
       return new ConflictException(this.duplicateColorSizeMessage(color, size));
     }
-    return new ConflictException(
-      'Phiên bản bị trùng với dữ liệu vừa được tạo cùng lúc, vui lòng thử lại.',
-    );
+    return new ConflictException(localized('variant.createdAtSameTime'));
   }
 
   /** Mirrors ProductsService.generateUniqueSku — short random code, prefixed by the parent product's sku. */

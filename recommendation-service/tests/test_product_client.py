@@ -50,7 +50,7 @@ def test_list_products_parses_a_successful_response(monkeypatch: pytest.MonkeyPa
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured_request["url"] = request.url
-        return httpx.Response(200, json={"success": True, "message": "Thành công", "data": [_PRODUCT_ITEM]})
+        return httpx.Response(200, json={"success": True, "message": "Success", "data": [_PRODUCT_ITEM]})
 
     _install_mock_transport(monkeypatch, httpx.MockTransport(handler))
     client = HttpxProductServiceClient(_SETTINGS)
@@ -116,7 +116,7 @@ def test_list_products_parses_image_kind_and_defaults_to_gallery(
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"success": True, "message": "Thành công", "data": [item]})
+        return httpx.Response(200, json={"success": True, "message": "Success", "data": [item]})
 
     _install_mock_transport(monkeypatch, httpx.MockTransport(handler))
     client = HttpxProductServiceClient(_SETTINGS)
@@ -128,7 +128,7 @@ def test_list_products_parses_image_kind_and_defaults_to_gallery(
     assert images[1].kind == "GALLERY"
 
 
-def test_list_catalog_reads_every_page_without_face_shape_filter_AC11(
+def test_list_catalog_reads_every_page_without_face_shape_filter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     catalog_item = {
@@ -150,7 +150,7 @@ def test_list_catalog_reads_every_page_without_face_shape_filter_AC11(
             200,
             json={
                 "success": True,
-                "message": "Thành công",
+                "message": "Success",
                 "data": pages[page],
                 "meta": {"page": int(page), "limit": 100, "total": 4, "totalPages": 2},
             },
@@ -201,7 +201,7 @@ def _catalog_handler(calls: list):
             200,
             json={
                 "success": True,
-                "message": "Thành công",
+                "message": "Success",
                 "data": [catalog_item],
                 "meta": {"page": 1, "limit": 100, "total": 1, "totalPages": 1},
             },
@@ -210,7 +210,7 @@ def _catalog_handler(calls: list):
     return handler
 
 
-def test_list_catalog_miss_fetches_and_stores_in_cache_then_hit_skips_http_AC7(
+def test_list_catalog_miss_fetches_and_stores_in_cache_then_hit_skips_http(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list = []
@@ -229,7 +229,7 @@ def test_list_catalog_miss_fetches_and_stores_in_cache_then_hit_skips_http_AC7(
     assert len(calls) == 1  # second call served from the cache
 
 
-def test_list_catalog_invalidated_during_the_fetch_is_returned_but_not_cached_AC52(
+def test_list_catalog_invalidated_during_the_fetch_is_returned_but_not_cached(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list = []
@@ -255,7 +255,7 @@ def test_list_catalog_invalidated_during_the_fetch_is_returned_but_not_cached_AC
     assert cache.set_calls == [second]  # only the clean fetch reached the cache
 
 
-def test_list_catalog_cache_hit_makes_no_http_call_AC7(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_list_catalog_cache_hit_makes_no_http_call(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list = []
     _install_mock_transport(monkeypatch, httpx.MockTransport(_catalog_handler(calls)))
     cached = [object()]
@@ -269,7 +269,7 @@ def test_list_catalog_cache_hit_makes_no_http_call_AC7(monkeypatch: pytest.Monke
     assert cache.set_calls == []
 
 
-def test_list_products_forwards_the_current_request_id_AC10(
+def test_list_products_forwards_the_current_request_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.core.request_id import request_id_var
@@ -278,7 +278,7 @@ def test_list_products_forwards_the_current_request_id_AC10(
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen_headers.append(request.headers.get("X-Request-Id"))
-        return httpx.Response(200, json={"success": True, "message": "Thành công", "data": []})
+        return httpx.Response(200, json={"success": True, "message": "Success", "data": []})
 
     _install_mock_transport(monkeypatch, httpx.MockTransport(handler))
     client = HttpxProductServiceClient(_SETTINGS)

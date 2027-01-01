@@ -49,7 +49,7 @@ class Interaction(Base):
         # "latest history of one user" (`GET /internal/users/{userId}/interactions`).
         Index("ix_interactions_user_occurred", "user_id", text("occurred_at DESC")),
         Index("ix_interactions_product", "product_id"),
-        # Per-day / per-type analytics (`GET /internal/stats/events`, plan 15).
+        # Per-day / per-type analytics (`GET /internal/stats/events`).
         Index("ix_interactions_occurred_type", "occurred_at", "event_type"),
     )
 

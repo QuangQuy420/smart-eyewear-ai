@@ -29,16 +29,11 @@ import { Review } from '../db/entities/review.entity';
 import { ProductStatus } from '../db/enums/product-status.enum';
 import { ReviewStatus } from '../db/enums/review-status.enum';
 import { Paginated, paginated } from '../common/api-response';
-
-const ALREADY_REVIEWED_MESSAGE = 'Bạn đã đánh giá sản phẩm này';
-const NOT_PURCHASED_MESSAGE = 'Bạn cần mua sản phẩm này trước khi đánh giá';
-const NO_OWN_REVIEW_MESSAGE = 'Bạn chưa đánh giá sản phẩm này';
-const HIDDEN_REVIEW_MESSAGE =
-  'Đánh giá của bạn đã bị ẩn bởi quản trị viên nên không thể sửa hoặc xoá';
+import { localized } from '../common/i18n/translate';
 
 /**
- * Product reviews by verified buyers (AC4–AC9). Every write runs in one transaction with
- * `recomputeProductRating`, so `ps_products.avg_rating`/`review_count` never lag (AC8). Each
+ * Product reviews by verified buyers. Every write runs in one transaction with
+ * `recomputeProductRating`, so `ps_products.avg_rating`/`review_count` never lag. Each
  * such transaction first locks the product row, so two concurrent review writes recompute
  * one after the other and the second sees the first's row.
  */
@@ -101,7 +96,9 @@ export class ReviewsService {
     const product =
       await this.productRepository.findByIdWithBrandAndCategory(productId);
     if (!product || product.status !== ProductStatus.PUBLISHED) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${productId}`);
+      throw new NotFoundException(
+        localized('product.notFound', { id: productId }),
+      );
     }
 
     const existing = await this.reviewRepository.findByProductAndUser(
@@ -109,16 +106,16 @@ export class ReviewsService {
       userId,
     );
     if (existing) {
-      throw new ConflictException(ALREADY_REVIEWED_MESSAGE);
+      throw new ConflictException(localized('review.alreadyReviewed'));
     }
 
-    // Throws 503 when order-service can't answer (AC12) — nothing is written then.
+    // Throws 503 when order-service can't answer — nothing is written then.
     const purchased = await this.orderPurchaseClient.hasPurchased(
       userId,
       productId,
     );
     if (!purchased) {
-      throw new ForbiddenException(NOT_PURCHASED_MESSAGE);
+      throw new ForbiddenException(localized('review.notPurchased'));
     }
 
     try {
@@ -143,7 +140,7 @@ export class ReviewsService {
     } catch (error) {
       // Two concurrent first reviews: the unique (product_id, user_id) wins the race.
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException(ALREADY_REVIEWED_MESSAGE);
+        throw new ConflictException(localized('review.alreadyReviewed'));
       }
       throw error;
     }
@@ -181,7 +178,7 @@ export class ReviewsService {
     });
   }
 
-  /** Admin moderation list (AC9), optionally filtered by status. */
+  /** Admin moderation list, optionally filtered by status. */
   async listAll(
     query: ListReviewsQueryDto,
   ): Promise<Paginated<AdminReviewResponseDto>> {
@@ -201,7 +198,7 @@ export class ReviewsService {
     );
   }
 
-  /** Admin hide/show (AC9); HIDDEN reviews drop out of the product aggregate (AC8). */
+  /** Admin hide/show; HIDDEN reviews drop out of the product aggregate. */
   async setStatus(
     id: string,
     status: ReviewStatus,
@@ -229,11 +226,11 @@ export class ReviewsService {
       userId,
     );
     if (!review) {
-      throw new NotFoundException(NO_OWN_REVIEW_MESSAGE);
+      throw new NotFoundException(localized('review.noneYet'));
     }
     // The owner must not edit away (or delete) a review an admin hid.
     if (review.status === ReviewStatus.HIDDEN) {
-      throw new ForbiddenException(HIDDEN_REVIEW_MESSAGE);
+      throw new ForbiddenException(localized('review.hidden'));
     }
     return review;
   }
@@ -249,14 +246,16 @@ export class ReviewsService {
       !product ||
       (!includeAllStatuses && product.status !== ProductStatus.PUBLISHED)
     ) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${productId}`);
+      throw new NotFoundException(
+        localized('product.notFound', { id: productId }),
+      );
     }
   }
 
   private async findByIdOrThrow(id: string): Promise<Review> {
     const review = await this.reviewRepository.findById(id);
     if (!review) {
-      throw new NotFoundException(`Không tìm thấy đánh giá ${id}`);
+      throw new NotFoundException(localized('review.notFound', { id }));
     }
     return review;
   }

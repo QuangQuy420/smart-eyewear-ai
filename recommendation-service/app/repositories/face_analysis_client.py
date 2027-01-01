@@ -1,5 +1,5 @@
 """REST client to face-processing-service's internal API — a user's face analysis with
-its face-shape probabilities (plan 08).
+its face-shape probabilities.
 
 - `GET /internal/users/{userId}/latest-analysis`
 - `GET /internal/analyses/{analysisId}?userId=` (404 when missing or owned by another user)
@@ -17,6 +17,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import SERVICE_LANGUAGE_HEADERS
 from app.core.request_id import request_id_headers
 from app.schemas.recommend import FaceShape
 
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 class FaceAnalysisSummary(BaseModel):
     """The fields of face-processing's `LatestAnalysisResponse` the ranking needs.
-    `probabilities` is null for analyses created before plan 08."""
+    `probabilities` is null for analyses created before the ML classifier."""
 
     analysisId: str
     faceShape: FaceShape
@@ -46,7 +47,10 @@ class HttpxFaceAnalysisClient:
     def __init__(self, settings: Settings) -> None:
         self._base_url = settings.FACE_PROCESSING_SERVICE_URL
         self._timeout = settings.FACE_PROCESSING_TIMEOUT_SECONDS
-        self._headers = {"X-Internal-Key": settings.INTERNAL_API_KEY}
+        self._headers = {
+            "X-Internal-Key": settings.INTERNAL_API_KEY,
+            **SERVICE_LANGUAGE_HEADERS,
+        }
 
     async def get_latest(self, user_id: UUID) -> FaceAnalysisSummary | None:
         return await self._get(f"/internal/users/{user_id}/latest-analysis", params=None)

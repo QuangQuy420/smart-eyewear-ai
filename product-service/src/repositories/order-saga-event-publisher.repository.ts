@@ -6,12 +6,26 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as amqplib from 'amqplib';
+import { StockShortage } from './inventory.repository';
+
+/**
+ * Why a reservation was refused. `reason` is English text for logs; `reasonCode` and
+ * `reasonParams` let order-service show it in the reader's language.
+ */
+export interface StockRejection {
+  reason: string;
+  reasonCode: 'INSUFFICIENT_STOCK';
+  reasonParams: { items: StockShortage[] };
+}
 
 export interface IOrderSagaEventPublisher {
   /** Resolves once the broker confirmed the reply; rejects when it could not be delivered. */
   publishStockReserved(orderId: string): Promise<void>;
   /** Same delivery contract as `publishStockReserved()`. */
-  publishStockReserveRejected(orderId: string, reason: string): Promise<void>;
+  publishStockReserveRejected(
+    orderId: string,
+    rejection: StockRejection,
+  ): Promise<void>;
 }
 
 export const ORDER_SAGA_EVENTS_EXCHANGE = 'order-saga-events';
@@ -36,7 +50,7 @@ const RECONNECT_DELAY_MS = 3000;
  * Mirrors its raw `amqplib` connect/retry/reconnect style exactly. Replies are persistent
  * and sent on a confirm channel: a publish with no channel, or one the broker nacks / never
  * confirms (channel closed), is logged and REJECTS, so `OrderSagaEventConsumer` nacks the
- * request with requeue instead of acking it with the reply lost (NFR3). It never crashes
+ * request with requeue instead of acking it with the reply lost. It never crashes
  * the process.
  */
 @Injectable()
@@ -173,11 +187,11 @@ export class RabbitMqOrderSagaEventPublisher
 
   async publishStockReserveRejected(
     orderId: string,
-    reason: string,
+    rejection: StockRejection,
   ): Promise<void> {
     await this.publish(orderId, 'stock.reserve.rejected', {
       orderId,
-      reason,
+      ...rejection,
       occurredAt: new Date().toISOString(),
     });
   }

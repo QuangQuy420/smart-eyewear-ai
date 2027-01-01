@@ -73,7 +73,7 @@ describe('ReviewsService.create', () => {
     reviewRepository.findByProductAndUser.mockResolvedValue(null);
   });
 
-  it('creates a verified-purchase review and recomputes the rating in the same transaction (AC6, AC8)', async () => {
+  it('creates a verified-purchase review and recomputes the rating in the same transaction', async () => {
     orderPurchaseClient.hasPurchased.mockResolvedValue(true);
     reviewRepository.create.mockResolvedValue(makeReview());
 
@@ -112,7 +112,7 @@ describe('ReviewsService.create', () => {
     );
   });
 
-  it('throws 403 when the user has not purchased the product (AC5)', async () => {
+  it('throws 403 when the user has not purchased the product', async () => {
     orderPurchaseClient.hasPurchased.mockResolvedValue(false);
 
     await expect(
@@ -121,7 +121,7 @@ describe('ReviewsService.create', () => {
     expect(reviewRepository.create).not.toHaveBeenCalled();
   });
 
-  it('throws 409 when the user already reviewed the product (AC7)', async () => {
+  it('throws 409 when the user already reviewed the product', async () => {
     reviewRepository.findByProductAndUser.mockResolvedValue(makeReview());
 
     await expect(
@@ -130,7 +130,7 @@ describe('ReviewsService.create', () => {
     expect(reviewRepository.create).not.toHaveBeenCalled();
   });
 
-  it('propagates 503 when order-service is down and writes nothing (AC12)', async () => {
+  it('propagates 503 when order-service is down and writes nothing', async () => {
     orderPurchaseClient.hasPurchased.mockRejectedValue(
       new ServiceUnavailableException('down'),
     );
@@ -143,7 +143,7 @@ describe('ReviewsService.create', () => {
     expect(reviewRepository.recomputeProductRating).not.toHaveBeenCalled();
   });
 
-  it('returns 404 for the review list of a DRAFT product unless includeAllStatuses is set (AC20)', async () => {
+  it('returns 404 for the review list of a DRAFT product unless includeAllStatuses is set', async () => {
     productRepository.findByIdWithBrandAndCategory.mockResolvedValue({
       id: 'product-1',
       status: ProductStatus.DRAFT,
@@ -155,9 +155,7 @@ describe('ReviewsService.create', () => {
 
     await expect(
       service.listForProduct('product-1', { page: 1, limit: 10 }),
-    ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy sản phẩm product-1'),
-    );
+    ).rejects.toThrow(new NotFoundException('Product product-1 was not found'));
     expect(reviewRepository.findPublishedPage).not.toHaveBeenCalled();
 
     const result = await service.listForProduct('product-1', {
@@ -168,7 +166,7 @@ describe('ReviewsService.create', () => {
     expect(result.items).toHaveLength(1);
   });
 
-  it('returns 404 for the review list of a product that does not exist (AC20)', async () => {
+  it('returns 404 for the review list of a product that does not exist', async () => {
     productRepository.findByIdWithBrandAndCategory.mockResolvedValue(null);
 
     await expect(
@@ -177,12 +175,12 @@ describe('ReviewsService.create', () => {
     expect(reviewRepository.findPublishedPage).not.toHaveBeenCalled();
   });
 
-  it('forbids the owner from editing or deleting a HIDDEN review (AC28)', async () => {
+  it('forbids the owner from editing or deleting a HIDDEN review', async () => {
     reviewRepository.findByProductAndUser.mockResolvedValue(
       makeReview({ status: ReviewStatus.HIDDEN }),
     );
     const hiddenError = new ForbiddenException(
-      'Đánh giá của bạn đã bị ẩn bởi quản trị viên nên không thể sửa hoặc xoá',
+      'An administrator hid your review, so you cannot edit or delete it',
     );
 
     await expect(

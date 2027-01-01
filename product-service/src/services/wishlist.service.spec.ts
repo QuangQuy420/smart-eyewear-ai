@@ -37,7 +37,7 @@ describe('WishlistService', () => {
     );
   });
 
-  it('likes a published product idempotently: first add created=true, second created=false (AC1)', async () => {
+  it('likes a published product idempotently: first add created=true, second created=false', async () => {
     productRepository.findByIdWithBrandAndCategory.mockResolvedValue({
       id: 'product-1',
       status: ProductStatus.PUBLISHED,
@@ -64,7 +64,7 @@ describe('WishlistService', () => {
     expect(wishlistRepository.add).not.toHaveBeenCalled();
   });
 
-  it('lists liked products as a page hydrated via ProductsService (AC2)', async () => {
+  it('lists liked products as a page hydrated via ProductsService', async () => {
     wishlistRepository.findPublishedProductIdsPage.mockResolvedValue({
       productIds: ['product-2', 'product-1'],
       total: 3,
@@ -90,7 +90,7 @@ describe('WishlistService', () => {
     expect(result.meta).toEqual({ page: 1, limit: 2, total: 3, totalPages: 2 });
   });
 
-  describe('behavior events (AC9)', () => {
+  describe('behavior events', () => {
     beforeEach(() => {
       productRepository.findByIdWithBrandAndCategory.mockResolvedValue({
         id: 'product-1',

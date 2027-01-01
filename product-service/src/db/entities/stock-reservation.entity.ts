@@ -11,7 +11,7 @@ import { StockReservationStatus } from '../enums/stock-reservation-status.enum';
 import { ProductVariant } from './product-variant.entity';
 
 /**
- * `ps_stock_reservations` — the checkout saga's idempotency guard (NFR2). One row per
+ * `ps_stock_reservations` — the checkout saga's idempotency guard. One row per
  * (order, variant) records whether stock is currently held for that order, so a
  * duplicate `stock.reserve.requested`/`stock.release.requested` message (RabbitMQ's
  * at-least-once delivery) becomes a safe no-op instead of double reserving/releasing.

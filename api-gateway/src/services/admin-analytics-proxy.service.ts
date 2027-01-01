@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 import { ActivateModelDto } from '../routes/dto/activate-model.dto';
 
@@ -231,14 +232,14 @@ export class AdminAnalyticsProxyService {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       this.logger.error(`${serviceLabel} timed out on ${path}: ${error.message}`);
       return new HttpException(
-        `${serviceLabel} không phản hồi kịp thời`,
+        localized('upstream.timeout', { service: serviceLabel }),
         HttpStatus.GATEWAY_TIMEOUT,
       );
     }
 
     this.logger.error(`${serviceLabel} unreachable on ${path}: ${error.message}`);
     return new HttpException(
-      `Không thể kết nối tới ${serviceLabel}`,
+      localized('upstream.unavailable', { service: serviceLabel }),
       HttpStatus.SERVICE_UNAVAILABLE,
     );
   }

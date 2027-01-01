@@ -29,7 +29,7 @@ const RECONNECT_DELAY_MS = 3000;
  * Wraps `amqplib` against RabbitMQ to publish wishlist behavior events (LIKE / UNLIKE) for
  * the recommendation-service event store (see `infra/contracts/behavior-events.md`).
  * Publish is best-effort: failures are caught and logged, never thrown — a broker outage
- * must never break the like/unlike request (AC13). Reconnects automatically (in the
+ * must never break the like/unlike request. Reconnects automatically (in the
  * background, never blocking a request) if the connection drops after startup.
  */
 @Injectable()

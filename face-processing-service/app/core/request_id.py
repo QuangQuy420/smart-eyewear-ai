@@ -1,8 +1,9 @@
-"""`X-Request-Id` correlation — contextvar, pure ASGI middleware, logging setup.
+"""`X-Request-Id` correlation and request language — contextvars, pure ASGI middleware, logging setup.
 
 Cross-service contract (api-gateway, recommendation-service): an incoming `X-Request-Id`
 is reused only when it matches `^[A-Za-z0-9-]{8,64}$`; otherwise a new UUID is generated.
-The id is echoed on the response and printed in every log line as `[<id>]`.
+The id is echoed on the response and printed in every log line as `[<id>]`. The
+language comes from `Accept-Language` (`app/core/i18n.py`).
 """
 import logging
 import re
@@ -14,6 +15,8 @@ from urllib.parse import quote
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.i18n import language_var, parse_accept_language
+
 REQUEST_ID_HEADER = "x-request-id"
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
@@ -23,19 +26,24 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 access_logger = logging.getLogger("app.access")
 
 
-def _incoming_request_id(scope: Scope) -> str | None:
-    for name, value in scope.get("headers", []):
-        if name.decode("latin-1").lower() == REQUEST_ID_HEADER:
-            candidate = value.decode("latin-1")
-            return candidate if _REQUEST_ID_PATTERN.match(candidate) else None
+def _header(scope: Scope, name: str) -> str | None:
+    """First value of a request header (`name` in lower case), or None."""
+    for key, value in scope.get("headers", []):
+        if key.decode("latin-1").lower() == name:
+            return value.decode("latin-1")
     return None
 
 
+def _incoming_request_id(scope: Scope) -> str | None:
+    candidate = _header(scope, REQUEST_ID_HEADER)
+    return candidate if candidate and _REQUEST_ID_PATTERN.match(candidate) else None
+
+
 class RequestIdMiddleware:
-    """Pure ASGI (not `BaseHTTPMiddleware`) so the contextvar set here is visible to the
-    endpoint and to the exception handlers. The contextvar is never reset: each request
+    """Pure ASGI (not `BaseHTTPMiddleware`) so the contextvars set here are visible to the
+    endpoint and to the exception handlers. They are never reset: each request
     runs in its own task context, and the 500 handler (in `ServerErrorMiddleware`, outside
-    user middleware) still needs the id when it logs."""
+    user middleware) still needs the id and the language."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -47,6 +55,7 @@ class RequestIdMiddleware:
 
         request_id = _incoming_request_id(scope) or str(uuid.uuid4())
         request_id_var.set(request_id)
+        language_var.set(parse_accept_language(_header(scope, "accept-language")))
         status_code: int | None = None
         started = time.perf_counter()
 

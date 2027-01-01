@@ -2,13 +2,19 @@ import { HttpModule, HttpService } from '@nestjs/axios';
 import { Global, Module, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppConfig } from '../config/configuration';
-import { getRequestId, REQUEST_ID_HEADER } from './request-context';
+import { LANGUAGE_HEADER } from './i18n/language';
+import {
+  getLanguage,
+  getRequestId,
+  REQUEST_ID_HEADER,
+} from './request-context';
 
 /**
  * The one `HttpModule` (axios) every proxy service uses, with the shared
- * downstream timeout. Adds `X-Request-Id` from the current request context
- * to every outgoing call, on top of the per-call headers (multipart
- * `form.getHeaders()`, `X-User-Id`, `X-Internal-Key`, `Authorization`).
+ * downstream timeout. Adds `X-Request-Id` and the normalized `Accept-Language`
+ * from the current request context to every outgoing call, on top of the
+ * per-call headers (multipart `form.getHeaders()`, `X-User-Id`,
+ * `X-Internal-Key`, `Authorization`).
  */
 @Global()
 @Module({
@@ -36,6 +42,7 @@ export class SharedHttpModule implements OnModuleInit {
       if (requestId) {
         config.headers.set(REQUEST_ID_HEADER, requestId);
       }
+      config.headers.set(LANGUAGE_HEADER, getLanguage());
       return config;
     });
   }

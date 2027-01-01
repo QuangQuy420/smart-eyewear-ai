@@ -26,7 +26,7 @@ describe('ProductsController', () => {
   describe('findAll', () => {
     const query = { page: '1', status: 'DRAFT', includeAllStatuses: 'true' };
 
-    it('drops status / includeAllStatuses for a caller without product:manage (AC20)', async () => {
+    it('drops status / includeAllStatuses for a caller without product:manage', async () => {
       permissionsCacheService.getPermissions.mockResolvedValue(['catalog:manage']);
 
       await controller.findAll(query, requestAs('u1'));
@@ -35,7 +35,7 @@ describe('ProductsController', () => {
       expect(productsProxyService.getProducts).toHaveBeenCalledWith({ page: '1' });
     });
 
-    it('forwards status / includeAllStatuses for a caller with product:manage (AC20)', async () => {
+    it('forwards status / includeAllStatuses for a caller with product:manage', async () => {
       permissionsCacheService.getPermissions.mockResolvedValue(['product:manage']);
 
       await controller.findAll(query, requestAs('u1'));

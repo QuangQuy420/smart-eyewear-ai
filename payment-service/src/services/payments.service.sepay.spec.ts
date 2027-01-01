@@ -122,7 +122,7 @@ describe('PaymentsService — SEPAY', () => {
         'ORD-1',
         500_000,
         'SEPAY',
-        expect.stringContaining('chưa bật thanh toán chuyển khoản'),
+        'i18n:{"key":"reason.BANK_TRANSFER_DISABLED","params":{}}',
       );
       expect(repository.createPending).not.toHaveBeenCalled();
     });
@@ -253,7 +253,7 @@ describe('PaymentsService — SEPAY', () => {
       repository.changeStatus.mockResolvedValue(false);
 
       await expect(build().confirmRefund('order-1')).rejects.toThrow(
-        'không chờ hoàn tiền',
+        'not waiting for a refund',
       );
       expectNothingPublished();
     });

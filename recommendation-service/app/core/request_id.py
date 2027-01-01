@@ -1,14 +1,15 @@
-"""Request id (`X-Request-Id`) + logging setup — one id per request, printed on every log line.
+"""Request id (`X-Request-Id`), request language and logging setup — one id per request, printed
+on every log line.
 
 Contract shared with api-gateway and face-processing-service (`infra/contracts/README.md`):
 an incoming `X-Request-Id` matching `^[A-Za-z0-9-]{8,64}$` is kept, anything else is
 replaced by a new UUID; the id is echoed on the response and forwarded on outgoing calls
-(`request_id_headers()`).
+(`request_id_headers()`). The language comes from `Accept-Language` (`app/core/i18n.py`).
 
-The middleware is pure ASGI (not `BaseHTTPMiddleware`) so the contextvar it sets is the one
-the endpoint and the exception handlers see. It never resets the contextvar: each request
+The middleware is pure ASGI (not `BaseHTTPMiddleware`) so the contextvars it sets are the ones
+the endpoint and the exception handlers see. It never resets the contextvars: each request
 runs in its own task context, and the unhandled-500 handler runs outside user middleware but
-still needs the id for its log line (that 500 response itself may lack the header).
+still needs the id and the language (that 500 response itself may lack the header).
 """
 import logging
 import re
@@ -19,6 +20,8 @@ from urllib.parse import quote
 
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app.core.i18n import language_var, parse_accept_language
 
 REQUEST_ID_HEADER = "X-Request-Id"
 _VALID_REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -64,7 +67,7 @@ def configure_logging() -> None:
 
 
 class RequestIdMiddleware:
-    """Pure ASGI middleware: sets `request_id_var`, adds `X-Request-Id` to the response and
+    """Pure ASGI middleware: sets `request_id_var` and `language_var`, adds `X-Request-Id` to the response and
     logs one access line `method path status ms` per request."""
 
     def __init__(self, app: ASGIApp) -> None:
@@ -80,6 +83,7 @@ class RequestIdMiddleware:
             incoming if incoming is not None and _VALID_REQUEST_ID.match(incoming) else str(uuid.uuid4())
         )
         request_id_var.set(request_id)
+        language_var.set(parse_accept_language(_header(scope, b"accept-language")))
 
         status_code: int | None = None
         started = time.perf_counter()

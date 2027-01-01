@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 
 /** Timeout of the internal permissions call (shorter than the shared one). */
@@ -159,7 +160,7 @@ export class UsersProxyService {
      * list (no JWT-embedded snapshot), account status and token cut-off
      * (`tokensValidAfter`, epoch seconds). Called through
      * `PermissionsCacheService`, which caches the result for ≤ 60 s and
-     * drops it on gateway role changes. Requires `X-Internal-Key` (T11's gate on
+     * drops it on gateway role changes. Requires `X-Internal-Key` (checked by
      * user-service's `/internal/**` routes). An older user-service without
      * `status` / `tokensValidAfter` yields `null` for both (= token valid).
      * Uses its own short timeout: it sits in front of every JWT route, so a
@@ -296,7 +297,7 @@ export class UsersProxyService {
             );
 
             return new HttpException(
-                'user-service không phản hồi kịp thời',
+                localized('upstream.timeout', { service: 'user-service' }),
                 HttpStatus.GATEWAY_TIMEOUT,
             );
         }
@@ -306,7 +307,7 @@ export class UsersProxyService {
         );
 
         return new HttpException(
-            'Không thể kết nối tới user-service',
+            localized('upstream.unavailable', { service: 'user-service' }),
             HttpStatus.SERVICE_UNAVAILABLE,
         );
     }

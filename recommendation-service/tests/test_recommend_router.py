@@ -1,6 +1,5 @@
-"""HTTP-level tests for `POST /recommend`, `GET /recommendations/for-you` and `GET /health`
-(T6; plan 11 T9) — uses FastAPI's
-`TestClient` with the `get_recommendation_service` dependency overridden to a fake
+"""HTTP-level tests for `POST /recommend`, `GET /recommendations/for-you` and `GET /health`.
+They use FastAPI's `TestClient` with the `get_recommendation_service` dependency overridden to a fake
 service, so these exercise the router's request validation and error-mapping without a
 real product-service call. Mirrors face-processing-service's boundary-only test scope.
 """
@@ -62,7 +61,7 @@ def test_recommend_happy_path_returns_the_service_response() -> None:
     assert response.status_code == 200
     assert response.json() == {
         "success": True,
-        "message": "Thành công",
+        "message": "Success",
         "data": [],
         "meta": {"page": 1, "limit": 20, "total": 0, "totalPages": 0},
     }
@@ -80,27 +79,29 @@ def test_recommend_rejects_an_invalid_face_shape() -> None:
 def test_recommend_maps_product_service_timeout_to_504() -> None:
     _override_with(
         _FakeRecommendationService(
-            error=ProductServiceTimeoutError("product-service không phản hồi kịp thời.")
+            error=ProductServiceTimeoutError("product_service.timeout")
         )
     )
 
     response = client.post("/recommend", json={"faceShape": "OVAL"})
 
     assert response.status_code == 504
-    assert "không phản hồi kịp thời" in response.json()["message"]
+    assert response.json()["message"] == "product-service did not respond in time."
 
 
 def test_recommend_maps_product_service_unavailable_to_503() -> None:
     _override_with(
         _FakeRecommendationService(
-            error=ProductServiceUnavailableError("Không thể kết nối tới product-service.")
+            error=ProductServiceUnavailableError("product_service.unreachable")
         )
     )
 
-    response = client.post("/recommend", json={"faceShape": "OVAL"})
+    response = client.post(
+        "/recommend", json={"faceShape": "OVAL"}, headers={"Accept-Language": "vi"}
+    )
 
     assert response.status_code == 503
-    assert "Không thể kết nối" in response.json()["message"]
+    assert response.json()["message"] == "Không thể kết nối tới product-service."
 
 
 _USER_ID = "11111111-1111-1111-1111-111111111111"
@@ -117,7 +118,7 @@ def test_recommend_forwards_a_valid_x_user_id_to_the_service() -> None:
     assert fake.calls == [("recommend", UUID(_USER_ID))]
 
 
-def test_for_you_passes_user_limit_and_face_analysis_to_the_service_AC2() -> None:
+def test_for_you_passes_user_limit_and_face_analysis_to_the_service() -> None:
     fake = _FakeRecommendationService(
         response=ok(ForYouResponse(items=[], modelVersion="v-test", alpha=0.6, beta=0.0))
     )
@@ -132,7 +133,7 @@ def test_for_you_passes_user_limit_and_face_analysis_to_the_service_AC2() -> Non
     assert response.status_code == 200
     assert response.json() == {
         "success": True,
-        "message": "Thành công",
+        "message": "Success",
         "data": {
             "items": [],
             "faceShape": None,
@@ -152,7 +153,7 @@ def test_for_you_without_x_user_id_returns_400() -> None:
     response = client.get("/recommendations/for-you")
 
     assert response.status_code == 400
-    assert response.json()["message"] == "Thiếu header bắt buộc 'X-User-Id'."
+    assert response.json()["message"] == "The 'X-User-Id' header is required."
     assert fake.calls == []
 
 
@@ -189,7 +190,7 @@ def _override_ready(session: _FakeSession, cache: _FakeCatalogCache) -> None:
     app.dependency_overrides[get_catalog_cache] = lambda: cache
 
 
-def test_health_ready_returns_200_when_db_redis_and_broker_are_up_AC11() -> None:
+def test_health_ready_returns_200_when_db_redis_and_broker_are_up() -> None:
     _override_ready(_FakeSession(), _FakeCatalogCache(ping_ok=True))
     app.state.product_consumer = _FakeConsumer()
     try:
@@ -204,7 +205,7 @@ def test_health_ready_returns_200_when_db_redis_and_broker_are_up_AC11() -> None
     }
 
 
-def test_health_ready_returns_503_with_the_failing_component_when_redis_is_down_AC11() -> None:
+def test_health_ready_returns_503_with_the_failing_component_when_redis_is_down() -> None:
     _override_ready(_FakeSession(), _FakeCatalogCache(ping_ok=False))
 
     response = client.get("/health/ready")

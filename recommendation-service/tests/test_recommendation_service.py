@@ -1,5 +1,5 @@
 """Unit tests for `RecommendationService` — `recommend` (legacy `POST /recommend`) and
-`for_you` over the hybrid ranking pipeline (plan 11, T7/T10).
+`for_you` over the hybrid ranking pipeline.
 
 Every boundary is a small fake: product client (`list_catalog`), interaction repository,
 face-analysis client, impression scope, and a tiny `xgboost.Booster`-like model. No
@@ -17,6 +17,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.core import model_registry
 from app.core.config import Settings
+from app.core.i18n import language_var
 from app.core.ttl_cache import TtlCache
 from app.db.models import BehaviorEventType
 from app.ml.face_fit import face_fit
@@ -46,7 +47,7 @@ _SETTINGS = Settings(
     RANK_ALPHA=0.6,
     RANK_BETA=0.4,
     # Pinned to the legacy scale so the asserts below keep testing the calibrated
-    # preferences (plan 12); `rank` mode has its own test.
+    # preferences; `rank` mode has its own test.
     PREFERENCE_NORM="none",
     PREFERENCE_MODEL_VERSION="",
     CATALOG_TTL_SECONDS=300,
@@ -92,7 +93,7 @@ def _product(pid: str, frame_shape: str, face_shapes: list[FaceShape] | None = N
 
 
 _CATALOG = [
-    _product(P_SQUARE, "SQUARE"),  # not tagged with any face shape (AC11)
+    _product(P_SQUARE, "SQUARE"),  # not tagged with any face shape
     _product(P_CAT_EYE, "CAT_EYE", [FaceShape.ROUND]),
     _product(P_RECT, "RECTANGLE", [FaceShape.ROUND]),
     _product(P_ROUND, "ROUND", [FaceShape.SQUARE]),
@@ -196,7 +197,7 @@ def _purchase_and_view_rows() -> list[tuple]:
     ]
 
 
-def test_recommend_ranks_the_whole_catalog_and_keeps_the_paginated_envelope_AC10_AC11() -> None:
+def test_recommend_ranks_the_whole_catalog_and_keeps_the_paginated_envelope() -> None:
     # Legacy mode (no model) + anonymous: α=0, ranked by FaceFit of the one-hot ROUND face.
     interactions = FakeInteractionRepository()
     service = _service(interactions=interactions)
@@ -205,17 +206,30 @@ def test_recommend_ranks_the_whole_catalog_and_keeps_the_paginated_envelope_AC10
         service.recommend(RecommendRequest(faceShape=FaceShape.ROUND, page=1, limit=2))
     )
 
-    # SQUARE (10/10) is not tagged ROUND but is still a candidate (AC11).
+    # SQUARE (10/10) is not tagged ROUND but is still a candidate.
     assert [item.id for item in response.data] == [P_SQUARE, P_RECT]
     assert response.meta.model_dump() == {"page": 1, "limit": 2, "total": 4, "totalPages": 2}
     top = response.data[0]
-    assert top.finalScore == pytest.approx(0.4 * 1.0)  # 0–1 scale (AC10)
+    assert top.finalScore == pytest.approx(0.4 * 1.0)  # 0–1 scale
     assert top.faceFitScore == pytest.approx(1.0)
     assert top.preferenceScore == 0.0
     assert interactions.history_calls == []  # anonymous → no user history read
 
 
-def test_for_you_excludes_purchases_reports_weights_and_logs_one_impression_AC4_AC7_AC8_AC15() -> None:
+def test_reasons_follow_the_language_of_each_request() -> None:
+    # One service for both calls, so nothing it keeps in memory may hold text.
+    service = _service()
+    request = RecommendRequest(faceShape=FaceShape.ROUND, limit=1)
+
+    async def reasons_in(language: str) -> list[str]:
+        language_var.set(language)
+        return (await service.recommend(request)).data[0].reasons
+
+    assert asyncio.run(reasons_in("vi")) == ["Hợp dáng mặt Tròn"]
+    assert asyncio.run(reasons_in("en")) == ["Suits round faces"]
+
+
+def test_for_you_excludes_purchases_reports_weights_and_logs_one_impression() -> None:
     probs = {FaceShape.ROUND: 0.7, FaceShape.OVAL: 0.3}
     face_client = FakeFaceAnalysisClient(
         FaceAnalysisSummary(analysisId=str(ANALYSIS), faceShape=FaceShape.ROUND, probabilities=probs)
@@ -232,9 +246,9 @@ def test_for_you_excludes_purchases_reports_weights_and_logs_one_impression_AC4_
 
     data = response.data
     ids = [item.id for item in data.items]
-    assert P_ROUND not in ids  # purchased (AC8)
+    assert P_ROUND not in ids  # purchased
     assert sorted(ids) == sorted([P_SQUARE, P_CAT_EYE, P_RECT])
-    assert (data.alpha, data.beta) == (0.6, 0.4)  # defaults from settings (AC4)
+    assert (data.alpha, data.beta) == (0.6, 0.4)  # defaults from settings
     assert (data.faceShape, data.faceAnalysisId, data.modelVersion) == (
         FaceShape.ROUND,
         str(ANALYSIS),
@@ -243,7 +257,7 @@ def test_for_you_excludes_purchases_reports_weights_and_logs_one_impression_AC4_
     assert face_client.calls == [("by_id", ANALYSIS, USER)]
     for item in data.items:
         assert item.preferenceScore == pytest.approx(0.5)
-        assert item.faceFitScore == pytest.approx(face_fit(probs, item.frameShape))  # AC7
+        assert item.faceFitScore == pytest.approx(face_fit(probs, item.frameShape))
         assert item.finalScore == pytest.approx(0.6 * 0.5 + 0.4 * item.faceFitScore)
 
     assert impressions.rows == [
@@ -266,7 +280,7 @@ def test_for_you_excludes_purchases_reports_weights_and_logs_one_impression_AC4_
     ]
 
 
-def test_for_you_without_a_face_analysis_uses_beta_zero_AC5() -> None:
+def test_for_you_without_a_face_analysis_uses_beta_zero() -> None:
     face_client = FakeFaceAnalysisClient(None)
     service = _service(
         interactions=FakeInteractionRepository(_purchase_and_view_rows()),
@@ -309,7 +323,7 @@ class _WindowedInteractionRepository(FakeInteractionRepository):
         return self._totals
 
 
-def test_product_stats_replay_window_then_all_time_totals_overwrite_counts_AC58() -> None:
+def test_product_stats_replay_window_then_all_time_totals_overwrite_counts() -> None:
     now = datetime.now(UTC)
     first_ever = now - timedelta(days=400)  # outside the 180-day window
     window_rows = [
@@ -336,7 +350,7 @@ def test_product_stats_replay_window_then_all_time_totals_overwrite_counts_AC58(
     assert stats.snapshot(P_RECT, now) == (0.0, 3, 0, first_ever)
 
 
-def test_settings_default_to_rank_norm_with_alpha_0_6_beta_0_4_AC13(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_settings_default_to_rank_norm_with_alpha_0_6_beta_0_4(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("PREFERENCE_NORM", "RANK_ALPHA", "RANK_BETA"):
         monkeypatch.delenv(name, raising=False)
 
@@ -345,7 +359,7 @@ def test_settings_default_to_rank_norm_with_alpha_0_6_beta_0_4_AC13(monkeypatch:
     assert (settings.PREFERENCE_NORM, settings.RANK_ALPHA, settings.RANK_BETA) == ("rank", 0.6, 0.4)
 
 
-def test_for_you_passes_the_rank_preference_norm_to_the_ranking_AC12() -> None:
+def test_for_you_passes_the_rank_preference_norm_to_the_ranking() -> None:
     probs = {FaceShape.ROUND: 0.7, FaceShape.OVAL: 0.3}
     face_client = FakeFaceAnalysisClient(
         FaceAnalysisSummary(analysisId=str(ANALYSIS), faceShape=FaceShape.ROUND, probabilities=probs)
@@ -368,7 +382,7 @@ def test_for_you_passes_the_rank_preference_norm_to_the_ranking_AC12() -> None:
         assert item.finalScore == pytest.approx(0.6 * item.preferenceScore + 0.4 * item.faceFitScore)
 
 
-# --- Runtime model switch (plan 2026-11-30 admin AI model versions) ------------------------
+# --- Runtime model switch ------------------------
 
 _COMMITTED_VERSION = "v1-sim-20261110-xgbrank"
 
@@ -387,7 +401,7 @@ class _FakeSettingsScope:
         self.upserts.append((key, value, updated_by))
 
 
-def test_for_you_reports_the_activated_version_while_a_captured_request_keeps_the_old_one_AC12_AC14(
+def test_for_you_reports_the_activated_version_while_a_captured_request_keeps_the_old_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     impressions = ImpressionRecorder()

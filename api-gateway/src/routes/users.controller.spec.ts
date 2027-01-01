@@ -20,7 +20,7 @@ describe('UsersController', () => {
   });
 
   describe('assignRole', () => {
-    it('returns the upstream result and clears that user\'s cached permissions (AC5)', async () => {
+    it('returns the upstream result and clears that user\'s cached permissions', async () => {
       const upstream = { success: true, data: { userId: 'u1' } };
       usersProxyService.assignRoleToUser.mockResolvedValue(upstream);
       const body = { roleId: 'r1' };
@@ -31,7 +31,7 @@ describe('UsersController', () => {
       expect(permissionsCacheService.invalidateUser).toHaveBeenCalledWith('u1');
     });
 
-    it('propagates an upstream error unchanged and does not invalidate (AC5)', async () => {
+    it('propagates an upstream error unchanged and does not invalidate', async () => {
       const error = new Error('upstream 404');
       usersProxyService.assignRoleToUser.mockRejectedValue(error);
 
@@ -41,7 +41,7 @@ describe('UsersController', () => {
     });
   });
 
-  it('requires JwtGuard on every /api/users/me* and change-password route (AC5)', () => {
+  it('requires JwtGuard on every /api/users/me* and change-password route', () => {
     const handlers = [
       UsersController.prototype.getProfile,
       UsersController.prototype.updateProfile,
@@ -57,7 +57,7 @@ describe('UsersController', () => {
   });
 
   describe('changePassword', () => {
-    it('returns the upstream result and clears the caller\'s cached auth state (AC8)', async () => {
+    it('returns the upstream result and clears the caller\'s cached auth state', async () => {
       const upstream = { success: true, data: null };
       usersProxyService.changePassword.mockResolvedValue(upstream);
       const body = { oldPassword: 'a', newPassword: 'b' };

@@ -13,12 +13,12 @@ import {
   Res,
   UseGuards,
   UsePipes,
-  ValidationPipe,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthenticatedUser, JwtGuard } from '../auth/jwt.guard';
 import { RequirePermission } from '../auth/permissions.decorator';
 import { PermissionsGuard } from '../auth/permissions.guard';
+import { LocalizedValidationPipe } from '../common/i18n/localized-validation.pipe';
 import { IsoDatePipe } from '../common/pattern.pipe';
 import { UuidPipe } from '../common/uuid.pipe';
 import { OrdersProxyService } from '../services/orders-proxy.service';
@@ -343,7 +343,7 @@ export class AdminSagaSettingsController {
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('saga-settings:manage')
   @UsePipes(
-    new ValidationPipe({
+    new LocalizedValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,

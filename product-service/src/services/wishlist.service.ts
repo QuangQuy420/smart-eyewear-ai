@@ -12,8 +12,9 @@ import { ProductResponseDto } from '../routes/dto/product-response.dto';
 import { PaginationQueryDto } from '../routes/dto/pagination-query.dto';
 import { ProductStatus } from '../db/enums/product-status.enum';
 import { Paginated, paginated } from '../common/api-response';
+import { localized } from '../common/i18n/translate';
 
-/** The user's liked products ("Yêu thích") — a behaviour signal for recommendations. */
+/** The user's liked products — a behaviour signal for recommendations. */
 @Injectable()
 export class WishlistService {
   constructor(
@@ -26,16 +27,18 @@ export class WishlistService {
     private readonly behaviorEventPublisher: IBehaviorEventPublisher,
   ) {}
 
-  /** Idempotent like (AC1): liking twice leaves one row and returns `created: false`. */
+  /** Idempotent like: liking twice leaves one row and returns `created: false`. */
   async add(userId: string, productId: string): Promise<{ created: boolean }> {
     const product =
       await this.productRepository.findByIdWithBrandAndCategory(productId);
     if (!product || product.status !== ProductStatus.PUBLISHED) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${productId}`);
+      throw new NotFoundException(
+        localized('product.notFound', { id: productId }),
+      );
     }
 
     const created = await this.wishlistRepository.add(userId, productId);
-    // Only a new like is a behavior signal — a repeated like publishes nothing (AC9).
+    // Only a new like is a behavior signal — a repeated like publishes nothing.
     if (created) {
       await this.behaviorEventPublisher.publish({
         eventType: 'LIKE',
@@ -61,7 +64,7 @@ export class WishlistService {
     return { removed };
   }
 
-  /** Liked PUBLISHED products, newest like first (AC2). */
+  /** Liked PUBLISHED products, newest like first. */
   async list(
     userId: string,
     { page, limit }: PaginationQueryDto,

@@ -8,12 +8,12 @@ import {
   Req,
   UseGuards,
   UsePipes,
-  ValidationPipe,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { AuthenticatedUser, JwtGuard } from '../auth/jwt.guard';
 import { RequirePermission } from '../auth/permissions.decorator';
 import { PermissionsGuard } from '../auth/permissions.guard';
+import { LocalizedValidationPipe } from '../common/i18n/localized-validation.pipe';
 import {
   ModelReportFilePipe,
   ModelVersionPipe,
@@ -26,13 +26,13 @@ import {
   TopProductsQueryDto,
 } from './dto/admin-analytics-query.dto';
 
-const queryValidationPipe = new ValidationPipe({
+const queryValidationPipe = new LocalizedValidationPipe({
   whitelist: true,
   forbidNonWhitelisted: true,
   transform: true,
 });
 
-const bodyValidationPipe = new ValidationPipe({
+const bodyValidationPipe = new LocalizedValidationPipe({
   whitelist: true,
   forbidNonWhitelisted: true,
 });

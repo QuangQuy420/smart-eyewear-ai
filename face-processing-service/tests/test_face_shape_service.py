@@ -1,11 +1,9 @@
 """Unit tests for the rule-based face-shape classifier (`classify_face_shape`) and the
 image-decoding boundary check (`_decode_image`) — the two pieces of `face_shape_service`
-that don't need a real MediaPipe model or a real photo to exercise (per AC7's intent for
-"classifier thresholds... with synthetic landmark fixtures, no real image needed").
+that don't need a real MediaPipe model or a real photo to exercise.
 
-Deliberately minimal for now — the no-face/multiple-face detection paths need a real
-MediaPipe FaceLandmarker call against a real image and are covered by manual testing;
-broader coverage (incl. those paths, and the repositories) lands in a later test pass.
+The no-face/multiple-face detection paths need a real MediaPipe FaceLandmarker call against a
+real image and are covered by manual testing.
 """
 import pytest
 

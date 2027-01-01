@@ -22,7 +22,7 @@ describe('Admin AI + analytics (e2e)', () => {
   let token: string;
 
   const USER_ID = '11111111-1111-4111-8111-111111111111';
-  const data = { success: true, message: 'Thành công', data: {} };
+  const data = { success: true, message: 'Success', data: {} };
 
   beforeEach(async () => {
     permissions = {
@@ -76,7 +76,7 @@ describe('Admin AI + analytics (e2e)', () => {
   });
 
   it.each(['/api/admin/ai/face-shape-model', '/api/admin/analytics/funnel'])(
-    'GET %s without a token → 401 (AC8)',
+    'GET %s without a token → 401',
     async (path) => {
       await request(app.getHttpServer()).get(path).expect(401);
 
@@ -85,7 +85,7 @@ describe('Admin AI + analytics (e2e)', () => {
   );
 
   it.each(['/api/admin/ai/preference-model', '/api/admin/analytics/top-products'])(
-    'GET %s with a token lacking order:manage → 403 (AC8)',
+    'GET %s with a token lacking order:manage → 403',
     async (path) => {
       permissions.getPermissions.mockResolvedValue(['product:manage']);
 
@@ -99,7 +99,7 @@ describe('Admin AI + analytics (e2e)', () => {
     },
   );
 
-  it('admin with order:manage → 200 and the validated query is forwarded (AC8, AC11)', async () => {
+  it('admin with order:manage → 200 and the validated query is forwarded', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/admin/analytics/top-products')
       .query({ from: '2026-09-01', to: '2026-09-30', source: 'all', limit: '5' })
@@ -115,7 +115,7 @@ describe('Admin AI + analytics (e2e)', () => {
     });
   });
 
-  it('limit=100 → 400 and nothing is forwarded upstream (AC11)', async () => {
+  it('limit=100 → 400 and nothing is forwarded upstream', async () => {
     await request(app.getHttpServer())
       .get('/api/admin/analytics/top-products')
       .query({ limit: '100' })

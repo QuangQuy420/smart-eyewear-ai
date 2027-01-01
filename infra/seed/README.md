@@ -11,16 +11,20 @@ Sample data loaded on local startup:
 python3 infra/scripts/generate-seed-products.py
 ```
 
-It keeps the 10 original products (sku/name/slug/description/prices unchanged) and adds 50 more.
-The extra products are **illustrative data for the thesis**: model names are made up and their images
+It keeps the 10 original products (sku/name/slug/descriptions/prices unchanged) and adds 50 more.
+The extra products are **illustrative data**: model names are made up and their images
 reuse the photos of an original product with the same frame shape.
 
 Fields added on top of the original shape:
-- product: `material_type` (`ACETATE|METAL|TITANIUM|TR90|PLASTIC|MIXED`; `material` stays the
-  free-text Vietnamese label) and frame measurements in mm — `lens_width_mm` (40–65),
+- product: `description_vi`, the Vietnamese text next to the English `description`.
+- product: `material_type` (`ACETATE|METAL|TITANIUM|TR90|PLASTIC|MIXED`; `material` is its
+  free-text label) and frame measurements in mm — `lens_width_mm` (40–65),
   `bridge_width_mm` (12–26), `temple_length_mm` (120–160), `frame_width_mm` (110–160).
 - image: `kind` — `GALLERY` or `TRY_ON`. Every product has exactly one product-level `TRY_ON` image,
   a transparent PNG from `web/public/products/frames/`.
+
+Category, color and material names are English. `web` translates the seeded ones by name, so a new
+name needs an entry in its catalogs. Brand descriptions are English only.
 
 ## Reset & reseed
 

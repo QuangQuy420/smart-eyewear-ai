@@ -23,7 +23,7 @@ import { UsersProxyService } from '../services/users-proxy.service';
  * user-service's `/api/v1/roles` and `/api/v1/permissions`. Every route
  * requires the caller to currently hold `role:manage` (checked live against
  * user-service, see `PermissionsGuard`) — user-service enforces the same
- * check again on its own side (AC5), this guard is a defense-in-depth edge
+ * check again on its own side, this guard is a defense-in-depth edge
  * check, not the only enforcement. Updating or deleting a role clears every
  * cached `perm:*` entry, since any user may hold that role.
  */

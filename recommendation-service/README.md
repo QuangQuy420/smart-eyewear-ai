@@ -17,7 +17,8 @@ personalized ranker (PreferenceScore).
   brand; one row is logged to `recommendation_impressions`.
 - `POST /chat` — AI eyewear consultant (Gemini API, one non-streaming call): body
   `{ messages: [{ role: "user" | "assistant", content }] }` (1–20 messages, content 1–1000 chars,
-  last one from the user) → `{ reply, products }` — a Vietnamese reply plus at most
+  last one from the user) → `{ reply, products }` — a reply in the language of the customer's last
+  message (the request language when that is unclear) plus at most
   `CHAT_MAX_PRODUCTS` (4) catalog products. The catalog table in the prompt comes from the
   cached catalog; product ids not in it are dropped. Stateless: nothing is stored. The Gemini
   call carries no `X-Request-Id` and no user data (the chat text does go to Google).
@@ -45,7 +46,8 @@ app/
   repositories/   # product-service + face-processing + Gemini clients; Redis catalog cache; interactions / impressions repos; RabbitMQ consumers
   db/             # SQLAlchemy async engine/session + ORM models (interactions, impressions, model_settings)
   schemas/        # Pydantic DTOs (incl. the behavior event payload)
-  core/           # config, internal-key auth, face-shape→frame mapping config, model registry, request id + logging
+  core/           # config, internal-key auth, face-shape→frame mapping config, model registry, request id + logging,
+                  # i18n (English / Vietnamese messages)
   ml/             # features.py — pure ranker features (numpy only), shared with ml/recommendation
                   # preference.py — raw model score → calibrated PreferenceScore (numpy only), shared too
                   # face_fit.py — face-shape probabilities → FaceFitScore (pure)
@@ -142,6 +144,14 @@ replaced by a new UUID), is returned on the response and forwarded to `product-s
 `face-processing-service`. `[-]` = outside a request (startup, RabbitMQ consumers). Contract:
 [`infra/contracts/README.md`](../infra/contracts/README.md).
 
+## Language
+`message`, the texts in `error.details` and the `reasons` of a recommendation follow the
+`Accept-Language` header (`vi` / `vi-*` → Vietnamese, anything else → English). All texts live in
+`app/core/i18n.py`; a test checks that both languages have the same keys. Errors carry a message key
+and are turned into text when the response is built, and the caches hold no translated text. Calls to
+`product-service` and `face-processing-service` send `Accept-Language: en`, because their messages
+never reach the user. See [ADR 0007](../infra/docs/adr/0007-english-and-vietnamese.md).
+
 ## Internal endpoints
 Both require header `X-Internal-Key: <INTERNAL_API_KEY>` (missing/wrong → 403) and
 return the usual `{success, message, data}` envelope.
@@ -216,7 +226,7 @@ key. `GEMINI_BASE_URL` (`https://generativelanguage.googleapis.com/v1beta`),
   popularity after at most that long; a user's own history is read on every request.
 - `POST /recommend` still works when `recommendation_db` is down (no personalization,
   ranked by FaceFit); `for-you` answers 503 then.
-- Stored events are never deleted for now (small thesis dataset).
+- Stored events are never deleted for now (small dataset).
 - `models/preference/<version>/` is written by `make export` in `ml/recommendation`
   (best model by val NDCG@10; calibration params live in `model_card.json`). The folder
   is baked into the image (`COPY . .`) — a new model version needs an image rebuild.

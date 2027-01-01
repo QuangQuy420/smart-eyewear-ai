@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 
 @Injectable()
@@ -74,7 +75,7 @@ export class AuthProxyService {
             );
 
             return new HttpException(
-                'user-service không phản hồi kịp thời',
+                localized('upstream.timeout', { service: 'user-service' }),
                 HttpStatus.GATEWAY_TIMEOUT,
             );
         }
@@ -84,7 +85,7 @@ export class AuthProxyService {
         );
 
         return new HttpException(
-            'Không thể kết nối tới user-service',
+            localized('upstream.unavailable', { service: 'user-service' }),
             HttpStatus.SERVICE_UNAVAILABLE,
         );
     }

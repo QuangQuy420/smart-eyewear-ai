@@ -43,7 +43,7 @@ const DEFAULT_SAGA_QUEUE_DELIVERY_LIMIT = 10;
  * `product-service/src/repositories/order-saga-event-consumer.repository.ts`'s raw
  * `amqplib` connect/retry/reconnect style. Manually acks after the handler completes, nacks
  * + requeues on unexpected (e.g. transient DB) errors so a broker restart or brief DB blip
- * doesn't drop a saga message (NFR1). Domain outcomes (success/failure of the mock payment
+ * doesn't drop a saga message. Domain outcomes (success/failure of the mock payment
  * decision) are not errors here — `PaymentsService.processPayment()` always resolves
  * normally and replies over the publisher itself.
  *
@@ -217,8 +217,8 @@ export class OrderSagaEventConsumer implements OnModuleInit, OnModuleDestroy {
       handle = this.buildHandler(routingKey, msg);
     } catch (error) {
       // Permanent failure — the message itself is malformed, so redelivery would never
-      // succeed. Drop it (no dead-letter exchange configured) instead of requeuing forever
-      // and blocking every message behind it under prefetch(1).
+      // succeed. Send it to the dead-letter exchange instead of requeuing it forever and
+      // blocking every message behind it under prefetch(1).
       this.logger.error(
         `Dropping malformed "${routingKey}" message — nacking without requeue: ${
           error instanceof Error ? error.message : String(error)

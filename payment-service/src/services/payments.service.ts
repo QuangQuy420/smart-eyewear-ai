@@ -1,6 +1,12 @@
 import { randomInt } from 'crypto';
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  PaymentFailureCode,
+  toFailureReason,
+  toStoredReason,
+} from '../common/i18n/stored-reason';
+import { localized, MessageParams } from '../common/i18n/translate';
 import { PAYMENT_CODE_DIGITS, SepayConfig } from '../config/sepay-config';
 import { Payment } from '../db/entities/payment.entity';
 import { PaymentStatus } from '../db/enums/payment-status.enum';
@@ -14,8 +20,6 @@ import {
 
 const CARD_METHOD = 'CARD';
 const SEPAY_METHOD = 'SEPAY';
-const SEPAY_NOT_CONFIGURED_REASON =
-  'Cửa hàng chưa bật thanh toán chuyển khoản, vui lòng chọn phương thức khác';
 const QR_IMAGE_URL = 'https://vietqr.app/img';
 const DEFAULT_MIN_CARD_AMOUNT = 1_000_000;
 
@@ -36,7 +40,7 @@ export interface TransferInfo {
  * Orchestrates the checkout saga's payment step for `OrderSagaEventConsumer`:
  * `payment.create.requested` in, `payment.completed`/`payment.failed` out, plus the cancel
  * flow's mock refund: `payment.refund.requested` in, `payment.refunded` out. Two methods:
- *  - `CARD` is a mock: a fixed rule (FR1) decides the outcome at once.
+ *  - `CARD` is a mock: a fixed rule decides the outcome at once.
  *  - `SEPAY` is a real bank transfer: the payment waits as PENDING and SePay's webhook
  *    (`handleSepayTransfer`) completes it. Its refunds are sent by hand (`confirmRefund`).
  * Thin — delegates persistence to `IPaymentRepository` and idempotency bookkeeping is just "does a
@@ -58,13 +62,14 @@ export class PaymentsService {
     private readonly configService: ConfigService,
     private readonly sepayConfig: SepayConfig,
   ) {
-    this.minCardAmount =
-      this.configService.get<number>('PAYMENT_MIN_CARD_AMOUNT') ??
-      DEFAULT_MIN_CARD_AMOUNT;
+    this.minCardAmount = Number(
+      this.configService.get<string>('PAYMENT_MIN_CARD_AMOUNT') ??
+        DEFAULT_MIN_CARD_AMOUNT,
+    );
   }
 
   /**
-   * Handles `payment.create.requested` (AC1-AC4). Idempotent (FR3): a duplicate request for
+   * Handles `payment.create.requested`. Idempotent: a duplicate request for
    * an order that already has a stored payment skips re-deciding the outcome and just
    * re-publishes the stored reply, so a caller that missed the first reply can still
    * progress without a second row or a flipped outcome.
@@ -85,6 +90,25 @@ export class PaymentsService {
       return;
     }
 
+    const fail = async (
+      code: PaymentFailureCode,
+      params: MessageParams = {},
+    ): Promise<void> => {
+      const reason = toStoredReason(code, params);
+      await this.paymentRepository.createFailed(
+        orderId,
+        userId,
+        orderCode,
+        amount,
+        paymentMethod,
+        reason,
+      );
+      await this.sagaPublisher.publishPaymentFailed(
+        orderId,
+        toFailureReason(reason),
+      );
+    };
+
     if (paymentMethod === SEPAY_METHOD && this.sepayConfig.isConfigured) {
       // No reply yet: the saga goes on when SePay's webhook reports the money.
       await this.paymentRepository.createPending(
@@ -99,22 +123,11 @@ export class PaymentsService {
     }
 
     if (paymentMethod !== CARD_METHOD) {
-      const reason =
-        paymentMethod === SEPAY_METHOD
-          ? SEPAY_NOT_CONFIGURED_REASON
-          : `Phương thức thanh toán không được hỗ trợ: ${paymentMethod}`;
-      const payment = await this.paymentRepository.createFailed(
-        orderId,
-        userId,
-        orderCode,
-        amount,
-        paymentMethod,
-        reason,
-      );
-      await this.sagaPublisher.publishPaymentFailed(
-        orderId,
-        payment.failureReason ?? reason,
-      );
+      if (paymentMethod === SEPAY_METHOD) {
+        await fail('BANK_TRANSFER_DISABLED');
+      } else {
+        await fail('PAYMENT_METHOD_NOT_SUPPORTED', { method: paymentMethod });
+      }
       return;
     }
 
@@ -136,19 +149,7 @@ export class PaymentsService {
       return;
     }
 
-    const reason = `Số tiền thanh toán dưới hạn mức tối thiểu (tối thiểu ${this.minCardAmount.toLocaleString('vi-VN')} ₫)`;
-    const payment = await this.paymentRepository.createFailed(
-      orderId,
-      userId,
-      orderCode,
-      amount,
-      paymentMethod,
-      reason,
-    );
-    await this.sagaPublisher.publishPaymentFailed(
-      orderId,
-      payment.failureReason ?? reason,
-    );
+    await fail('PAYMENT_BELOW_MINIMUM', { minAmount: this.minCardAmount });
   }
 
   /**
@@ -321,20 +322,20 @@ export class PaymentsService {
         PaymentStatus.REFUNDED,
       );
       if (!flipped) {
-        throw new ConflictException('Đơn hàng này không chờ hoàn tiền');
+        throw new ConflictException(localized('payment.noRefundPending'));
       }
     }
     await this.sagaPublisher.publishPaymentRefunded(orderId, payment.id);
     return { ...payment, status: PaymentStatus.REFUNDED };
   }
 
-  /** `GET /payments/:orderId` (FR4). Returns `null` if no payment has been processed yet. */
+  /** `GET /payments/:orderId`. Returns `null` if no payment has been processed yet. */
   async getByOrderId(orderId: string): Promise<Payment | null> {
     return this.paymentRepository.findByOrderId(orderId);
   }
 
   /**
-   * Re-publishes a previously stored outcome (FR3) — never re-decides it. A REFUNDED payment
+   * Re-publishes a previously stored outcome — never re-decides it. A REFUNDED payment
    * re-publishes `payment.refunded` (never a fake `payment.failed`). A payment still waiting
    * for the customer's transfer, or for a manual refund, has no outcome to publish.
    */
@@ -359,7 +360,7 @@ export class PaymentsService {
     } else {
       await this.sagaPublisher.publishPaymentFailed(
         payment.orderId,
-        payment.failureReason ?? '',
+        toFailureReason(payment.failureReason ?? ''),
       );
     }
   }

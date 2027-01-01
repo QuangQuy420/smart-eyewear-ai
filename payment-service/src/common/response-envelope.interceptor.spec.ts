@@ -1,9 +1,6 @@
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
-import {
-  ResponseEnvelopeInterceptor,
-  SUCCESS_MESSAGE,
-} from './response-envelope.interceptor';
+import { ResponseEnvelopeInterceptor } from './response-envelope.interceptor';
 
 describe('ResponseEnvelopeInterceptor', () => {
   it('wraps a controller object into the success envelope', async () => {
@@ -18,7 +15,7 @@ describe('ResponseEnvelopeInterceptor', () => {
 
     expect(result).toEqual({
       success: true,
-      message: SUCCESS_MESSAGE,
+      message: 'Success',
       data: payment,
     });
   });

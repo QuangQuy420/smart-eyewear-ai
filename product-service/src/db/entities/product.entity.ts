@@ -22,9 +22,8 @@ import { ProductStatus } from '../enums/product-status.enum';
 import { numericTransformer } from '../transformers/numeric.transformer';
 
 /**
- * `ps_products` — see plan's Data model table. No deviations from the literal ERD draft;
- * used as the audit-column baseline for the other `ps_*` tables. Indexed on
- * category_id/brand_id/frame_shape/status/gender_target for AC3's filtering (T9).
+ * `ps_products`, soft-deleted through `deleted_at`. Indexed on the columns the product
+ * list filters by.
  */
 @Entity('ps_products')
 @Index(['categoryId'])
@@ -69,6 +68,10 @@ export class Product {
 
   @Column({ type: 'text', nullable: true })
   description: string | null;
+
+  /** Vietnamese description; `description` holds the English one. */
+  @Column({ name: 'description_vi', type: 'text', nullable: true })
+  descriptionVi: string | null;
 
   @Column({ name: 'face_fit_note', type: 'text', nullable: true })
   faceFitNote: string | null;

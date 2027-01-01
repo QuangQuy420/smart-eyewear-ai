@@ -1,4 +1,4 @@
-"""Unit tests for `ChatService.chat` (`POST /chat`, plan 2026-12-20 T1–T5).
+"""Unit tests for `ChatService.chat` (`POST /chat`).
 
 Both boundaries are small fakes: the product client (`list_catalog`) and the Gemini client
 (`is_configured` + `generate`). No network — the real Gemini API is never called.
@@ -14,7 +14,7 @@ from app.schemas.recommend import (
     CatalogVariantDto,
     ProductImageDto,
 )
-from app.services.chat_service import ChatService
+from app.services.chat_service import ChatService, build_system_instruction
 
 _SETTINGS = Settings(CHAT_CATALOG_MAX_PRODUCTS=200, CHAT_MAX_PRODUCTS=4)
 
@@ -27,8 +27,8 @@ def _product(n: int) -> CatalogProductDto:
     return CatalogProductDto(
         id=_pid(n),
         sku=f"SKU-{n}",
-        name=f"Gọng {n}",
-        slug=f"gong-{n}",
+        name=f"Frame {n}",
+        slug=f"frame-{n}",
         frameShape="SQUARE",
         genderTarget="UNISEX",
         materialType="ACETATE",
@@ -77,9 +77,9 @@ def _request(*messages: tuple[str, str]) -> ChatRequest:
     return ChatRequest(messages=[ChatMessage(role=r, content=c) for r, c in messages])
 
 
-def test_chat_returns_the_reply_and_the_mapped_catalog_products_AC2_AC3() -> None:
+def test_chat_returns_the_reply_and_the_mapped_catalog_products() -> None:
     answer = json.dumps(
-        {"reply": "Mặt tròn hợp gọng vuông, bạn xem thử nhé.", "productIds": [_pid(2), _pid(1)]}
+        {"reply": "Square frames suit a round face, take a look.", "productIds": [_pid(2), _pid(1)]}
     )
     gemini = _FakeGeminiClient(answer)
     service = ChatService(_FakeProductClient(_CATALOG), gemini, _SETTINGS)
@@ -87,22 +87,22 @@ def test_chat_returns_the_reply_and_the_mapped_catalog_products_AC2_AC3() -> Non
     response = asyncio.run(
         service.chat(
             _request(
-                ("user", "Chào shop"),
-                ("assistant", "Chào bạn, mình giúp gì được?"),
-                ("user", "Mặt tròn nên đeo gọng gì?"),
+                ("user", "Hello"),
+                ("assistant", "Hi, how can I help?"),
+                ("user", "Which frames suit a round face?"),
             )
         )
     )
 
     assert response.success is True
-    assert response.data.reply == "Mặt tròn hợp gọng vuông, bạn xem thử nhé."
+    assert response.data.reply == "Square frames suit a round face, take a look."
     assert [p.id for p in response.data.products] == [_pid(2), _pid(1)]
     card = response.data.products[0].model_dump(mode="json")
     assert card == {
         "id": _pid(2),
         "sku": "SKU-2",
-        "name": "Gọng 2",
-        "slug": "gong-2",
+        "name": "Frame 2",
+        "slug": "frame-2",
         "frameShape": "SQUARE",
         "basePrice": 1_000_002.0,
         "brand": {"id": "brand-2", "name": "Brand 2", "logoUrl": None},
@@ -122,16 +122,16 @@ def test_chat_returns_the_reply_and_the_mapped_catalog_products_AC2_AC3() -> Non
     system_instruction, contents = gemini.calls[0]
     assert all(product.id in system_instruction for product in _CATALOG)
     assert contents == [
-        ("user", "Chào shop"),
-        ("model", "Chào bạn, mình giúp gì được?"),
-        ("user", "Mặt tròn nên đeo gọng gì?"),
+        ("user", "Hello"),
+        ("model", "Hi, how can I help?"),
+        ("user", "Which frames suit a round face?"),
     ]
 
 
-def test_chat_drops_unknown_and_duplicate_ids_and_caps_products_at_4_AC4() -> None:
+def test_chat_drops_unknown_and_duplicate_ids_and_caps_products_at_4() -> None:
     answer = json.dumps(
         {
-            "reply": "Đây là vài mẫu phù hợp.",
+            "reply": "Here are some frames for you.",
             "productIds": [
                 "not-in-catalog",
                 _pid(5),
@@ -146,6 +146,20 @@ def test_chat_drops_unknown_and_duplicate_ids_and_caps_products_at_4_AC4() -> No
     )
     service = ChatService(_FakeProductClient(_CATALOG), _FakeGeminiClient(answer), _SETTINGS)
 
-    response = asyncio.run(service.chat(_request(("user", "Gợi ý giúp mình vài mẫu"))))
+    response = asyncio.run(service.chat(_request(("user", "Suggest some frames"))))
 
     assert [p.id for p in response.data.products] == [_pid(5), _pid(3), _pid(1), _pid(6)]
+
+
+def test_system_instruction_names_the_request_language_and_keeps_the_store_facts() -> None:
+    english = build_system_instruction(_CATALOG, 4, "en")
+    vietnamese = build_system_instruction(_CATALOG, 4, "vi")
+
+    assert "When that language is unclear, answer in English." in english
+    assert "When that language is unclear, answer in Vietnamese." in vietnamese
+    # Page names are the ones the customer sees on the website.
+    assert '"My orders"' in english
+    assert '"Đơn hàng của tôi"' in vietnamese
+    for fact in ("7 days", "12 months", "1–3 days", "3–5 days", "1900 6868", "8:00 – 21:00"):
+        assert fact in english
+        assert fact in vietnamese

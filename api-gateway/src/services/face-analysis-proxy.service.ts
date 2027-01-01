@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import * as FormData from 'form-data';
 import { firstValueFrom } from 'rxjs';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 
 /**
@@ -19,7 +20,7 @@ import { AppConfig } from '../config/configuration';
  * Auth is verified upstream by `JwtGuard`; this service forwards the
  * already-verified `userId` downstream via `X-User-Id` so
  * `face-processing-service` can attribute/scope results without verifying
- * JWTs itself (Q4).
+ * JWTs itself.
  */
 @Injectable()
 export class FaceAnalysisProxyService {
@@ -105,14 +106,14 @@ export class FaceAnalysisProxyService {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       this.logger.error(`face-processing-service timed out on ${path}: ${error.message}`);
       return new HttpException(
-        'face-processing-service không phản hồi kịp thời',
+        localized('upstream.timeout', { service: 'face-processing-service' }),
         HttpStatus.GATEWAY_TIMEOUT,
       );
     }
 
     this.logger.error(`face-processing-service unreachable on ${path}: ${error.message}`);
     return new HttpException(
-      'Không thể kết nối tới face-processing-service',
+      localized('upstream.unavailable', { service: 'face-processing-service' }),
       HttpStatus.SERVICE_UNAVAILABLE,
     );
   }

@@ -8,6 +8,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.i18n import translate
 from app.core.internal_auth import require_internal_key
 from app.schemas.common import ApiResponse, ok
 from app.schemas.face import LatestAnalysisResponse
@@ -31,7 +32,7 @@ async def get_latest_analysis(
     if latest is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Người dùng chưa có kết quả phân tích khuôn mặt.",
+            detail=translate("analysis.none_for_user"),
         )
     return ok(latest)
 
@@ -52,6 +53,6 @@ async def get_user_analysis(
     if analysis is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy kết quả phân tích khuôn mặt.",
+            detail=translate("analysis.not_found"),
         )
     return ok(analysis)

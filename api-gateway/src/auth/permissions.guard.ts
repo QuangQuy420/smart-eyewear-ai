@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
+import { localized } from '../common/i18n/translate';
 import { PermissionsCacheService } from '../services/permissions-cache.service';
 import { AuthenticatedUser } from './jwt.guard';
 import { PERMISSIONS_KEY } from './permissions.decorator';
@@ -49,7 +50,7 @@ export class PermissionsGuard implements CanActivate {
     );
 
     if (!hasPermission) {
-      throw new ForbiddenException('Không đủ quyền truy cập');
+      throw new ForbiddenException(localized('auth.forbidden'));
     }
 
     return true;

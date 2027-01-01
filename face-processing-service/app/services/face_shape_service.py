@@ -1,10 +1,8 @@
 """Landmark extraction + rule-based face-shape classification.
 
-Uses MediaPipe's Task API (`mediapipe.tasks.vision.FaceLandmarker`) — the newer
-`mediapipe.solutions.face_mesh` legacy API this plan originally assumed is bundled in
-the pip package has been **removed** as of the `mediapipe` version resolved fresh by
-this Dockerfile (verified: `mediapipe==0.10.35` only exposes `mp.tasks`, `mp.Image`,
-`mp.ImageFormat` — `mp.solutions` no longer exists). `FaceLandmarker` needs a `.task`
+Uses MediaPipe's Task API (`mediapipe.tasks.vision.FaceLandmarker`): the legacy
+`mediapipe.solutions.face_mesh` API does not exist in the installed version
+(`mediapipe==0.10.35` only exposes `mp.tasks`, `mp.Image`, `mp.ImageFormat`). `FaceLandmarker` needs a `.task`
 model file, which is downloaded at Docker build time (see `Dockerfile`) into
 `MODEL_PATH` below rather than at request time, so there is no runtime network
 dependency and no missing-file surprise on first request. It returns the same 468/478
@@ -15,7 +13,7 @@ The landmarker also needs `libEGL`/`libGLESv2` at the OS level (beyond the `libg
 `libglib2.0-0` already in the Dockerfile for OpenCV) — verified by directly running
 the built image; see `Dockerfile` for the added `libgles2 libegl1` packages.
 
-Since plan 08 the face shape comes from an injected `FaceShapeClassifier` (ML model or the
+The face shape comes from an injected `FaceShapeClassifier` (ML model or the
 rules below); features use the same `app/ml/face_features.py` code as training.
 """
 from __future__ import annotations
@@ -31,6 +29,7 @@ import mediapipe as mp
 import numpy as np
 from PIL import Image
 
+from app.core.i18n import LocalizedError
 from app.db.models import FaceShape
 from app.ml import face_features
 from app.schemas.face import FaceMeasurements, FaceQuality
@@ -53,14 +52,10 @@ _JAW_RIGHT = 397  # right jaw (mirror of 172)
 _CHIN = 152  # chin tip (bottom of face)
 _FOREHEAD_TOP = 10  # top of forehead / hairline-adjacent point (top of MediaPipe's face oval)
 
-_UNUSABLE_FACE_MESSAGE = (
-    "Không thể phân tích khuôn mặt trong ảnh — vui lòng chụp lại rõ mặt, nhìn thẳng."
-)
-
 _MAX_NUM_FACES = 2  # detect up to 2 so we can distinguish "0" vs "1" vs ">1" faces
 
 
-class FaceAnalysisError(Exception):
+class FaceAnalysisError(LocalizedError):
     """Base class for domain errors raised by this service."""
 
 
@@ -116,22 +111,18 @@ def check_image_pixels(image_bytes: bytes, max_pixels: int) -> None:
     Pillow's `Image.open` is lazy (no `load()`), so this runs before any full decode. Raises
     `InvalidImageError` when the header can't be read or the image is too large.
     """
-    too_large_message = (
-        f"Ảnh quá lớn — kích thước tối đa cho phép là {max_pixels / 1_000_000:g} triệu điểm ảnh."
-    )
+    too_large = InvalidImageError("image.too_many_pixels", max_megapixels=max_pixels / 1_000_000)
     try:
         with Image.open(io.BytesIO(image_bytes)) as image:
             width, height = image.size
     except Image.DecompressionBombError as exc:
-        raise InvalidImageError(too_large_message) from exc
+        raise too_large from exc
     except (OSError, ValueError, SyntaxError) as exc:
         # `UnidentifiedImageError` is an `OSError`; truncated/corrupt headers raise plain
         # `OSError` (e.g. "Truncated File Read").
-        raise InvalidImageError(
-            "Không thể đọc ảnh — tệp có thể bị hỏng hoặc không phải là ảnh thật."
-        ) from exc
+        raise InvalidImageError("image.unreadable") from exc
     if width * height > max_pixels:
-        raise InvalidImageError(too_large_message)
+        raise too_large
 
 
 def _decode_image(image_bytes: bytes) -> np.ndarray:
@@ -139,7 +130,7 @@ def _decode_image(image_bytes: bytes) -> np.ndarray:
     array = np.frombuffer(image_bytes, dtype=np.uint8)
     image = cv2.imdecode(array, cv2.IMREAD_COLOR)
     if image is None:
-        raise InvalidImageError("Không thể đọc ảnh — tệp có thể bị hỏng hoặc không phải là ảnh thật.")
+        raise InvalidImageError("image.unreadable")
     return image
 
 
@@ -176,8 +167,8 @@ def classify_face_shape(measurements: FaceMeasurements) -> tuple[FaceShape, floa
     Thresholds below are literature-based approximations commonly cited in face-shape
     analysis guides (e.g. face-length/width and jaw/cheekbone/forehead ratio bands used
     by consumer face-shape quizzes and dermatology/styling references). They are a
-    documented judgment call (plan Q1), not a trained/validated model — reasonable
-    starting cutoffs for a thesis report:
+    documented judgment call, not a trained/validated model — reasonable
+    starting cutoffs:
 
     - `length_to_width_ratio` (face_length / cheekbone_width):
         > 1.15  -> face is notably longer than wide  -> OBLONG candidate
@@ -274,29 +265,25 @@ def analyze_face(
 
     num_faces = len(result.face_landmarks) if result.face_landmarks else 0
     if num_faces == 0:
-        raise NoFaceDetectedError("Không phát hiện khuôn mặt nào trong ảnh đã tải lên.")
+        raise NoFaceDetectedError("face.not_found")
     if num_faces > 1:
-        raise MultipleFacesDetectedError(
-            "Phát hiện nhiều khuôn mặt — vui lòng tải lên ảnh chỉ có đúng 1 khuôn mặt."
-        )
+        raise MultipleFacesDetectedError("face.multiple")
 
     landmarks_xy = np.array([(lm.x, lm.y) for lm in result.face_landmarks[0]], dtype=np.float64)
     points = face_features.to_pixels(landmarks_xy, width, height)
 
     # Same `small_face` filter as the training data (`extract_landmarks.py`).
     if _distance(points, _CHEEKBONE_LEFT, _CHEEKBONE_RIGHT) < min_cheek_px:
-        raise FaceTooSmallError("Khuôn mặt quá nhỏ trong ảnh — vui lòng chụp gần hơn.")
+        raise FaceTooSmallError("face.too_small")
 
     try:
         yaw, pitch, roll = face_features.head_pose_from_matrix(
             result.facial_transformation_matrixes[0]
         )
     except ValueError as exc:
-        raise InvalidImageError(_UNUSABLE_FACE_MESSAGE) from exc
+        raise InvalidImageError("face.unusable") from exc
     if abs(yaw) > max_yaw_deg:
-        raise FacePoseError(
-            "Khuôn mặt đang quay nghiêng quá nhiều — vui lòng nhìn thẳng vào camera và chụp lại."
-        )
+        raise FacePoseError("face.turned")
     quality = FaceQuality(yaw=round(yaw, 1), pitch=round(pitch, 1), roll=round(roll, 1))
 
     # Degenerate landmarks (zero widths/lengths) → 400, not a generic 500.
@@ -304,6 +291,6 @@ def analyze_face(
         measurements = _extract_measurements(points, width)
         features = face_features.compute_features(face_features.normalize(points))
     except (ValueError, ZeroDivisionError) as exc:
-        raise InvalidImageError(_UNUSABLE_FACE_MESSAGE) from exc
+        raise InvalidImageError("face.unusable") from exc
     classification = classifier.predict(features, measurements)
     return FaceAnalysisOutcome(measurements=measurements, result=classification, quality=quality)

@@ -5,7 +5,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
@@ -13,6 +12,7 @@ import { ProductVariantsService } from '../services/product-variants.service';
 import { ProductVariantResponseDto } from './dto/product-response.dto';
 import { CreateVariantDto } from './dto/create-variant.dto';
 import { UpdateVariantDto } from './dto/update-variant.dto';
+import { UuidPipe } from '../common/uuid.pipe';
 
 /**
  * Thin controller, mirrors `ProductsController`'s `:id/images` nesting — parses the request
@@ -31,7 +31,7 @@ export class ProductVariantsController {
    */
   @Post()
   create(
-    @Param('productId', ParseUUIDPipe) productId: string,
+    @Param('productId', UuidPipe) productId: string,
     @Body() dto: CreateVariantDto,
   ): Promise<ProductVariantResponseDto> {
     return this.variantsService.create(productId, dto);
@@ -45,8 +45,8 @@ export class ProductVariantsController {
    */
   @Patch(':variantId')
   update(
-    @Param('productId', ParseUUIDPipe) productId: string,
-    @Param('variantId', ParseUUIDPipe) variantId: string,
+    @Param('productId', UuidPipe) productId: string,
+    @Param('variantId', UuidPipe) variantId: string,
     @Body() dto: UpdateVariantDto,
   ): Promise<ProductVariantResponseDto> {
     return this.variantsService.update(productId, variantId, dto);
@@ -60,8 +60,8 @@ export class ProductVariantsController {
   @Delete(':variantId')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
-    @Param('productId', ParseUUIDPipe) productId: string,
-    @Param('variantId', ParseUUIDPipe) variantId: string,
+    @Param('productId', UuidPipe) productId: string,
+    @Param('variantId', UuidPipe) variantId: string,
   ): Promise<void> {
     return this.variantsService.remove(productId, variantId);
   }

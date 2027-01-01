@@ -1,4 +1,4 @@
-"""`/admin/*` — admin views: preference model info and behavior analytics (plan 15), and the
+"""`/admin/*` — admin views: preference model info and behavior analytics, and the
 model versions of the "Model AI" page (`/admin/models*`, the only write: `PUT /admin/models/active`).
 
 Every route requires `X-Internal-Key` (`require_internal_key`, 403 otherwise); api-gateway
@@ -38,7 +38,7 @@ router = APIRouter(prefix="/admin", dependencies=[Depends(require_internal_key)]
 
 
 def _bad_range(exc: InvalidDateRangeError) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.localized())
 
 
 def _model_error(exc: InvalidModelRequestError | ModelVersionNotFoundError) -> HTTPException:
@@ -47,7 +47,7 @@ def _model_error(exc: InvalidModelRequestError | ModelVersionNotFoundError) -> H
         if isinstance(exc, ModelVersionNotFoundError)
         else status.HTTP_400_BAD_REQUEST
     )
-    return HTTPException(status_code=status_code, detail=str(exc))
+    return HTTPException(status_code=status_code, detail=exc.localized())
 
 
 @router.get("/model-info", response_model=ApiResponse[PreferenceModelInfoDto])

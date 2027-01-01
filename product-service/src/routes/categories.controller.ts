@@ -5,7 +5,6 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -16,6 +15,7 @@ import { CategoryResponseDto } from './dto/category-response.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
 import { Paginated } from '../common/api-response';
+import { UuidPipe } from '../common/uuid.pipe';
 
 @Controller('categories')
 export class CategoriesController {
@@ -37,9 +37,7 @@ export class CategoriesController {
    * Reads `ps_categories`. The gateway does not route this path.
    */
   @Get(':id')
-  findOne(
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<CategoryResponseDto> {
+  findOne(@Param('id', UuidPipe) id: string): Promise<CategoryResponseDto> {
     return this.categoriesService.findOne(id);
   }
 
@@ -59,7 +57,7 @@ export class CategoriesController {
    */
   @Patch(':id')
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidPipe) id: string,
     @Body() dto: UpdateCategoryDto,
   ): Promise<CategoryResponseDto> {
     return this.categoriesService.update(id, dto);
@@ -71,7 +69,7 @@ export class CategoriesController {
    */
   @Delete(':id')
   @HttpCode(204)
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  async remove(@Param('id', UuidPipe) id: string): Promise<void> {
     await this.categoriesService.remove(id);
   }
 }

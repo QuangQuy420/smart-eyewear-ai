@@ -7,6 +7,7 @@ without the ranking scores / reasons.
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from app.schemas.recommend import BrandSummaryDto, FrameShape, ProductImageDto
 
@@ -28,7 +29,10 @@ class ChatRequest(BaseModel):
     @model_validator(mode="after")
     def _last_message_from_user(self) -> "ChatRequest":
         if self.messages[-1].role != "user":
-            raise ValueError("Tin nhắn cuối cùng phải là của người dùng.")
+            # The type is the message key: `validation.<type>` in `app/core/i18n.py`.
+            raise PydanticCustomError(
+                "last_message_not_from_user", "The last message must be from the user."
+            )
         return self
 
 
@@ -44,7 +48,7 @@ class ChatProductDto(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    """`data` of `POST /chat`: the Vietnamese reply and at most `CHAT_MAX_PRODUCTS`
+    """`data` of `POST /chat`: the reply (in the customer's language) and at most `CHAT_MAX_PRODUCTS`
     catalog products it recommends (may be empty)."""
 
     reply: str

@@ -2,8 +2,8 @@
 implementation, modelled on `product_client.py`.
 
 One non-streaming call per chat message:
-`POST {GEMINI_BASE_URL}/models/{GEMINI_MODEL}:generateContent` with the API key in the `x-goog-api-key` header (never in the URL, so it cannot end up in logs),
-a system instruction, the conversation as `contents` (roles `user` / `model`) and JSON output
+`POST {GEMINI_BASE_URL}/models/{GEMINI_MODEL}:generateContent` with the API key in the
+`x-goog-api-key` header (never in the URL, so it cannot end up in logs), a system instruction, the conversation as `contents` (roles `user` / `model`) and JSON output
 (`generationConfig.responseMimeType = application/json`). Returns the model's raw text; the
 caller parses it.
 
@@ -18,6 +18,7 @@ from typing import Any, Protocol
 import httpx
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import LocalizedError
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +26,7 @@ GEMINI_ROLE_USER = "user"
 GEMINI_ROLE_MODEL = "model"
 
 
-class LlmError(Exception):
+class LlmError(LocalizedError):
     """Base class for errors raised when talking to the Gemini API."""
 
 
@@ -73,7 +74,7 @@ class HttpxGeminiClient:
 
     async def generate(self, system_instruction: str, contents: list[tuple[str, str]]) -> str:
         if not self.is_configured:
-            raise LlmNotConfiguredError("Tính năng tư vấn AI chưa được cấu hình.")
+            raise LlmNotConfiguredError("ai.not_configured")
 
         body = {
             "systemInstruction": {"parts": [{"text": system_instruction}]},
@@ -89,25 +90,25 @@ class HttpxGeminiClient:
                 response = await client.post(f"/models/{self._model}:generateContent", json=body)
         except httpx.TimeoutException as exc:
             logger.warning("Gemini API timed out after %ss", self._timeout)
-            raise LlmTimeoutError("Dịch vụ AI không phản hồi kịp thời.") from exc
+            raise LlmTimeoutError("ai.timeout") from exc
         except httpx.HTTPError as exc:
             logger.warning("Gemini API unreachable: %s", type(exc).__name__)
-            raise LlmUnavailableError("Không thể kết nối tới dịch vụ AI.") from exc
+            raise LlmUnavailableError("ai.unreachable") from exc
 
         if response.status_code == 429:
             logger.warning("Gemini API rate limit / quota reached (429)")
-            raise LlmUnavailableError("Dịch vụ AI đang quá tải, vui lòng thử lại sau.")
+            raise LlmUnavailableError("ai.overloaded")
         if response.status_code != 200:
             logger.warning(
                 "Gemini API returned %d: %s", response.status_code, _error_message(response)
             )
-            raise LlmBadResponseError(f"Dịch vụ AI trả về lỗi: {response.status_code}.")
+            raise LlmBadResponseError("ai.error_status", status=response.status_code)
 
         try:
             return _candidate_text(response.json())
         except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
             logger.warning("Gemini API returned an unexpected body: %r", exc)
-            raise LlmBadResponseError("Dịch vụ AI trả về dữ liệu không hợp lệ.") from exc
+            raise LlmBadResponseError("ai.invalid_response") from exc
 
 
 def _candidate_text(body: dict[str, Any]) -> str:

@@ -69,7 +69,7 @@ describe('ProductVariantsService', () => {
   });
 
   describe('update', () => {
-    it('leaves stock untouched when only price/color change, and writes `stock` as available stock (AC19)', async () => {
+    it('leaves stock untouched when only price/color change, and writes `stock` as available stock', async () => {
       variantRepository.update.mockResolvedValue(
         makeVariant({ extraPrice: 50000 }),
       );
@@ -87,7 +87,7 @@ describe('ProductVariantsService', () => {
   });
 
   describe('create', () => {
-    it('maps a unique violation from a concurrent create to 409 (AC22)', async () => {
+    it('maps a unique violation from a concurrent create to 409', async () => {
       variantRepository.findByProductIds.mockResolvedValue([]);
       variantRepository.create.mockRejectedValue(
         new QueryFailedError('INSERT', [], {
@@ -100,7 +100,7 @@ describe('ProductVariantsService', () => {
         service.create('product-1', { color: 'Black', size: 'M' } as never),
       ).rejects.toThrow(
         new ConflictException(
-          'Sản phẩm đã có phiên bản màu "Black", kích thước "M"',
+          'The product already has a variant with color "Black" and size "M"',
         ),
       );
       expect(eventPublisher.publish).not.toHaveBeenCalled();
@@ -115,12 +115,12 @@ describe('ProductVariantsService', () => {
   });
 
   describe('remove', () => {
-    it('returns 409 when an order still holds stock of the variant (AC23)', async () => {
+    it('returns 409 when an order still holds stock of the variant', async () => {
       stockReservationRepository.hasReservedForVariant.mockResolvedValue(true);
 
       await expect(service.remove('product-1', 'variant-1')).rejects.toThrow(
         new ConflictException(
-          'Không thể xoá phiên bản vì đang có đơn hàng giữ hàng. Vui lòng thử lại sau khi đơn được xử lý.',
+          'Cannot delete the variant because an order still holds its stock. Try again after the order is processed.',
         ),
       );
       expect(

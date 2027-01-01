@@ -29,8 +29,8 @@ permissions, applies rate-limiting and gives every request an `X-Request-Id`.
 | `/api/chat` | `recommendation-service` (`/chat`) | **Implemented** — `POST`, public (optional JWT, used only as the rate-limit key; no `X-User-Id` is forwarded); body forwarded as-is; own 30 s timeout (an AI reply is slow); own rate limit |
 | `/api/admin/ai/*`, `/api/admin/analytics/*` | `face-processing-service`, `recommendation-service` (`/admin/*`) | **Implemented** — GET only, except the two `PUT /api/admin/ai/*-models/active` (switch the active model version, forwards `X-User-Id`); JWT + `order:manage`; sends `X-Internal-Key`. See [Admin AI & analytics](#admin-ai--analytics) |
 
-> **Edge checks on every route:** id path params must be UUIDs (else **400**, Vietnamese
-> message) and are URL-encoded before they are put into a downstream URL. A product `slug`
+> **Edge checks on every route:** id path params must be UUIDs (else **400**)
+> and are URL-encoded before they are put into a downstream URL. A product `slug`
 > must match `^[a-z0-9]+(-[a-z0-9]+)*$` (case-insensitive), the saga-log `:date`
 > `YYYY-MM-DD`, an AI model `:version` `^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$` and a model report
 > file `:name` `^[a-z0-9_]+\.png$`, else **400**. Uploads without a `file` part → **400**; over the limit →
@@ -91,7 +91,7 @@ user** when the request has a valid JWT, otherwise **per IP**, and per route, in
 
 Over the limit → **429**:
 ```json
-{ "success": false, "message": "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
+{ "success": false, "message": "Too many requests. Wait a few minutes and try again.",
   "error": { "code": "TOO_MANY_REQUESTS", "details": null } }
 ```
 Inside Docker all guests (no JWT) share one IP bucket per route — accepted for local use. For
@@ -135,13 +135,22 @@ Inside Docker all guests (no JWT) share one IP bucket per route — accepted for
   the `recommendation-service` / `face-processing-service` logs. Contract:
   [`infra/contracts/README.md`](../infra/contracts/README.md).
 
+## Language
+`Accept-Language` is reduced to `en` or `vi` (`vi` only when the first tag is `vi` or `vi-*`), kept
+in the request context and sent on every downstream HTTP call. The gateway's own messages (guards,
+pipes, uploads, rate limit, 503 / 504, validation) come from `src/common/i18n/messages.ts` in that
+language; upstream bodies pass through unchanged. Exceptions carry a message key
+(`localized('auth.forbidden')`) and the exception filter writes the text. Every response has
+`Vary: Accept-Language`. The header is CORS-safelisted, so the browser sends it without extra CORS
+settings. Rules: [ADR 0007](../infra/docs/adr/0007-english-and-vietnamese.md).
+
 ## Structure
 ```
 src/
   routes/        # controllers + modules (one per downstream domain), DTOs, /health
   services/      # proxy clients (HttpService), behavior-event publisher, Redis + permissions cache
   auth/          # JWT / permissions guards, rate-limit tier decorator + tracker
-  common/        # error filter, request-id middleware + context, shared HttpModule, cache module
+  common/        # error filter, request-id middleware + context, i18n catalog, shared HttpModule, cache module
   config/        # env config, downstream service URLs
 tests/           # e2e specs (unit specs live next to the source in src/)
 ```
@@ -149,7 +158,7 @@ tests/           # e2e specs (unit specs live next to the source in src/)
 
 ## Env
 See [`.env.example`](.env.example). Downstream service URLs are injected via env.
-New in plan 14 (all have defaults): `REDIS_URL` (default `redis://localhost:6379`; in Docker
+Redis and rate-limit settings (all have defaults): `REDIS_URL` (default `redis://localhost:6379`; in Docker
 set `redis://redis:6379` like `.env.example` — otherwise the cache is just bypassed),
 `PERMISSIONS_CACHE_TTL_SECONDS` (60), `RATE_LIMIT_TTL_MS` (60000), `RATE_LIMIT_DEFAULT` (100),
 `RATE_LIMIT_AUTH` (5), `RATE_LIMIT_FACE_ANALYZE` (10), `RATE_LIMIT_EVENTS` (60), and

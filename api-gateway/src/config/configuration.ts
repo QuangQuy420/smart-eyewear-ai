@@ -50,7 +50,7 @@ export default (): { app: AppConfig } => ({
     jwtSecret: process.env.JWT_SECRET ?? 'change-me-in-.env',
     internalApiKey: process.env.INTERNAL_API_KEY ?? 'change-me-in-.env',
     userServiceUrl:
-        process.env.USER_SERVICE_URL ?? 'http://localhost:8081',
+        process.env.USER_SERVICE_URL ?? 'http://localhost:3001',
     productServiceUrl: process.env.PRODUCT_SERVICE_URL ?? 'http://product-service:3002',
     orderServiceUrl: process.env.ORDER_SERVICE_URL ?? 'http://order-service:3003',
     paymentServiceUrl: process.env.PAYMENT_SERVICE_URL ?? 'http://payment-service:3004',

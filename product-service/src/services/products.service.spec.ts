@@ -29,6 +29,7 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     name: 'Test Product',
     slug: 'test-product',
     description: null,
+    descriptionVi: null,
     faceFitNote: null,
     faceShapes: [],
     frameShape: FrameShape.ROUND,
@@ -216,7 +217,7 @@ describe('ProductsService', () => {
         search: 'wayfarer',
         brandIds: ['brand-a', 'brand-b'],
         materialType: MaterialType.ACETATE,
-        color: 'Đen',
+        color: 'Black',
         sort: 'price_asc',
         page: 2,
         limit: 5,
@@ -236,7 +237,7 @@ describe('ProductsService', () => {
         search: 'wayfarer',
         brandIds: ['brand-a', 'brand-b'],
         materialType: MaterialType.ACETATE,
-        color: 'Đen',
+        color: 'Black',
         sort: 'price_asc',
         page: 2,
         limit: 5,
@@ -309,7 +310,7 @@ describe('ProductsService', () => {
       expect(result.images).toHaveLength(1);
     });
 
-    it('exposes materialType, frame measurements and image kind (AC1, AC2)', async () => {
+    it('exposes materialType, frame measurements and image kind', async () => {
       productRepository.findByIdWithBrandAndCategory.mockResolvedValue(
         makeProduct(),
       );
@@ -339,7 +340,7 @@ describe('ProductsService', () => {
       expect(variantRepository.findByProductIds).not.toHaveBeenCalled();
     });
 
-    it('returns 404 for a DRAFT product unless includeAllStatuses is set (AC20)', async () => {
+    it('returns 404 for a DRAFT product unless includeAllStatuses is set', async () => {
       productRepository.findByIdWithBrandAndCategory.mockResolvedValue(
         makeProduct({ status: ProductStatus.DRAFT }),
       );
@@ -347,7 +348,7 @@ describe('ProductsService', () => {
       imageRepository.findByProductIds.mockResolvedValue([]);
 
       await expect(service.findOne('product-1')).rejects.toThrow(
-        new NotFoundException('Không tìm thấy sản phẩm product-1'),
+        new NotFoundException('Product product-1 was not found'),
       );
 
       const result = await service.findOne('product-1', {
@@ -366,7 +367,7 @@ describe('ProductsService', () => {
       imageRepository.findByProductIds.mockResolvedValue([]);
     }
 
-    it('create() passes materialType and measurements to the repository (AC7)', async () => {
+    it('create() passes materialType and measurements to the repository', async () => {
       categoryRepository.findById.mockResolvedValue({
         id: 'category-1',
       } as Category);
@@ -377,12 +378,14 @@ describe('ProductsService', () => {
       stubFindOne();
 
       const dto: CreateProductDto = {
-        name: 'Gọng Mới',
+        name: 'New Frame',
         categoryId: 'category-1',
         brandId: 'brand-1',
         frameShape: FrameShape.ROUND,
         genderTarget: GenderTarget.UNISEX,
         basePrice: 500000,
+        description: 'A light round frame.',
+        descriptionVi: 'Gọng tròn nhẹ.',
         materialType: MaterialType.TITANIUM,
         lensWidthMm: 50,
         bridgeWidthMm: 20,
@@ -394,6 +397,8 @@ describe('ProductsService', () => {
 
       expect(productRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
+          description: 'A light round frame.',
+          descriptionVi: 'Gọng tròn nhẹ.',
           materialType: MaterialType.TITANIUM,
           lensWidthMm: 50,
           bridgeWidthMm: 20,
@@ -403,7 +408,7 @@ describe('ProductsService', () => {
       );
     });
 
-    it('update() writes only the new fields that were provided (AC7)', async () => {
+    it('update() writes only the new fields that were provided', async () => {
       stubFindOne();
 
       await service.update('product-1', {

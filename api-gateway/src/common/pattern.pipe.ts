@@ -1,4 +1,5 @@
 import { BadRequestException, PipeTransform } from '@nestjs/common';
+import { localized } from './i18n/translate';
 
 /**
  * 400 unless a non-UUID path param fully matches `pattern`. `encodeURIComponent`
@@ -11,7 +12,7 @@ export class PatternPipe implements PipeTransform<unknown, string> {
 
   transform(value: unknown): string {
     if (typeof value !== 'string' || !this.pattern.test(value)) {
-      throw new BadRequestException('Tham số đường dẫn không hợp lệ');
+      throw new BadRequestException(localized('param.pattern'));
     }
     return value;
   }

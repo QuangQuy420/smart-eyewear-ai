@@ -1,4 +1,4 @@
-"""HTTP-level tests for `/admin/*` (plan 15) — `TestClient` with `get_admin_service`
+"""HTTP-level tests for `/admin/*` — `TestClient` with `get_admin_service`
 overridden to a real `AdminService` over fakes, so these exercise the `X-Internal-Key`
 gate, the envelope + `from`/`to` aliases and the 400 mapping without Postgres or
 product-service. `INTERNAL_API_KEY` comes from `conftest.py`.
@@ -68,7 +68,7 @@ def repository():
         "/admin/analytics/top-products",
     ],
 )
-def test_admin_endpoint_without_valid_key_is_forbidden_ac9(repository, headers, path) -> None:
+def test_admin_endpoint_without_valid_key_is_forbidden(repository, headers, path) -> None:
     response = client.get(path, headers=headers)
 
     assert response.status_code == 403
@@ -78,7 +78,7 @@ def test_admin_endpoint_without_valid_key_is_forbidden_ac9(repository, headers, 
     assert repository.calls == []
 
 
-def test_model_info_in_legacy_mode_returns_not_loaded_ac2_ac3(repository) -> None:
+def test_model_info_in_legacy_mode_returns_not_loaded(repository) -> None:
     response = client.get("/admin/model-info", headers=_KEY)
 
     assert response.status_code == 200
@@ -97,7 +97,7 @@ def test_model_info_in_legacy_mode_returns_not_loaded_ac2_ac3(repository) -> Non
     }
 
 
-def test_daily_events_empty_range_returns_zero_filled_days_with_aliases_ac4_ac10(
+def test_daily_events_empty_range_returns_zero_filled_days_with_aliases(
     repository,
 ) -> None:
     response = client.get(
@@ -119,7 +119,7 @@ def test_daily_events_empty_range_returns_zero_filled_days_with_aliases_ac4_ac10
     }
 
 
-def test_funnel_returns_five_steps_ac5(repository) -> None:
+def test_funnel_returns_five_steps(repository) -> None:
     response = client.get(
         "/admin/analytics/funnel",
         params={"from": "2026-09-01", "to": "2026-09-30", "source": "all"},
@@ -138,7 +138,7 @@ def test_funnel_returns_five_steps_ac5(repository) -> None:
     ]
 
 
-def test_top_products_returns_items_ac6(repository) -> None:
+def test_top_products_returns_items(repository) -> None:
     response = client.get(
         "/admin/analytics/top-products",
         params={"from": "2026-09-01", "to": "2026-09-30", "eventType": "PURCHASE", "limit": 5},
@@ -170,20 +170,32 @@ def test_top_products_unlike_event_type_is_validation_error(repository) -> None:
 
 
 @pytest.mark.parametrize(
-    ("params", "message"),
+    ("params", "language", "message"),
     [
         (
             {"from": "2026-09-02", "to": "2026-09-01"},
+            "vi",
             "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc",
         ),
-        ({"from": "2026-06-01", "to": "2026-08-30"}, "Khoảng thời gian tối đa là 90 ngày"),
+        (
+            {"from": "2026-06-01", "to": "2026-08-30"},
+            "vi",
+            "Khoảng thời gian tối đa là 90 ngày",
+        ),
+        (
+            {"from": "2026-06-01", "to": "2026-08-30"},
+            "en",
+            "The date range can be at most 90 days.",
+        ),
     ],
-    ids=["from-after-to", "over-90-days"],
+    ids=["from-after-to", "over-90-days", "over-90-days-english"],
 )
-def test_invalid_range_is_bad_request_with_vietnamese_message_ac11(
-    repository, params, message
+def test_invalid_range_is_bad_request_with_a_localized_message(
+    repository, params, language, message
 ) -> None:
-    response = client.get("/admin/analytics/funnel", params=params, headers=_KEY)
+    response = client.get(
+        "/admin/analytics/funnel", params=params, headers={**_KEY, "Accept-Language": language}
+    )
 
     assert response.status_code == 400
     body = response.json()
@@ -193,7 +205,7 @@ def test_invalid_range_is_bad_request_with_vietnamese_message_ac11(
     assert repository.calls == []
 
 
-# --- Model versions of the "Model AI" page (plan 2026-11-30 admin AI model versions) -------
+# --- Model versions of the "Model AI" page -------
 # The service gets a fake `model_settings` scope — no test may reach the real database.
 
 _COMMITTED_VERSION = "v1-sim-20261110-xgbrank"
@@ -236,12 +248,12 @@ def settings_scope(monkeypatch: pytest.MonkeyPatch):
 @pytest.mark.parametrize(
     ("path", "message"),
     [
-        (f"/admin/models/{_COMMITTED_VERSION}/files/..model_card.png", "Tên tệp không hợp lệ"),
-        ("/admin/models/v1-..-x/files/metrics_bar.png", "Tên phiên bản không hợp lệ"),
+        (f"/admin/models/{_COMMITTED_VERSION}/files/..model_card.png", "The file name is not valid."),
+        ("/admin/models/v1-..-x/files/metrics_bar.png", "The version name is not valid."),
     ],
     ids=["name", "version"],
 )
-def test_report_file_with_dot_dot_is_bad_request_AC22(settings_scope, path, message) -> None:
+def test_report_file_with_dot_dot_is_bad_request(settings_scope, path, message) -> None:
     response = client.get(path, headers=_KEY)
 
     assert response.status_code == 400
@@ -250,7 +262,7 @@ def test_report_file_with_dot_dot_is_bad_request_AC22(settings_scope, path, mess
     assert body["error"]["code"] == "BAD_REQUEST"
 
 
-def test_activate_in_popularity_mode_switches_to_the_model_and_persists_AC12_AC29(
+def test_activate_in_popularity_mode_switches_to_the_model_and_persists(
     settings_scope,
 ) -> None:
     response = client.put(
@@ -273,8 +285,15 @@ def test_activate_in_popularity_mode_switches_to_the_model_and_persists_AC12_AC2
     assert get_preference_model()[1]["version"] == _COMMITTED_VERSION
 
 
-def test_activate_of_a_broken_version_is_bad_request_and_keeps_the_live_model_AC17(
-    settings_scope, tmp_path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("en", "Cannot load this version: the feature schema does not match."),
+        ("vi", "Không thể nạp phiên bản này: lược đồ đặc trưng không khớp"),
+    ],
+)
+def test_activate_of_a_broken_version_is_bad_request_and_keeps_the_live_model(
+    settings_scope, tmp_path, monkeypatch: pytest.MonkeyPatch, language, message
 ) -> None:
     monkeypatch.setattr(model_registry, "MODELS_DIR", tmp_path)
     folder = tmp_path / "v2-sim-20261120-xgbrank"
@@ -287,13 +306,12 @@ def test_activate_of_a_broken_version_is_bad_request_and_keeps_the_live_model_AC
     response = client.put(
         "/admin/models/active",
         json={"version": folder.name},
-        headers={**_KEY, "X-User-Id": _ADMIN},
+        headers={**_KEY, "X-User-Id": _ADMIN, "Accept-Language": language},
     )
 
     assert response.status_code == 400
     body = response.json()
-    assert body["message"].startswith("Không thể nạp phiên bản này: ")
-    assert "/" not in body["message"]  # short reason only, never the model path
+    assert body["message"] == message  # short reason only, never the model path
     assert body["error"]["code"] == "BAD_REQUEST"
     assert get_preference_model() is None
     assert settings_scope.upserts == []

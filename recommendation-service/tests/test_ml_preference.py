@@ -1,7 +1,6 @@
 """Unit tests for the PreferenceScore helper (`app.ml.preference`) — pure functions with
-tiny duck-typed fake models (no sklearn / xgboost). Expected values are computed by hand
-from the plan's Design section (`.planning/2026-09-29-10-preference-model-training.md`,
-"Calibration → Preference"): `preference = 1 / (1 + exp(-(a * s + b)))`.
+tiny duck-typed fake models (no sklearn / xgboost). Expected values are computed by hand:
+`preference = 1 / (1 + exp(-(a * s + b)))`.
 """
 import math
 
@@ -54,7 +53,7 @@ class _SklearnXgbWrapper:
         return self._booster
 
 
-def test_calibrate_is_inside_open_unit_interval_and_keeps_order_ac7() -> None:
+def test_calibrate_is_inside_open_unit_interval_and_keeps_order() -> None:
     raw = np.array([-1e6, -50.0, -2.0, 0.0, 0.5, 3.0, 50.0, 1e6])
     out = calibrate(raw, {"method": "sigmoid", "a": 2.0, "b": -1.0})
 
@@ -69,13 +68,13 @@ def test_calibrate_is_inside_open_unit_interval_and_keeps_order_ac7() -> None:
     )
 
 
-def test_calibrate_with_negative_slope_reverses_order_ac7() -> None:
+def test_calibrate_with_negative_slope_reverses_order() -> None:
     out = calibrate(np.array([-1.0, 0.0, 1.0]), {"method": "sigmoid", "a": -1.0, "b": 0.0})
 
     assert out.tolist() == pytest.approx([_sigmoid(1.0), 0.5, _sigmoid(-1.0)])
 
 
-def test_raw_score_dispatches_by_kind_ac7() -> None:
+def test_raw_score_dispatches_by_kind() -> None:
     assert raw_score(_DecisionModel(), "decision_function", X).tolist() == pytest.approx(ROW_SUMS)
     assert raw_score(_ProbaModel(), "predict_proba_1", X).tolist() == pytest.approx([0.0, 0.1, 0.2])
 
@@ -90,7 +89,7 @@ def test_raw_score_dispatches_by_kind_ac7() -> None:
     assert bare.predict_types == ["margin"]
 
 
-def test_predict_preference_scores_then_calibrates_ac7_ac9() -> None:
+def test_predict_preference_scores_then_calibrates() -> None:
     calibration = {"method": "sigmoid", "a": 0.5, "b": -1.0, "raw_score": "margin", "fitted_on": "val"}
 
     out = predict_preference(_SklearnXgbWrapper(_Booster()), calibration, X)

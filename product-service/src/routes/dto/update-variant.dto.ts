@@ -7,6 +7,7 @@ import {
 import { IsInt, IsNumber, Max, Min, ValidateIf } from 'class-validator';
 import { CreateVariantDto, MAX_STOCK } from './create-variant.dto';
 import { MAX_PRICE } from './create-product.dto';
+import { validationText } from '../../common/i18n/localized-validation.pipe';
 
 /** NOT NULL columns that are required on create: may be omitted on update, never null. */
 const REQUIRED_FIELDS = ['color', 'size'] as const;
@@ -31,15 +32,13 @@ export class UpdateVariantDto extends IntersectionType(
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsNumber()
   @Min(0)
-  @Max(MAX_PRICE, {
-    message: 'Giá cộng thêm không được vượt quá 99.999.999,99',
-  })
+  @Max(MAX_PRICE, { message: validationText('variant.extraPriceMax') })
   extraPrice?: number;
 
-  /** New *available* stock — the server keeps held reservations on top (AC19). */
+  /** New *available* stock — the server keeps held reservations on top. */
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsInt()
   @Min(0)
-  @Max(MAX_STOCK, { message: 'Tồn kho không được vượt quá 1.000.000' })
+  @Max(MAX_STOCK, { message: validationText('variant.stockMax') })
   stock?: number;
 }

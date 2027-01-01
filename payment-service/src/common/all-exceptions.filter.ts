@@ -6,11 +6,11 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
+import { parseLanguage } from './i18n/language';
+import { frameworkErrorText, LocalizedText, translate } from './i18n/translate';
 
-const INTERNAL_ERROR_MESSAGE = 'Đã xảy ra lỗi hệ thống';
-
-/** Generic `error.code` by HTTP status (plan "Envelope contract"). */
+/** Generic `error.code` by HTTP status. */
 const CODE_BY_STATUS: Record<number, string> = {
   [HttpStatus.BAD_REQUEST]: 'BAD_REQUEST',
   [HttpStatus.UNAUTHORIZED]: 'UNAUTHORIZED',
@@ -32,7 +32,8 @@ function codeForStatus(status: number): string {
 }
 
 /**
- * Turns every thrown error into `{ success: false, message, error: { code, details } }`.
+ * Turns every thrown error into `{ success: false, message, error: { code, details } }`, in
+ * the language of the request.
  * `ValidationPipe` message arrays become `VALIDATION_FAILED` (first message in `message`,
  * full list in `details`); non-HTTP errors become 500 `INTERNAL_ERROR`.
  */
@@ -41,7 +42,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    // Read from the header, not the request context: errors raised before the middleware
+    // runs (an unreadable body) have no context.
+    const language = parseLanguage(
+      http.getRequest<Request>().headers['accept-language'],
+    );
 
     if (!(exception instanceof HttpException)) {
       this.logger.error(
@@ -50,7 +57,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
       response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
         success: false,
-        message: INTERNAL_ERROR_MESSAGE,
+        message: translate(language, 'error.internal'),
         error: { code: 'INTERNAL_ERROR', details: null },
       });
       return;
@@ -75,7 +82,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     response.status(status).json({
       success: false,
-      message: String(rawMessage),
+      message:
+        body instanceof LocalizedText
+          ? body.in(language)
+          : frameworkErrorText(language, status, String(rawMessage)),
       error: { code: codeForStatus(status), details: null },
     });
   }

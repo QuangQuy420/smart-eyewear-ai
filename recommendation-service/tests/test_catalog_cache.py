@@ -1,4 +1,4 @@
-"""Unit tests for `RedisCatalogCache` (plan 14, AC7) — the Redis client is swapped for a
+"""Unit tests for `RedisCatalogCache` — the Redis client is swapped for a
 small in-memory fake, so no Redis server is needed. Covers the JSON round-trip of
 `CatalogProductDto` items with the configured TTL and the "Redis error → miss" fallback.
 """
@@ -63,7 +63,7 @@ def _cache_with(fake: _FakeRedis) -> RedisCatalogCache:
     return cache
 
 
-def test_set_then_get_round_trips_catalog_products_with_ttl_AC7() -> None:
+def test_set_then_get_round_trips_catalog_products_with_ttl() -> None:
     fake = _FakeRedis()
     cache = _cache_with(fake)
 
@@ -79,7 +79,7 @@ def test_set_then_get_round_trips_catalog_products_with_ttl_AC7() -> None:
     assert fake.expiry[CATALOG_CACHE_KEY] == 300
 
 
-def test_get_returns_none_when_redis_fails_AC7() -> None:
+def test_get_returns_none_when_redis_fails() -> None:
     cache = _cache_with(_FakeRedis(error=RedisConnectionError("redis down")))
 
     assert asyncio.run(cache.get()) is None

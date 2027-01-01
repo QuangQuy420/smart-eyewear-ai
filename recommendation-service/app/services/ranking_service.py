@@ -1,6 +1,6 @@
 """Hybrid ranking: `final = α·PreferenceScore + β·FaceFitScore`, diversity re-rank, reasons.
 
-Pure functions over plain inputs (no FastAPI, no I/O) so the offline evaluation (plan 12)
+Pure functions over plain inputs (no FastAPI, no I/O) so the offline evaluation
 can reuse the same math. The caller (`RecommendationService`) fetches the catalog, the
 events and the face analysis, and passes the effective weights (`effective_weights`).
 
@@ -9,7 +9,7 @@ events and the face analysis, and passes the effective weights (`effective_weigh
   (purchases and request filters only remove candidates), like `build_dataset.py`.
 - Cold start (`profile.has_history == 0`) or legacy mode (no model) → preference =
   `pop_norm`, the rank-normalized decayed popularity over the full catalog.
-- FaceFit is added after inference, never a model input (roadmap C5).
+- FaceFit is added after inference, never a model input.
 - With a model, the preferences are rescaled over the candidate list by
   `PREFERENCE_NORM` (`app.ml.hybrid.normalize_preference`) before FinalScore.
 """
@@ -20,6 +20,7 @@ from datetime import datetime
 
 import numpy as np
 
+from app.core.i18n import Message
 from app.core.model_registry import PreferenceModel
 from app.ml import features as F
 from app.ml.face_fit import face_fit
@@ -38,16 +39,6 @@ MAX_REASONS = 2
 # Diversity caps apply to this many first positions only.
 DIVERSITY_TOP_N = 10
 
-# Copy of the face-shape labels of `web/src/lib/labels.ts` (FACE_SHAPE_LABELS_VI).
-FACE_SHAPE_LABELS_VI: dict[FaceShape, str] = {
-    FaceShape.OVAL: "Oval",
-    FaceShape.ROUND: "Tròn",
-    FaceShape.SQUARE: "Vuông",
-    FaceShape.HEART: "Tim",
-    FaceShape.DIAMOND: "Kim cương",
-    FaceShape.OBLONG: "Dài",
-}
-
 
 @dataclass(frozen=True)
 class FaceInput:
@@ -65,7 +56,7 @@ class ScoredProduct:
     face_fit: float
     final: float
     pop_norm: float
-    reasons: tuple[str, ...]
+    reasons: tuple[Message, ...]  # turned into text when the response is built
 
 
 def effective_weights(
@@ -97,19 +88,20 @@ def _reasons(
     profile: F.UserProfile,
     popularity: float,
     pop_norm: float,
-) -> tuple[str, ...]:
-    """Vietnamese reasons in priority order, at most `MAX_REASONS`."""
-    reasons: list[str] = []
+) -> tuple[Message, ...]:
+    """Reasons in priority order, at most `MAX_REASONS`."""
+    reasons: list[Message] = []
     if face is not None and fit >= REASON_FACE_FIT_MIN:
-        reasons.append(f"Hợp dáng mặt {FACE_SHAPE_LABELS_VI[face.face_shape]}")
+        label = Message(f"face_shape.{FaceShape(face.face_shape).value}")
+        reasons.append(Message("reason.face_shape", {"face_shape": label}))
     if cross.cos_shape >= REASON_SHAPE_COS_MIN:
-        reasons.append("Giống kiểu gọng bạn hay xem")
+        reasons.append(Message("reason.frame_shape"))
     if cross.brand_affinity >= REASON_BRAND_AFFINITY_MIN:
-        reasons.append("Thương hiệu bạn yêu thích")
+        reasons.append(Message("reason.brand"))
     if profile.has_history and cross.price_abs_z < REASON_PRICE_ABS_Z_MAX:
-        reasons.append("Trong khoảng giá bạn quan tâm")
+        reasons.append(Message("reason.price"))
     if popularity > 0 and pop_norm >= REASON_POPULAR_POP_NORM_MIN:
-        reasons.append("Được nhiều người mua")
+        reasons.append(Message("reason.popular"))
     return tuple(reasons[:MAX_REASONS])
 
 

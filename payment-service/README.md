@@ -7,20 +7,19 @@ bank transfer confirmed by SePay's webhook.
 
 ## Design
 
-`order-service` no longer calls payment-service synchronously over HTTP — the 2026-07-28
-checkout-saga plan rewired checkout to go through RabbitMQ instead. This service is
-message-driven:
+Checkout reaches this service through RabbitMQ, not HTTP, so a slow or stopped payment-service
+never blocks an order request:
 
 - Consumes `payment.create.requested` off the `order-saga-events` topic exchange (see
   `infra/contracts/order-checkout-saga.md`).
 - `"CARD"` (mock): succeeds if
   `amount` is at or above `PAYMENT_MIN_CARD_AMOUNT` (default 1,000,000 VND), otherwise fails
-  with a Vietnamese reason naming the minimum. `"SEPAY"` waits as `PENDING` (see below). Any other `paymentMethod` value fails
-  immediately as unsupported.
+  with a reason naming the minimum. `"SEPAY"` waits as `PENDING` (see below). Any other
+  `paymentMethod` value fails immediately as unsupported.
 - Persists every processed payment (order id, user id, order code, amount, method, outcome,
   transaction code or failure reason) in its own `payment_db`.
 - Publishes `payment.completed` (with `paymentId`/`transactionCode`) or `payment.failed`
-  (with a Vietnamese `reason`) back onto `order-saga-events`.
+  (with an English `reason` plus `reasonCode` / `reasonParams`) back onto `order-saga-events`.
 - Is idempotent: a redelivered `payment.create.requested` for an order id that already has a
   stored payment does not re-decide the outcome or write a second row — it just re-publishes
   the already-stored reply.
@@ -40,11 +39,11 @@ message-driven:
    `sepay_transactions` (SePay's id is the primary key, so a repeated webhook counts once).
 4. When the transfers received cover the amount: `PAID` + `payment.completed`. Less than that: the
    payment keeps waiting and the QR asks for the rest.
-5. SePay cannot send money back. A refund becomes `REFUND_PENDING` until an admin presses "Đã hoàn
-   tiền cho khách" on the order page, then `REFUNDED` + `payment.refunded`.
+5. SePay cannot send money back. A refund becomes `REFUND_PENDING` until an admin confirms on the
+   order page that the money was sent back, then `REFUNDED` + `payment.refunded`.
 
 Set the `SEPAY_*` values in `.env` (see `.env.example`). SePay cannot reach `localhost`: in its Test
-mode create a webhook of type "Nhận qua SePay CLI" with HMAC-SHA256, install the CLI
+mode create a webhook of the type that is received through SePay CLI, with HMAC-SHA256, install the CLI
 (`npm install -g sepay-cli`), log in (`sepay login`), then run from the repo root:
 
 ```bash
@@ -58,7 +57,7 @@ Or without the script and without the CLI on your machine: the `sepay-listener` 
 
 ```bash
 cd infra && docker compose exec sepay-listener sepay login --insecure-storage
-docker compose logs -f sepay-listener        # "Đang nghe SePay" = ready; else it says what is missing
+docker compose logs -f sepay-listener        # says when it is ready, or what is missing
 ```
 
 Use one of the two, not both. The container does nothing until someone logs in inside it.
@@ -74,8 +73,15 @@ ids are unique across the two.
 - `POST /payments/sepay/webhook`, `GET /payments/:orderId/users/:userId/transfer-info`,
   `POST /payments/:orderId/confirm-refund` — bank transfers, routed by `api-gateway`.
 - `GET /health` — plain, no-auth health check for the Compose healthcheck.
-- No `POST /payments` — checkout no longer calls payment-service synchronously; there is
-  nothing left to call it over REST for.
+- There is no `POST /payments`: checkout creates payments through the saga events only.
+
+## Language
+`Accept-Language` selects `en` (default) or `vi` for `message`; texts are in
+`src/common/i18n/messages.ts`. `payments.failure_reason` stores a message key with its parameters
+(`i18n:{"key":"reason.PAYMENT_BELOW_MINIMUM","params":{"minAmount":1000000}}`), so a repeated
+`payment.failed` keeps its `reasonCode` and `GET /payments/:orderId` returns the reason in the
+reader's language. Older plain-text rows are returned as they are. Rules:
+[ADR 0007](../infra/docs/adr/0007-english-and-vietnamese.md).
 
 ## Structure (route → service → repository → db, with DI / SOLID)
 ```
@@ -85,6 +91,7 @@ src/
   repositories/   # payment (Postgres) + order-saga-event publisher/consumer (RabbitMQ)
   db/             # entities/enums/migrations, TypeORM connection setup
   config/         # TypeORM options, env wiring
+  common/         # response envelope, error filter, request language, i18n catalog
 ```
 
 ## Data

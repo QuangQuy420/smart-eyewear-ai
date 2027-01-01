@@ -50,7 +50,7 @@ describe('JwtGuard', () => {
     );
   });
 
-  it('rejects a signature-valid token issued before tokensValidAfter with 401 (AC8)', async () => {
+  it('rejects a signature-valid token issued before tokensValidAfter with 401', async () => {
     permissionsCacheService.getAuthState.mockResolvedValue({
       permissions: [],
       status: 'ACTIVE',
@@ -62,13 +62,13 @@ describe('JwtGuard', () => {
 
     await expect(result).rejects.toBeInstanceOf(UnauthorizedException);
     await expect(result).rejects.toThrow(
-      'Phiên đăng nhập đã bị thu hồi, vui lòng đăng nhập lại',
+      'Your session was ended. Sign in again.',
     );
     expect(permissionsCacheService.getAuthState).toHaveBeenCalledWith('u1');
     expect(request.user).toBeUndefined();
   });
 
-  it('accepts a token issued at or after tokensValidAfter and sets request.user (AC8)', async () => {
+  it('accepts a token issued at or after tokensValidAfter and sets request.user', async () => {
     permissionsCacheService.getAuthState.mockResolvedValue({
       permissions: [],
       status: 'ACTIVE',
@@ -86,7 +86,7 @@ describe('JwtGuard', () => {
     ['503 (user-service down)', HttpStatus.SERVICE_UNAVAILABLE],
     ['403 (internal key rejected)', HttpStatus.FORBIDDEN],
   ])(
-    'fails open when the auth-state lookup fails with %s (AC8)',
+    'fails open when the auth-state lookup fails with %s',
     async (_label, status) => {
       permissionsCacheService.getAuthState.mockRejectedValue(
         new HttpException('upstream', status),

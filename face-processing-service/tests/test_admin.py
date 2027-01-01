@@ -1,4 +1,4 @@
-"""Plan 15 (admin AI analytics): `AdminService` (model info + face-shape distribution) and the
+"""`AdminService` (model info + face-shape distribution) and the
 `/admin/*` router (internal-key gate, 400 on a bad date range).
 
 No real DB — the repository and the classifier are small in-memory fakes; the router tests
@@ -61,7 +61,7 @@ def _ml_classifier() -> SimpleNamespace:
 # --- AdminService ---------------------------------------------------------------------
 
 
-def test_model_info_maps_the_ml_model_card_ac1() -> None:
+def test_model_info_maps_the_ml_model_card() -> None:
     info = AdminService(FakeFaceAnalysisRepository({}), _ml_classifier()).model_info()
 
     assert info.method == "ml"
@@ -73,7 +73,7 @@ def test_model_info_maps_the_ml_model_card_ac1() -> None:
     assert info.metrics.perClass["OVAL"].f1 == 0.55
 
 
-def test_model_info_in_rule_mode_reports_rule_without_metrics_ac3() -> None:
+def test_model_info_in_rule_mode_reports_rule_without_metrics() -> None:
     info = AdminService(FakeFaceAnalysisRepository({}), RuleBasedClassifier()).model_info()
 
     assert info.method == "rule"
@@ -82,7 +82,7 @@ def test_model_info_in_rule_mode_reports_rule_without_metrics_ac3() -> None:
     assert info.algorithm is None
 
 
-def test_distribution_pads_to_six_shapes_over_vietnam_days_ac7() -> None:
+def test_distribution_pads_to_six_shapes_over_vietnam_days() -> None:
     repo = FakeFaceAnalysisRepository({FaceShape.OVAL: 3, FaceShape.ROUND: 1})
     service = AdminService(repo, RuleBasedClassifier())
 
@@ -104,7 +104,7 @@ def test_distribution_pads_to_six_shapes_over_vietnam_days_ac7() -> None:
     ]
 
 
-def test_distribution_with_no_data_returns_six_zero_items_ac10() -> None:
+def test_distribution_with_no_data_returns_six_zero_items() -> None:
     service = AdminService(FakeFaceAnalysisRepository({}), RuleBasedClassifier())
 
     result = asyncio.run(service.face_shape_distribution(dt.date(2026, 9, 1), dt.date(2026, 9, 30)))
@@ -131,7 +131,7 @@ def client(repo: FakeFaceAnalysisRepository) -> Iterator[TestClient]:
         app.dependency_overrides.clear()
 
 
-def test_get_model_info_returns_envelope_ac1(client: TestClient) -> None:
+def test_get_model_info_returns_envelope(client: TestClient) -> None:
     response = client.get("/admin/model-info", headers=_INTERNAL_KEY)
 
     assert response.status_code == 200
@@ -143,7 +143,7 @@ def test_get_model_info_returns_envelope_ac1(client: TestClient) -> None:
     assert body["data"]["metrics"]["macroF1"] == 0.49
 
 
-def test_get_face_shapes_serializes_from_to_and_items_ac7(client: TestClient) -> None:
+def test_get_face_shapes_serializes_from_to_and_items(client: TestClient) -> None:
     response = client.get(
         "/admin/analytics/face-shapes",
         params={"from": "2026-09-01", "to": "2026-09-30"},
@@ -160,7 +160,7 @@ def test_get_face_shapes_serializes_from_to_and_items_ac7(client: TestClient) ->
 
 
 @pytest.mark.parametrize("headers", [{}, {"X-Internal-Key": "wrong-key"}])
-def test_admin_routes_without_valid_internal_key_return_403_ac9(
+def test_admin_routes_without_valid_internal_key_return_403(
     client: TestClient, headers: dict[str, str]
 ) -> None:
     for path in ("/admin/model-info", "/admin/analytics/face-shapes"):
@@ -171,16 +171,33 @@ def test_admin_routes_without_valid_internal_key_return_403_ac9(
 
 
 @pytest.mark.parametrize(
-    ("params", "message"),
+    ("params", "language", "message"),
     [
-        ({"from": "2026-01-01", "to": "2026-04-30"}, "Khoảng thời gian tối đa là 90 ngày"),
-        ({"from": "2026-09-30", "to": "2026-09-01"}, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc"),
+        (
+            {"from": "2026-01-01", "to": "2026-04-30"},
+            "en",
+            "The date range can be at most 90 days.",
+        ),
+        ({"from": "2026-01-01", "to": "2026-04-30"}, "vi", "Khoảng thời gian tối đa là 90 ngày"),
+        (
+            {"from": "2026-09-30", "to": "2026-09-01"},
+            "vi",
+            "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc",
+        ),
     ],
 )
-def test_get_face_shapes_with_bad_range_returns_400_vietnamese_ac11(
-    client: TestClient, repo: FakeFaceAnalysisRepository, params: dict[str, str], message: str
+def test_get_face_shapes_with_bad_range_returns_400_with_a_localized_message(
+    client: TestClient,
+    repo: FakeFaceAnalysisRepository,
+    params: dict[str, str],
+    language: str,
+    message: str,
 ) -> None:
-    response = client.get("/admin/analytics/face-shapes", params=params, headers=_INTERNAL_KEY)
+    response = client.get(
+        "/admin/analytics/face-shapes",
+        params=params,
+        headers={**_INTERNAL_KEY, "Accept-Language": language},
+    )
 
     assert response.status_code == 400
     body = response.json()
@@ -189,7 +206,7 @@ def test_get_face_shapes_with_bad_range_returns_400_vietnamese_ac11(
     assert repo.calls == []
 
 
-# --- Plan 2026-11-30 (admin AI model versions): /admin/models* -----------------------------
+# --- Model versions: /admin/models* -----------------------------
 
 _ALL_VERSIONS = [  # newest training run first (items are sorted by `trainedAt` descending)
     "v5-full-real-synth-20261019-xgb",
@@ -250,7 +267,7 @@ def models_client(
         app.dependency_overrides.clear()
 
 
-def test_list_models_returns_every_version_with_exactly_one_active_ac1_ac3(
+def test_list_models_returns_every_version_with_exactly_one_active(
     models_client: TestClient,
 ) -> None:
     response = models_client.get("/admin/models", headers=_INTERNAL_KEY)
@@ -268,7 +285,7 @@ def test_list_models_returns_every_version_with_exactly_one_active_ac1_ac3(
         assert item["hasReport"] is True
 
 
-def test_model_detail_of_v5_has_training_date_comparison_and_images_ac5_ac7_ac8_ac26(
+def test_model_detail_of_v5_has_training_date_comparison_and_images(
     models_client: TestClient,
 ) -> None:
     response = models_client.get(
@@ -289,7 +306,7 @@ def test_model_detail_of_v5_has_training_date_comparison_and_images_ac5_ac7_ac8_
     assert {"name": "confusion_xgb.png"} in data["report"]["images"]
 
 
-def test_model_file_returns_the_png_as_base64_ac8(models_client: TestClient) -> None:
+def test_model_file_returns_the_png_as_base64(models_client: TestClient) -> None:
     response = models_client.get(
         f"/admin/models/{_ENV_VERSION}/files/confusion_svm.png", headers=_INTERNAL_KEY
     )
@@ -304,11 +321,11 @@ def test_model_file_returns_the_png_as_base64_ac8(models_client: TestClient) -> 
 @pytest.mark.parametrize(
     ("path", "message"),
     [
-        (f"/admin/models/{_ENV_VERSION}/files/..%5Cmodel_card.json", "Tên tệp không hợp lệ"),
-        ("/admin/models/v2..%5Cx/files/confusion_svm.png", "Tên phiên bản không hợp lệ"),
+        (f"/admin/models/{_ENV_VERSION}/files/..%5Cmodel_card.json", "The file name is not valid."),
+        ("/admin/models/v2..%5Cx/files/confusion_svm.png", "The version name is not valid."),
     ],
 )
-def test_model_file_with_dotdot_returns_400_without_reading_a_file_ac22(
+def test_model_file_with_dotdot_returns_400_without_reading_a_file(
     models_client: TestClient, monkeypatch: pytest.MonkeyPatch, path: str, message: str
 ) -> None:
     def must_not_read(*args, **kwargs):
@@ -322,7 +339,7 @@ def test_model_file_with_dotdot_returns_400_without_reading_a_file_ac22(
     assert response.json()["message"] == message
 
 
-def test_activate_switches_the_live_model_and_persists_the_row_ac12_ac15_ac30(
+def test_activate_switches_the_live_model_and_persists_the_row(
     models_client: TestClient, settings_repo: FakeModelSettingsRepository
 ) -> None:
     response = models_client.put(
@@ -342,12 +359,21 @@ def test_activate_switches_the_live_model_and_persists_the_row_ac12_ac15_ac30(
     assert face_classifier.get_face_shape_classifier().version == _V1_VERSION
 
 
-def test_activate_of_a_broken_version_returns_400_and_keeps_the_live_model_ac17(
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("en", "Cannot load this version: a model file is missing."),
+        ("vi", "Không thể nạp phiên bản này: thiếu tệp mô hình"),
+    ],
+)
+def test_activate_of_a_broken_version_returns_400_and_keeps_the_live_model(
     models_client: TestClient,
     settings_repo: FakeModelSettingsRepository,
     live_env_model,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
+    language: str,
+    message: str,
 ) -> None:
     # A version folder with a card but no `model.joblib`.
     broken = tmp_path / "v9-broken-20261130-svm"
@@ -361,16 +387,16 @@ def test_activate_of_a_broken_version_returns_400_and_keeps_the_live_model_ac17(
     response = models_client.put(
         "/admin/models/active",
         json={"version": broken.name},
-        headers={**_INTERNAL_KEY, "X-User-Id": _ADMIN_ID},
+        headers={**_INTERNAL_KEY, "X-User-Id": _ADMIN_ID, "Accept-Language": language},
     )
 
     assert response.status_code == 400
-    assert response.json()["message"].startswith("Không thể nạp phiên bản này: ")
+    assert response.json()["message"] == message
     assert face_classifier.get_face_shape_classifier() is live_env_model
     assert settings_repo.writes == []
 
 
-def test_activate_in_rule_mode_returns_409_ac29(
+def test_activate_in_rule_mode_returns_409(
     models_client: TestClient,
     settings_repo: FakeModelSettingsRepository,
     monkeypatch: pytest.MonkeyPatch,
@@ -387,6 +413,6 @@ def test_activate_in_rule_mode_returns_409_ac29(
     assert response.status_code == 409
     body = response.json()
     assert body["error"]["code"] == "CONFLICT"
-    assert body["message"] == "Service đang ở chế độ luật ngưỡng do cấu hình"
+    assert body["message"] == "The service is configured to use the threshold rules."
     assert settings_repo.writes == []
     assert face_classifier.get_face_shape_classifier().version == "rule-v0"

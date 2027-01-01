@@ -8,11 +8,11 @@ services' envelopes without an alias generator.
 import math
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, model_serializer
+from pydantic import BaseModel, Field, model_serializer
+
+from app.core.i18n import translate
 
 T = TypeVar("T")
-
-DEFAULT_SUCCESS_MESSAGE = "Thành công"
 
 
 class PageMeta(BaseModel):
@@ -29,7 +29,7 @@ class ApiError(BaseModel):
 
 class ApiResponse(BaseModel, Generic[T]):
     success: bool = True
-    message: str = DEFAULT_SUCCESS_MESSAGE
+    message: str = Field(default_factory=lambda: translate("success"))
     data: T
     meta: PageMeta | None = None
 
@@ -49,8 +49,8 @@ class ApiErrorResponse(BaseModel):
     error: ApiError
 
 
-def ok(data: T, message: str = DEFAULT_SUCCESS_MESSAGE) -> ApiResponse[T]:
-    return ApiResponse(message=message, data=data)
+def ok(data: T) -> ApiResponse[T]:
+    return ApiResponse(data=data)
 
 
 def paginated(items: list[T], total: int, page: int, limit: int) -> ApiResponse[list[T]]:

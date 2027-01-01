@@ -8,10 +8,6 @@ import {
 } from 'typeorm';
 import { Product } from './product.entity';
 
-/**
- * `ps_categories` — see plan's Data model table.
- * Deviation from the literal ERD draft (Q11): adds `updated_at`.
- */
 @Entity('ps_categories')
 export class Category {
   @PrimaryGeneratedColumn('uuid')

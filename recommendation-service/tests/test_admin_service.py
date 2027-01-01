@@ -1,4 +1,4 @@
-"""Unit tests for `AdminService` (plan 15) — model info, daily events, funnel, top products
+"""Unit tests for `AdminService` — model info, daily events, funnel, top products
 and the `from`/`to` range rules.
 
 Boundaries are small fakes: interaction repository (the 3 admin aggregates) and product
@@ -71,7 +71,7 @@ def _product(pid: UUID, images: list[ProductImageDto]) -> CatalogProductDto:
     return CatalogProductDto(
         id=str(pid),
         sku="SKU-A",
-        name="Kính A",
+        name="Frame A",
         slug="kinh-a",
         frameShape="ROUND",
         genderTarget="UNISEX",
@@ -97,7 +97,7 @@ def _service(repository=None, client=None, model=None) -> AdminService:
     )
 
 
-def test_model_info_in_legacy_mode_is_not_loaded_but_has_weights_ac3() -> None:
+def test_model_info_in_legacy_mode_is_not_loaded_but_has_weights() -> None:
     info = _service(model=None).model_info()
 
     assert info.model_dump() == {
@@ -113,7 +113,7 @@ def test_model_info_in_legacy_mode_is_not_loaded_but_has_weights_ac3() -> None:
     }
 
 
-def test_model_info_reads_card_and_test_metrics_ac2() -> None:
+def test_model_info_reads_card_and_test_metrics() -> None:
     card = {
         "version": "v-test",
         "algorithm": "xgboost",
@@ -147,7 +147,7 @@ def test_model_info_reads_card_and_test_metrics_ac2() -> None:
     assert (info.alpha, info.beta, info.preferenceNorm) == (0.7, 0.3, "rank")
 
 
-def test_daily_events_zero_fills_every_day_and_funnel_type_ac4_ac10() -> None:
+def test_daily_events_zero_fills_every_day_and_funnel_type() -> None:
     repository = FakeInteractionRepository(
         daily=[
             (date(2026, 9, 2), BehaviorEventType.VIEW, 5),
@@ -181,7 +181,7 @@ def test_daily_events_zero_fills_every_day_and_funnel_type_ac4_ac10() -> None:
     ]
 
 
-def test_funnel_builds_five_steps_with_conversion_and_null_after_zero_ac5() -> None:
+def test_funnel_builds_five_steps_with_conversion_and_null_after_zero() -> None:
     repository = FakeInteractionRepository(
         users={
             BehaviorEventType.VIEW: 10,
@@ -208,7 +208,7 @@ def test_funnel_builds_five_steps_with_conversion_and_null_after_zero_ac5() -> N
     assert result.source == "all"
 
 
-def test_top_products_enriches_from_catalog_and_nulls_unknown_product_ac6() -> None:
+def test_top_products_enriches_from_catalog_and_nulls_unknown_product() -> None:
     repository = FakeInteractionRepository(top=[(P_KNOWN, 7), (P_UNKNOWN, 3)])
     client = FakeProductClient(
         [_product(P_KNOWN, [_image("gallery.jpg", False), _image("thumb.jpg", True)])]
@@ -225,7 +225,7 @@ def test_top_products_enriches_from_catalog_and_nulls_unknown_product_ac6() -> N
         {
             "productId": str(P_KNOWN),
             "count": 7,
-            "name": "Kính A",
+            "name": "Frame A",
             "slug": "kinh-a",
             "thumbnailUrl": "thumb.jpg",
         },
@@ -242,9 +242,9 @@ def test_top_products_enriches_from_catalog_and_nulls_unknown_product_ac6() -> N
     assert repository.calls[0][4:] == ("simulator", 10)
 
 
-def test_top_products_when_catalog_unavailable_returns_items_without_names_ac6() -> None:
+def test_top_products_when_catalog_unavailable_returns_items_without_names() -> None:
     repository = FakeInteractionRepository(top=[(P_KNOWN, 7)])
-    client = FakeProductClient(error=ProductServiceUnavailableError("down"))
+    client = FakeProductClient(error=ProductServiceUnavailableError("product_service.unreachable"))
 
     result = asyncio.run(
         _service(repository, client).top_products(
@@ -266,12 +266,12 @@ def test_top_products_when_catalog_unavailable_returns_items_without_names_ac6()
 @pytest.mark.parametrize(
     ("date_from", "date_to", "message"),
     [
-        (date(2026, 9, 2), date(2026, 9, 1), "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc"),
-        (date(2026, 6, 1), date(2026, 8, 30), "Khoảng thời gian tối đa là 90 ngày"),  # 91 days
+        (date(2026, 9, 2), date(2026, 9, 1), "The start date must be on or before the end date."),
+        (date(2026, 6, 1), date(2026, 8, 30), "The date range can be at most 90 days."),  # 91 days
     ],
     ids=["from-after-to", "over-90-days"],
 )
-def test_invalid_range_raises_with_vietnamese_message_ac11(date_from, date_to, message) -> None:
+def test_invalid_range_raises_with_a_clear_message(date_from, date_to, message) -> None:
     repository = FakeInteractionRepository()
 
     with pytest.raises(InvalidDateRangeError) as exc_info:
@@ -281,7 +281,7 @@ def test_invalid_range_raises_with_vietnamese_message_ac11(date_from, date_to, m
     assert repository.calls == []
 
 
-# --- Model versions of the "Model AI" page (plan 2026-11-30 admin AI model versions) -------
+# --- Model versions of the "Model AI" page -------
 # `MODELS_DIR` is monkeypatched to a tmp folder (or left on the committed one) and the
 # `model_settings` scope is a fake — never the real database.
 
@@ -384,7 +384,7 @@ def _model_service(model=None, row: str | None = None) -> AdminService:
     )
 
 
-def test_list_models_returns_the_committed_version_in_popularity_mode_AC2() -> None:
+def test_list_models_returns_the_committed_version_in_popularity_mode() -> None:
     result = asyncio.run(_model_service(model=None).list_models())
 
     assert (result.mode, result.activeVersion, result.updatedAt, result.updatedBy) == (
@@ -400,7 +400,7 @@ def test_list_models_returns_the_committed_version_in_popularity_mode_AC2() -> N
     assert [metric.key for metric in item.headlineMetrics] == ["ndcgAt10", "hitRateAt10"]
 
 
-def test_list_models_marks_only_the_live_version_active_and_sorts_newest_first_AC3_AC30(
+def test_list_models_marks_only_the_live_version_active_and_sorts_newest_first(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(model_registry, "MODELS_DIR", tmp_path)
@@ -431,7 +431,7 @@ def test_list_models_marks_only_the_live_version_active_and_sorts_newest_first_A
     ]
 
 
-def test_model_detail_maps_card_metrics_with_ci_and_report_comparison_AC9_AC10(
+def test_model_detail_maps_card_metrics_with_ci_and_report_comparison(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(model_registry, "MODELS_DIR", tmp_path)

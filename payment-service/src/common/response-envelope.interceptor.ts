@@ -6,8 +6,7 @@ import {
 } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 import { HealthController } from '../routes/health.controller';
-
-export const SUCCESS_MESSAGE = 'Thành công';
+import { t } from './i18n/translate';
 
 /** Page metadata emitted next to `data` on list responses. */
 export interface PageMeta {
@@ -51,12 +50,12 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
         if (isPaginated(value)) {
           return {
             success: true,
-            message: SUCCESS_MESSAGE,
+            message: t('success'),
             data: value.items,
             meta: value.meta,
           };
         }
-        return { success: true, message: SUCCESS_MESSAGE, data: value };
+        return { success: true, message: t('success'), data: value };
       }),
     );
   }

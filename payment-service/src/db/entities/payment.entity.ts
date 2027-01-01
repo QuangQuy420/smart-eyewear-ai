@@ -10,11 +10,10 @@ import { numericTransformer } from '../transformers/numeric.transformer';
 
 /**
  * `payments` — one row per order the checkout saga asked payment-service to process
- * (`payment.create.requested`). `order_id` is unique: FR3's idempotency check
+ * (`payment.create.requested`). `order_id` is unique: the idempotency check
  * (`IPaymentRepository.findByOrderId`) relies on at most one row per order existing, so a
  * redelivered request re-publishes the stored outcome instead of writing a second row. No FK
- * to `order-service`'s own tables — database-per-service, no cross-service FKs (root
- * CLAUDE.md).
+ * to `order-service`'s own tables — database-per-service, no cross-service FKs.
  */
 @Entity('payments')
 export class Payment {
@@ -67,6 +66,7 @@ export class Payment {
   })
   paymentCode: string | null;
 
+  /** Stored as a message key with parameters, see `toStoredReason`. */
   @Column({ name: 'failure_reason', type: 'text', nullable: true })
   failureReason: string | null;
 

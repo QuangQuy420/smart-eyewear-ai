@@ -17,7 +17,7 @@ describe('Rate limit + request-id (e2e)', () => {
     RATE_LIMIT_DEFAULT: '3',
     RATE_LIMIT_TTL_MS: '60000',
   };
-  const TOO_MANY = 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút';
+  const TOO_MANY = 'Too many requests. Wait a few minutes and try again.';
   const savedEnv: Record<string, string | undefined> = {};
   let app: INestApplication;
   let authProxy: { login: jest.Mock };
@@ -66,7 +66,7 @@ describe('Rate limit + request-id (e2e)', () => {
     await app.close();
   });
 
-  it('login over the auth limit → 429 with the Vietnamese message and an X-Request-Id (AC2, AC9)', async () => {
+  it('login over the auth limit → 429 with a clear message and an X-Request-Id', async () => {
     const server = app.getHttpServer();
     for (let i = 0; i < 2; i++) {
       // Login answers 200 like user-service (not Nest's default 201).
@@ -87,7 +87,7 @@ describe('Rate limit + request-id (e2e)', () => {
     expect(authProxy.login).toHaveBeenCalledTimes(2);
   });
 
-  it('a route without a tier is limited by RATE_LIMIT_DEFAULT (AC1)', async () => {
+  it('a route without a tier is limited by RATE_LIMIT_DEFAULT', async () => {
     const server = app.getHttpServer();
     // No token → JwtGuard answers 401, but the throttler (APP_GUARD) counts first.
     for (let i = 0; i < 3; i++) {
@@ -97,7 +97,7 @@ describe('Rate limit + request-id (e2e)', () => {
     await request(server).get('/api/users').expect(429);
   });
 
-  it('/health is never rate-limited and echoes a valid incoming X-Request-Id (AC3, AC9)', async () => {
+  it('/health is never rate-limited and echoes a valid incoming X-Request-Id', async () => {
     const server = app.getHttpServer();
     for (let i = 0; i < 6; i++) {
       const res = await request(server)

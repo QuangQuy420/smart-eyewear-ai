@@ -1,4 +1,4 @@
-"""Admin use-cases: preference model info and behavior analytics (plan 15, read-only), plus
+"""Admin use-cases: preference model info and behavior analytics (read-only), plus
 the model versions of the "Model AI" page (list, detail, report file, switch the live model).
 
 Date ranges are calendar days in `Asia/Ho_Chi_Minh`, both ends inclusive: `to` defaults to
@@ -27,6 +27,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.config import Settings, get_settings
 from app.core import model_registry
+from app.core.i18n import LocalizedError, Message
 from app.core.model_registry import (
     CARD_FILE,
     ModelLoadError,
@@ -121,26 +122,17 @@ REPORT_DIR = "report"
 REPORT_RESULTS_FILE = "preference_results.json"
 MAX_REPORT_FILE_BYTES = 1024 * 1024
 
-_INVALID_RANGE_MESSAGE = "Khoảng thời gian không hợp lệ"
-_INVALID_VERSION_MESSAGE = "Tên phiên bản không hợp lệ"
-_INVALID_FILE_NAME_MESSAGE = "Tên tệp không hợp lệ"
-_VERSION_NOT_FOUND_MESSAGE = "Không tìm thấy phiên bản mô hình"
-_FILE_NOT_FOUND_MESSAGE = "Không tìm thấy tệp báo cáo"
-_FILE_TOO_LARGE_MESSAGE = "Tệp báo cáo quá lớn"
-_LOAD_FAILED_MESSAGE = "Không thể nạp phiên bản này: {reason}"
+
+class InvalidDateRangeError(LocalizedError):
+    """The requested `from`/`to` range is invalid."""
 
 
-class InvalidDateRangeError(Exception):
-    """The requested `from`/`to` range is invalid — carries the Vietnamese message."""
+class InvalidModelRequestError(LocalizedError):
+    """Bad version / file name, oversized file or a version that cannot be loaded (400)."""
 
 
-class InvalidModelRequestError(Exception):
-    """Bad version / file name, oversized file or a version that cannot be loaded (400) —
-    carries the Vietnamese message."""
-
-
-class ModelVersionNotFoundError(Exception):
-    """Unknown version folder or report file (404) — carries the Vietnamese message."""
+class ModelVersionNotFoundError(LocalizedError):
+    """Unknown version folder or report file (404)."""
 
 
 class AdminService:
@@ -267,10 +259,10 @@ class AdminService:
         try:
             model = await model_registry.activate(version, user_id, self._settings_scope)
         except ModelLoadError as exc:
-            # Full English detail (may hold a path) only in the log; the admin gets the short reason.
+            # The full detail (may hold a path) goes to the log only; the admin gets the short reason.
             logger.warning("Activating preference model %r failed: %s", version, exc)
             raise InvalidModelRequestError(
-                _LOAD_FAILED_MESSAGE.format(reason=exc.reason)
+                "model.load_failed", reason=Message(exc.reason)
             ) from exc
         return await self._model_list(model)
 
@@ -389,11 +381,11 @@ def _resolve_range(date_from: date | None, date_to: date | None) -> tuple[date, 
         try:
             date_from = date_to - timedelta(days=DEFAULT_RANGE_DAYS - 1)
         except OverflowError as exc:
-            raise InvalidDateRangeError(_INVALID_RANGE_MESSAGE) from exc
+            raise InvalidDateRangeError("range.invalid") from exc
     if date_from > date_to:
-        raise InvalidDateRangeError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc")
+        raise InvalidDateRangeError("range.from_after_to")
     if (date_to - date_from).days + 1 > MAX_RANGE_DAYS:
-        raise InvalidDateRangeError(f"Khoảng thời gian tối đa là {MAX_RANGE_DAYS} ngày")
+        raise InvalidDateRangeError("range.too_long", max_days=MAX_RANGE_DAYS)
     return date_from, date_to
 
 
@@ -406,7 +398,7 @@ def _window(date_from: date, date_to: date) -> tuple[datetime, datetime]:
         end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=ADMIN_TIMEZONE)
         return start.astimezone(UTC), end.astimezone(UTC)
     except OverflowError as exc:
-        raise InvalidDateRangeError(_INVALID_RANGE_MESSAGE) from exc
+        raise InvalidDateRangeError("range.invalid") from exc
 
 
 def _metric_mean(test_metrics: dict[str, Any], key: str) -> float | None:
@@ -432,7 +424,7 @@ def _metric_ci(metrics: dict[str, Any], key: str) -> MetricCiDto:
 
 def _check_version(version: str) -> None:
     if not _VERSION_PATTERN.fullmatch(version):
-        raise InvalidModelRequestError(_INVALID_VERSION_MESSAGE)
+        raise InvalidModelRequestError("model.invalid_version")
 
 
 def _read_card(model_dir: Path) -> dict[str, Any] | None:
@@ -451,7 +443,7 @@ def _version_card(version: str) -> tuple[Path, dict[str, Any]]:
     model_dir = model_registry.MODELS_DIR / version
     card = _read_card(model_dir)
     if card is None:
-        raise ModelVersionNotFoundError(_VERSION_NOT_FOUND_MESSAGE)
+        raise ModelVersionNotFoundError("model.version_not_found")
     return model_dir, card
 
 
@@ -497,13 +489,13 @@ def _report_file(version: str, name: str) -> ReportFileDto:
     """Blocking read of one report PNG — called through `run_in_threadpool`."""
     _check_version(version)
     if not _FILE_NAME_PATTERN.fullmatch(name):
-        raise InvalidModelRequestError(_INVALID_FILE_NAME_MESSAGE)
+        raise InvalidModelRequestError("model.invalid_file_name")
     model_dir, _ = _version_card(version)
     path = model_dir / REPORT_DIR / name
     if not path.is_file():
-        raise ModelVersionNotFoundError(_FILE_NOT_FOUND_MESSAGE)
+        raise ModelVersionNotFoundError("model.file_not_found")
     if path.stat().st_size > MAX_REPORT_FILE_BYTES:
-        raise InvalidModelRequestError(_FILE_TOO_LARGE_MESSAGE)
+        raise InvalidModelRequestError("model.file_too_large")
     return ReportFileDto(
         name=name,
         contentType="image/png",

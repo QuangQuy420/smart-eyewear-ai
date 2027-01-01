@@ -5,7 +5,6 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -16,6 +15,7 @@ import { BrandResponseDto } from './dto/brand-response.dto';
 import { UpdateBrandDto } from './dto/update-brand.dto';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
 import { Paginated } from '../common/api-response';
+import { UuidPipe } from '../common/uuid.pipe';
 
 @Controller('brands')
 export class BrandsController {
@@ -37,7 +37,7 @@ export class BrandsController {
    * Reads `ps_brands`. The gateway does not route this path.
    */
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<BrandResponseDto> {
+  findOne(@Param('id', UuidPipe) id: string): Promise<BrandResponseDto> {
     return this.brandsService.findOne(id);
   }
 
@@ -57,7 +57,7 @@ export class BrandsController {
    */
   @Patch(':id')
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', UuidPipe) id: string,
     @Body() dto: UpdateBrandDto,
   ): Promise<BrandResponseDto> {
     return this.brandsService.update(id, dto);
@@ -69,7 +69,7 @@ export class BrandsController {
    */
   @Delete(':id')
   @HttpCode(204)
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  async remove(@Param('id', UuidPipe) id: string): Promise<void> {
     await this.brandsService.remove(id);
   }
 }

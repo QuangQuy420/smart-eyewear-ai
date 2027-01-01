@@ -1,13 +1,13 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
+import { LocalizedValidationPipe } from './common/i18n/localized-validation.pipe';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.useGlobalPipes(
-    new ValidationPipe({
+    new LocalizedValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,

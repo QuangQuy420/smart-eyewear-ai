@@ -1,12 +1,12 @@
 """FaceFitScore: how well a frame shape suits a user's face, in [0, 1].
 
 `face_fit(probs, frame_shape) = Σ_s p(s) · M[s][frame_shape]`, where `p` are the face-shape
-probabilities of an analysis (plan 08) and `M` is the static 0–10 compatibility table in
+probabilities of an analysis and `M` is the static 0–10 compatibility table in
 `app/core/face_shape_mapping.py` divided by 10 (missing pairs = 0). That table stays the
 single source; it is only read here.
 
 Pure (no FastAPI, no I/O) so the offline evaluation can import it too. FaceFit is added to
-the preference score AFTER inference — never a model input (roadmap C5).
+the preference score AFTER inference — never a model input.
 """
 from collections.abc import Mapping
 

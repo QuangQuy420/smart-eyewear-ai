@@ -20,14 +20,11 @@ config();
 /**
  * Jest `globalSetup` for the e2e suite (`npm run test:e2e`). Requires a real, reachable
  * Postgres via `DATABASE_URL` (same variable the app itself uses) — there is no mock
- * DB layer for these tests, per coder.md's "supertest for controller/e2e-level HTTP
- * tests" guidance.
+ * DB layer for these tests.
  *
  * Runs migrations against that DB, wipes the `ps_*` tables, and inserts a small,
  * deterministic fixture (2 published products + 1 draft product) so `app.e2e-spec.ts`
- * can assert on known values without depending on `infra/seed/products.json` (owned by
- * a different task, and — see the Dev Agent Record — currently has one product whose
- * data can't satisfy the `(product_id, color, size)` unique constraint).
+ * can assert on known values without depending on `infra/seed/products.json`.
  */
 export default async function globalSetup(): Promise<void> {
   const dataSource = new DataSource({
@@ -73,6 +70,7 @@ export default async function globalSetup(): Promise<void> {
       name: 'E2E Test Aviator',
       slug: 'e2e-test-aviator',
       description: 'Fixture product #1',
+      descriptionVi: 'Sản phẩm mẫu số 1',
       frameShape: FrameShape.AVIATOR,
       genderTarget: GenderTarget.UNISEX,
       material: 'Metal',

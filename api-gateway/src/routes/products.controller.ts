@@ -38,7 +38,7 @@ const DETAIL_STATUS_KEYS = ['includeAllStatuses'];
  * and delegate to `ProductsProxyService` — no forwarding/HTTP logic here.
  * Write endpoints require the caller to currently hold `product:manage`
  * (checked live against user-service, see `PermissionsGuard`); read
- * endpoints stay public (FR6). Reads forward the draft-visibility params
+ * endpoints stay public. Reads forward the draft-visibility params
  * (`status` on the list, `includeAllStatuses` everywhere) only for a caller
  * who holds `product:manage` and strip them otherwise, so guests see
  * PUBLISHED products only.

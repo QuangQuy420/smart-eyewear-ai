@@ -5,7 +5,7 @@ import { AppModule } from './app.module';
 import { SeedService } from './services/seed.service';
 
 /**
- * Seed runner (T11) — loads `infra/seed/products.json` into `product_db`.
+ * Seed runner — loads `infra/seed/products.json` into `product_db`.
  * Boots a full Nest application context (so the seed goes through the same
  * service/repository layers as the running app — no ad hoc DB access) and resolves
  * `SeedService` from it. Run via `npm run seed` (ts-node) or `node dist/seed.js`

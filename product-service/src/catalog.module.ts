@@ -56,9 +56,8 @@ import {
 } from './repositories/tokens';
 
 /**
- * Catalog feature module: brands/categories/products/variants/images (Q10), plus
- * inventory/stock-reservation wiring for the checkout saga (2026-07-28 saga plan) —
- * stock-reservation wiring for the checkout saga (2026-07-28 saga plan).
+ * Catalog feature module: brands/categories/products/variants/images, plus
+ * inventory/stock-reservation wiring for the checkout saga.
  */
 @Module({
   imports: [

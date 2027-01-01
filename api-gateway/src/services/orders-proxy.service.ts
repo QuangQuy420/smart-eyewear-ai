@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 import { UpdateSagaSettingsDto } from '../routes/dto/update-saga-settings.dto';
 
@@ -272,14 +273,14 @@ export class OrdersProxyService {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       this.logger.error(`order-service timed out on ${path}: ${error.message}`);
       return new HttpException(
-        'order-service không phản hồi kịp thời',
+        localized('upstream.timeout', { service: 'order-service' }),
         HttpStatus.GATEWAY_TIMEOUT,
       );
     }
 
     this.logger.error(`order-service unreachable on ${path}: ${error.message}`);
     return new HttpException(
-      'Không thể kết nối tới order-service',
+      localized('upstream.unavailable', { service: 'order-service' }),
       HttpStatus.SERVICE_UNAVAILABLE,
     );
   }

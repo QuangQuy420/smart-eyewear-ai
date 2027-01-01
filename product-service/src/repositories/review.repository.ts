@@ -24,13 +24,13 @@ export interface IReviewRepository {
     productId: string,
     userId: string,
   ): Promise<Review | null>;
-  /** One page (1-based) of a product's PUBLISHED reviews, newest first (AC4). */
+  /** One page (1-based) of a product's PUBLISHED reviews, newest first. */
   findPublishedPage(
     productId: string,
     page: number,
     limit: number,
   ): Promise<{ items: Review[]; total: number }>;
-  /** Admin moderation list (AC9), newest first, with `product` loaded for its name. */
+  /** Admin moderation list, newest first, with `product` loaded for its name. */
   findPage(
     filter: ReviewListFilter,
   ): Promise<{ items: Review[]; total: number }>;
@@ -43,18 +43,18 @@ export interface IReviewRepository {
   delete(id: string, manager?: EntityManager): Promise<void>;
   /**
    * `SELECT ... FOR UPDATE` on the product row. Called first in every review write
-   * transaction so concurrent writes for one product serialize before recomputing (AC27).
+   * transaction so concurrent writes for one product serialize before recomputing.
    */
   lockProduct(productId: string, manager: EntityManager): Promise<void>;
   /**
    * Rewrites `ps_products.avg_rating`/`review_count` from the product's PUBLISHED reviews
-   * (AC8). Called inside the same transaction as every review write.
+   *. Called inside the same transaction as every review write.
    */
   recomputeProductRating(
     productId: string,
     manager?: EntityManager,
   ): Promise<void>;
-  /** AVG/COUNT + per-star counts over the product's PUBLISHED reviews (AC4). */
+  /** AVG/COUNT + per-star counts over the product's PUBLISHED reviews. */
   summary(productId: string): Promise<ReviewSummary>;
 }
 

@@ -7,11 +7,12 @@ handlers in `app/main.py`.
 import math
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, SerializerFunctionWrapHandler, model_serializer
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
+
+from app.core.i18n import translate
 
 T = TypeVar("T")
 
-DEFAULT_SUCCESS_MESSAGE = "Thành công"
 DEFAULT_PAGE_LIMIT = 20
 MAX_PAGE_LIMIT = 100
 
@@ -29,7 +30,7 @@ class ApiResponse(BaseModel, Generic[T]):
     """Success envelope. `meta` is omitted from the JSON when it's `None`."""
 
     success: bool = True
-    message: str = DEFAULT_SUCCESS_MESSAGE
+    message: str = Field(default_factory=lambda: translate("success"))
     data: T
     meta: PageMeta | None = None
 
@@ -57,15 +58,12 @@ class ApiError(BaseModel):
     error: ApiErrorDetail
 
 
-def ok(data: T, message: str = DEFAULT_SUCCESS_MESSAGE) -> ApiResponse[T]:
-    return ApiResponse(message=message, data=data)
+def ok(data: T) -> ApiResponse[T]:
+    return ApiResponse(data=data)
 
 
-def paginated(
-    items: list[T], total: int, page: int, limit: int, message: str = DEFAULT_SUCCESS_MESSAGE
-) -> ApiResponse[list[T]]:
+def paginated(items: list[T], total: int, page: int, limit: int) -> ApiResponse[list[T]]:
     return ApiResponse(
-        message=message,
         data=items,
         meta=PageMeta(
             page=page,

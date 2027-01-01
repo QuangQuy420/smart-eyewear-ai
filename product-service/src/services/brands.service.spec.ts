@@ -19,7 +19,7 @@ describe('BrandsService', () => {
     service = new BrandsService(brandRepository);
   });
 
-  it('returns one page of brands with meta (AC3)', async () => {
+  it('returns one page of brands with meta', async () => {
     brandRepository.findPage.mockResolvedValue({
       items: [
         {

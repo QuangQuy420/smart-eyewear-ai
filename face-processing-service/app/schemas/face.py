@@ -1,6 +1,6 @@
 """Pydantic request/response DTOs for `POST /analyze`.
 
-NOTE: `AnalyzeResponse` is a contract other teammates (api-gateway, web) will build
+NOTE: `AnalyzeResponse` is a contract other services (api-gateway, web) build
 against — keep field names/shape stable; flag before changing.
 """
 import uuid
@@ -40,7 +40,7 @@ class FaceQuality(BaseModel):
 class AnalyzeResponse(BaseModel):
     """Response body for a successful `POST /analyze` (also each `GET /analyses` item).
 
-    The last 4 fields were added in plan 08 — they are null for history rows created
+    The last 4 fields came with the ML classifier — they are null for history rows created
     before it, and `quality` is only set by `POST /analyze` (not persisted).
     """
 
@@ -66,21 +66,3 @@ class LatestAnalysisResponse(BaseModel):
     method: Literal["ml", "rule"] | None = None
     modelVersion: str | None = None
     createdAt: datetime
-
-
-class ErrorResponse(BaseModel):
-    """Generic error body shape for all domain error responses below."""
-
-    detail: str
-
-
-class NoFaceDetectedError(ErrorResponse):
-    detail: str = "Không phát hiện khuôn mặt nào trong ảnh đã tải lên."
-
-
-class MultipleFacesDetectedError(ErrorResponse):
-    detail: str = "Phát hiện nhiều khuôn mặt — vui lòng tải lên ảnh chỉ có đúng 1 khuôn mặt."
-
-
-class InvalidImageError(ErrorResponse):
-    detail: str = "Ảnh không hợp lệ: định dạng không được hỗ trợ hoặc tệp quá lớn."

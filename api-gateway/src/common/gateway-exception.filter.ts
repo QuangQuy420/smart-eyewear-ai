@@ -6,7 +6,13 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
+import { Language, parseLanguage } from './i18n/language';
+import {
+  frameworkErrorText,
+  LocalizedText,
+  translate,
+} from './i18n/translate';
 
 interface ApiErrorResponse {
   success: false;
@@ -26,22 +32,27 @@ const ERROR_CODE_BY_STATUS: Partial<Record<number, string>> = {
   [HttpStatus.GATEWAY_TIMEOUT]: 'GATEWAY_TIMEOUT',
 };
 
-const INTERNAL_ERROR_MESSAGE = 'Đã xảy ra lỗi hệ thống';
-
 /**
  * Error side of the shared envelope `{ success:false, message, error:{code, details} }`.
  * Upstream services already send this envelope, and the proxies rethrow it
  * as the `HttpException` response — that body is passed through unchanged.
  * Only errors the gateway creates itself (JWT 401, permission 403, 503/504
  * downstream failures, unknown route 404, `ValidationPipe` 400) get an
- * envelope built here. Success bodies are never wrapped (backends do it).
+ * envelope built here, in the language of the request. Success bodies are
+ * never wrapped (backends do it).
  */
 @Catch()
 export class GatewayExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GatewayExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    // Read from the header, not the request context: errors raised before the
+    // middleware runs (an unreadable body) have no context.
+    const language = parseLanguage(
+      http.getRequest<Request>().headers['accept-language'],
+    );
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
@@ -54,18 +65,29 @@ export class GatewayExceptionFilter implements ExceptionFilter {
       );
     }
 
-    response.status(status).json(this.toBody(exception, status));
+    response.status(status).json(this.toBody(exception, status, language));
   }
 
-  private toBody(exception: unknown, status: number): unknown {
+  private toBody(
+    exception: unknown,
+    status: number,
+    language: Language,
+  ): unknown {
     const code = this.codeFor(status);
     if (!(exception instanceof HttpException)) {
-      return this.envelope(INTERNAL_ERROR_MESSAGE, code, null);
+      return this.envelope(
+        translate(language, 'error.internal'),
+        code,
+        null,
+      );
     }
 
     const body = exception.getResponse();
     if (this.isErrorEnvelope(body)) {
       return body;
+    }
+    if (body instanceof LocalizedText) {
+      return this.envelope(body.in(language), code, null);
     }
 
     const message =
@@ -80,7 +102,11 @@ export class GatewayExceptionFilter implements ExceptionFilter {
     }
 
     return this.envelope(
-      typeof message === 'string' ? message : exception.message,
+      frameworkErrorText(
+        language,
+        status,
+        typeof message === 'string' ? message : exception.message,
+      ),
       code,
       null,
     );

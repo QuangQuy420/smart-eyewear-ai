@@ -26,9 +26,9 @@ const RECONNECT_DELAY_MS = 3000;
 const MAX_PENDING_EVENTS = 1000;
 
 /**
- * Wraps `amqplib` against RabbitMQ to publish product lifecycle events (T8). Publish
+ * Wraps `amqplib` against RabbitMQ to publish product lifecycle events. Publish
  * failures are caught and logged, never thrown — a broker outage must never break the
- * admin's update/delete request (NFR4). Reconnects automatically (in the background, never
+ * admin's update/delete request. Reconnects automatically (in the background, never
  * blocking a request) if the connection drops after startup.
  *
  * Messages are persistent JSON. An event that cannot be handed to a channel (no channel, or

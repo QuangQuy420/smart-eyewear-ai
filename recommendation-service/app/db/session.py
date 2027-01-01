@@ -2,7 +2,7 @@
 
 Only this module constructs the engine/sessionmaker — routers/services get an
 `AsyncSession` via the `get_db_session` FastAPI dependency, never by importing the
-engine directly (Dependency Inversion, per coder.md §3).
+engine directly (Dependency Inversion).
 """
 from collections.abc import AsyncGenerator
 from functools import lru_cache

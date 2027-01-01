@@ -62,7 +62,7 @@ describe('TypeOrmInventoryRepository', () => {
     );
   }
 
-  it('setAvailable keeps held reservations on top: quantity = available + reserved (AC19)', async () => {
+  it('setAvailable keeps held reservations on top: quantity = available + reserved', async () => {
     const { manager, saved } = makeManager({
       'variant-1': makeVariant({ quantity: 10, reservedQuantity: 3 }),
     });
@@ -74,7 +74,7 @@ describe('TypeOrmInventoryRepository', () => {
     ]);
   });
 
-  it('restock adds the sold quantity back to on-hand stock (AC32)', async () => {
+  it('restock adds the sold quantity back to on-hand stock', async () => {
     const { manager, saved } = makeManager({
       'variant-1': makeVariant({ quantity: 10, reservedQuantity: 0 }),
     });
@@ -89,7 +89,7 @@ describe('TypeOrmInventoryRepository', () => {
     ]);
   });
 
-  it('reserve sums repeated variantIds instead of losing one increment (AC29)', async () => {
+  it('reserve sums repeated variantIds instead of losing one increment', async () => {
     const { manager, saved } = makeManager({
       'variant-1': makeVariant({ quantity: 10, reservedQuantity: 0 }),
     });

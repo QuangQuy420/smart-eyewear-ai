@@ -5,17 +5,17 @@ Success bodies use the shared envelope (`app/schemas/common.py`); `GET /health` 
 
 Validates content-type/size at the boundary (HTTP-level constraints on the raw upload,
 not domain logic), then delegates the actual analyze/store/persist orchestration to
-`FaceAnalysisService` via `Depends` — per coder.md §3, routers must not call
-repositories (S3/DB) directly.
+`FaceAnalysisService` via `Depends` — routers do not call repositories (S3/DB) directly.
 
 `X-User-Id` is trusted as-is: `api-gateway` has already verified the caller's JWT and
-forwards this header — this service does not re-verify the JWT itself (Q4).
+forwards this header — this service does not re-verify the JWT itself.
 """
 import uuid
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, UploadFile, status
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import translate
 from app.schemas.common import (
     DEFAULT_PAGE_LIMIT,
     MAX_PAGE_LIMIT,
@@ -29,37 +29,29 @@ from app.services.face_analysis_service import (
     HistoryItemNotFoundError,
     get_face_analysis_service,
 )
-from app.services.face_shape_service import (
-    FacePoseError,
-    FaceTooSmallError,
-    InvalidImageError,
-    MultipleFacesDetectedError,
-    NoFaceDetectedError,
-    check_image_pixels,
-)
+from app.services.face_shape_service import FaceAnalysisError, check_image_pixels
 
 router = APIRouter()
 
 _ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
-_MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB (NFR2)
-_TOO_LARGE_MESSAGE = "Ảnh quá lớn — dung lượng tối đa cho phép là 10MB."
+_MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 def _require_user_id(x_user_id: str | None) -> uuid.UUID:
     """Parse the `X-User-Id` header, raising 400 (not FastAPI's default 422) if it's
     missing or not a valid UUID — gateway guarantees it's present, but the router still
-    validates defensively (Q4: this service trusts, but does not skip presence checks)."""
+    validates defensively (this service trusts the value, but does not skip the presence check)."""
     if not x_user_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Thiếu header bắt buộc 'X-User-Id'.",
+            detail=translate("header.user_id_missing"),
         )
     try:
         return uuid.UUID(x_user_id)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Header 'X-User-Id' phải là UUID hợp lệ.",
+            detail=translate("header.user_id_invalid"),
         ) from exc
 
 
@@ -85,44 +77,31 @@ async def analyze(
     if file.content_type not in _ALLOWED_CONTENT_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Định dạng tệp '{file.content_type}' không được hỗ trợ — "
-                "chỉ chấp nhận image/jpeg, image/png, hoặc image/webp."
-            ),
+            detail=translate("upload.unsupported_type", {"content_type": file.content_type}),
         )
 
     # FastAPI has already buffered the body; checking `file.size` first only saves one
     # in-memory copy (the real early cut-off is the gateway body limit).
     if file.size is not None and file.size > _MAX_UPLOAD_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=_TOO_LARGE_MESSAGE
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("upload.too_large")
         )
     data = await file.read()
     if len(data) > _MAX_UPLOAD_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=_TOO_LARGE_MESSAGE
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("upload.too_large")
         )
 
     try:
         # Header-only width x height check, before the full decode in `analyze_face`.
         check_image_pixels(data, settings.FACE_MAX_PIXELS)
-    except InvalidImageError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-
-    try:
         result = await service.analyze_and_store(
             user_id=user_id, data=data, filename=file.filename, content_type=file.content_type
         )
-    except NoFaceDetectedError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    except MultipleFacesDetectedError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    except InvalidImageError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    except FacePoseError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    except FaceTooSmallError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except FaceAnalysisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=exc.localized()
+        ) from exc
     return ok(result)
 
 
@@ -156,5 +135,5 @@ async def delete_analysis(
     except HistoryItemNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy lịch sử phân tích.",
+            detail=exc.localized(),
         ) from exc

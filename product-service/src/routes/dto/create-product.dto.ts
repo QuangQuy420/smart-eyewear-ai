@@ -18,13 +18,14 @@ import { GenderTarget } from '../../db/enums/gender-target.enum';
 import { ProductStatus } from '../../db/enums/product-status.enum';
 import { FaceShape } from '../../db/enums/face-shape.enum';
 import { MaterialType } from '../../db/enums/material-type.enum';
+import { validationText } from '../../common/i18n/localized-validation.pipe';
 
 /** Upper bound of `ps_products.base_price` / `ps_product_variants.extra_price` (numeric(10,2)). */
 export const MAX_PRICE = 99_999_999.99;
 
 export class CreateProductDto {
   @IsString()
-  @IsNotEmpty({ message: 'Tên sản phẩm không được để trống' })
+  @IsNotEmpty({ message: validationText('product.nameEmpty') })
   @MaxLength(255)
   name: string;
 
@@ -46,42 +47,48 @@ export class CreateProductDto {
   material?: string | null;
 
   @IsOptional()
-  @IsEnum(MaterialType, { message: 'Loại chất liệu không hợp lệ' })
+  @IsEnum(MaterialType, { message: validationText('product.materialType') })
   materialType?: MaterialType | null;
 
-  /** Frame measurements in mm — integer ranges per the catalog-enrichment plan. */
+  /** Frame measurements in mm — whole numbers. */
   @IsOptional()
-  @IsInt({ message: 'Chiều rộng tròng phải là số nguyên (mm)' })
-  @Min(40, { message: 'Chiều rộng tròng phải từ 40 đến 65 mm' })
-  @Max(65, { message: 'Chiều rộng tròng phải từ 40 đến 65 mm' })
+  @IsInt({ message: validationText('product.lensWidthInteger') })
+  @Min(40, { message: validationText('product.lensWidthRange') })
+  @Max(65, { message: validationText('product.lensWidthRange') })
   lensWidthMm?: number | null;
 
   @IsOptional()
-  @IsInt({ message: 'Chiều rộng cầu mũi phải là số nguyên (mm)' })
-  @Min(12, { message: 'Chiều rộng cầu mũi phải từ 12 đến 26 mm' })
-  @Max(26, { message: 'Chiều rộng cầu mũi phải từ 12 đến 26 mm' })
+  @IsInt({ message: validationText('product.bridgeWidthInteger') })
+  @Min(12, { message: validationText('product.bridgeWidthRange') })
+  @Max(26, { message: validationText('product.bridgeWidthRange') })
   bridgeWidthMm?: number | null;
 
   @IsOptional()
-  @IsInt({ message: 'Chiều dài càng kính phải là số nguyên (mm)' })
-  @Min(120, { message: 'Chiều dài càng kính phải từ 120 đến 160 mm' })
-  @Max(160, { message: 'Chiều dài càng kính phải từ 120 đến 160 mm' })
+  @IsInt({ message: validationText('product.templeLengthInteger') })
+  @Min(120, { message: validationText('product.templeLengthRange') })
+  @Max(160, { message: validationText('product.templeLengthRange') })
   templeLengthMm?: number | null;
 
   @IsOptional()
-  @IsInt({ message: 'Tổng chiều ngang gọng phải là số nguyên (mm)' })
-  @Min(110, { message: 'Tổng chiều ngang gọng phải từ 110 đến 160 mm' })
-  @Max(160, { message: 'Tổng chiều ngang gọng phải từ 110 đến 160 mm' })
+  @IsInt({ message: validationText('product.frameWidthInteger') })
+  @Min(110, { message: validationText('product.frameWidthRange') })
+  @Max(160, { message: validationText('product.frameWidthRange') })
   frameWidthMm?: number | null;
 
   @IsNumber()
   @IsPositive()
-  @Max(MAX_PRICE, { message: 'Giá gốc không được vượt quá 99.999.999,99' })
+  @Max(MAX_PRICE, { message: validationText('product.basePriceMax') })
   basePrice: number;
 
+  /** English text; also shown to Vietnamese readers when `descriptionVi` is empty. */
   @IsOptional()
   @IsString()
   description?: string | null;
+
+  /** Vietnamese text. */
+  @IsOptional()
+  @IsString()
+  descriptionVi?: string | null;
 
   @IsOptional()
   @IsString()

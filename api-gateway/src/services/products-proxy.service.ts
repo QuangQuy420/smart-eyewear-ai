@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import * as FormData from 'form-data';
 import { firstValueFrom } from 'rxjs';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 
 /**
@@ -311,14 +312,14 @@ export class ProductsProxyService {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       this.logger.error(`product-service timed out on ${path}: ${error.message}`);
       return new HttpException(
-        'product-service không phản hồi kịp thời',
+        localized('upstream.timeout', { service: 'product-service' }),
         HttpStatus.GATEWAY_TIMEOUT,
       );
     }
 
     this.logger.error(`product-service unreachable on ${path}: ${error.message}`);
     return new HttpException(
-      'Không thể kết nối tới product-service',
+      localized('upstream.unavailable', { service: 'product-service' }),
       HttpStatus.SERVICE_UNAVAILABLE,
     );
   }

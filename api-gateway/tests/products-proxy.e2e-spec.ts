@@ -47,7 +47,7 @@ describe('Products/categories proxy (e2e)', () => {
   it('GET /api/products forwards query params to product-service and returns its body', async () => {
     const body = {
       success: true,
-      message: 'Thành công',
+      message: 'Success',
       data: [{ id: '1', name: 'Aviator' }],
       meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
     };
@@ -67,7 +67,7 @@ describe('Products/categories proxy (e2e)', () => {
   it('GET /api/products/:id passes through a downstream 404 envelope unchanged', async () => {
     const envelope = {
       success: false,
-      message: 'Không tìm thấy sản phẩm',
+      message: 'Product not found',
       error: { code: 'NOT_FOUND', details: null },
     };
     const axiosError = {
@@ -97,15 +97,37 @@ describe('Products/categories proxy (e2e)', () => {
 
     expect(res.body).toEqual({
       success: false,
-      message: 'Không thể kết nối tới product-service',
+      message: 'Cannot connect to product-service',
       error: { code: 'SERVICE_UNAVAILABLE', details: null },
     });
+  });
+
+  it('answers its own errors in Vietnamese for Accept-Language: vi', async () => {
+    httpService.get.mockReturnValue(
+      throwError(() => ({ isAxiosError: true, message: 'down', code: 'ECONNREFUSED' })),
+    );
+    const server = app.getHttpServer();
+
+    const unreachable = await request(server)
+      .get('/api/products')
+      .set('Accept-Language', 'vi-VN,vi;q=0.9')
+      .expect(503);
+    const unreadable = await request(server)
+      .post('/api/auth/login')
+      .set('Accept-Language', 'vi')
+      .set('Content-Type', 'application/json')
+      .send('{not json')
+      .expect(400);
+
+    expect(unreachable.body.message).toBe('Không thể kết nối tới product-service');
+    expect(unreachable.headers.vary).toContain('Accept-Language');
+    expect(unreadable.body.message).toBe('Yêu cầu không hợp lệ');
   });
 
   it('GET /api/categories forwards to product-service and returns its body', async () => {
     const body = {
       success: true,
-      message: 'Thành công',
+      message: 'Success',
       data: [{ id: '1', name: 'Sunglasses' }],
       meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
     };

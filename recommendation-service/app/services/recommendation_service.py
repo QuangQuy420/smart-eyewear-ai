@@ -31,6 +31,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import LocalizedError
 from app.core.model_registry import PreferenceModel, get_preference_model
 from app.core.ttl_cache import TtlCache
 from app.db.models import BehaviorEventType
@@ -84,7 +85,7 @@ _product_stats_cache: TtlCache[F.ProductStats] = TtlCache()
 _product_stats_lock = asyncio.Lock()
 
 
-class BehaviorStoreUnavailableError(Exception):
+class BehaviorStoreUnavailableError(LocalizedError):
     """`recommendation_db` (interactions) cannot be read."""
 
 
@@ -161,9 +162,7 @@ class RecommendationService:
             # second one deadlocked the pool under load. `events` are already plain values.
             await self._interactions.release()
         except _DB_ERRORS as exc:
-            raise BehaviorStoreUnavailableError(
-                "Không thể đọc dữ liệu hành vi, vui lòng thử lại sau."
-            ) from exc
+            raise BehaviorStoreUnavailableError("behavior_store.unavailable") from exc
 
         if face_analysis_id is not None:
             analysis = await self._face_analyses.get_by_id(face_analysis_id, user_id)
@@ -321,7 +320,7 @@ def _matches_filters(request: RecommendRequest, dto: CatalogProductDto) -> bool:
 def _face_input(analysis: FaceAnalysisSummary | None) -> FaceInput | None:
     if analysis is None:
         return None
-    # Analyses created before plan 08 have no probabilities → one-hot of the label.
+    # Analyses created before the ML classifier have no probabilities → one-hot of the label.
     probabilities: Mapping = analysis.probabilities or one_hot(analysis.faceShape)
     return FaceInput(probabilities, analysis.faceShape)
 
@@ -332,7 +331,7 @@ def _to_dto(dto: CatalogProductDto, item: ScoredProduct) -> RecommendedProductDt
         preferenceScore=item.preference,
         faceFitScore=item.face_fit,
         finalScore=item.final,
-        reasons=list(item.reasons),
+        reasons=[reason.text() for reason in item.reasons],
     )
 
 

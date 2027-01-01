@@ -15,7 +15,7 @@ function queryOf(metatype: ArgumentMetadata['metatype']): ArgumentMetadata {
 }
 
 describe('includeAllStatuses query flag', () => {
-  it('reads "false" as false and "true" as true on the product list query (AC21)', async () => {
+  it('reads "false" as false and "true" as true on the product list query', async () => {
     const off = (await pipe.transform(
       { includeAllStatuses: 'false' },
       queryOf(ListProductsQueryDto),
@@ -29,7 +29,7 @@ describe('includeAllStatuses query flag', () => {
     expect(on.includeAllStatuses).toBe(true);
   });
 
-  it('reads "false" as false on the product detail query (AC21)', async () => {
+  it('reads "false" as false on the product detail query', async () => {
     const result = (await pipe.transform(
       { includeAllStatuses: 'false' },
       queryOf(IncludeAllStatusesQueryDto),

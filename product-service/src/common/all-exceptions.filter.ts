@@ -6,8 +6,10 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { ApiErrorResponse } from './api-response';
+import { Language, parseLanguage } from './i18n/language';
+import { frameworkErrorText, LocalizedText, translate } from './i18n/translate';
 
 const ERROR_CODE_BY_STATUS: Partial<Record<number, string>> = {
   [HttpStatus.BAD_REQUEST]: 'BAD_REQUEST',
@@ -21,10 +23,9 @@ const ERROR_CODE_BY_STATUS: Partial<Record<number, string>> = {
   [HttpStatus.GATEWAY_TIMEOUT]: 'GATEWAY_TIMEOUT',
 };
 
-const INTERNAL_ERROR_MESSAGE = 'Đã xảy ra lỗi hệ thống';
-
 /**
- * Turns every thrown error into `{ success:false, message, error:{code, details} }`.
+ * Turns every thrown error into `{ success:false, message, error:{code, details} }`, in the
+ * language of the request.
  * `ValidationPipe` failures (array `message`) become `VALIDATION_FAILED`; non-HTTP
  * errors become a 500 `INTERNAL_ERROR` without leaking internals.
  */
@@ -33,7 +34,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    // Read from the header, not the request context: errors raised before the middleware
+    // runs (an unreadable body) have no context.
+    const language = parseLanguage(
+      http.getRequest<Request>().headers['accept-language'],
+    );
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
@@ -46,20 +53,32 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     }
 
-    response.status(status).json(this.toBody(exception, status));
+    response.status(status).json(this.toBody(exception, status, language));
   }
 
-  private toBody(exception: unknown, status: number): ApiErrorResponse {
+  private toBody(
+    exception: unknown,
+    status: number,
+    language: Language,
+  ): ApiErrorResponse {
     const code = this.codeFor(status);
     if (!(exception instanceof HttpException)) {
       return {
         success: false,
-        message: INTERNAL_ERROR_MESSAGE,
+        message: translate(language, 'error.internal'),
         error: { code, details: null },
       };
     }
 
     const body = exception.getResponse();
+    if (body instanceof LocalizedText) {
+      return {
+        success: false,
+        message: body.in(language),
+        error: { code, details: null },
+      };
+    }
+
     const message =
       typeof body === 'string' ? body : (body as { message?: unknown }).message;
 
@@ -73,7 +92,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     return {
       success: false,
-      message: typeof message === 'string' ? message : exception.message,
+      message: frameworkErrorText(
+        language,
+        status,
+        typeof message === 'string' ? message : exception.message,
+      ),
       error: { code, details: null },
     };
   }

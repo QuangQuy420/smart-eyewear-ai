@@ -3,7 +3,7 @@
 The photo stays in memory for the request and is never stored. Depends on repository
 *interfaces* (constructor-injected), not concrete implementations — the `Depends` provider below
 wires the concrete `S3ImageStorageRepository`/`SqlAlchemyFaceAnalysisRepository` in (the image
-storage is kept wired but no longer used here). Per coder.md §3, repositories are the ONLY layer
+storage is kept wired but no longer used here). Repositories are the only layer
 touching S3/DB; this service coordinates them so the router only ever calls one service entry point.
 """
 import logging
@@ -14,8 +14,8 @@ from fastapi import Depends
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import LocalizedError
 from app.db.models import FaceAnalysis
-
 from app.repositories.face_analysis_repository import (
     IFaceAnalysisRepository,
     get_face_analysis_repository,
@@ -31,7 +31,7 @@ from app.services.face_shape_service import analyze_face
 logger = logging.getLogger(__name__)
 
 
-class HistoryItemNotFoundError(Exception):
+class HistoryItemNotFoundError(LocalizedError):
     """Raised when a history item doesn't exist, or exists but isn't owned by the
     caller — both cases use this same error so the router can't leak which is true."""
 
@@ -161,7 +161,7 @@ class FaceAnalysisService:
         """
         row = await self._face_analysis_repo.get_by_id(analysis_id)
         if row is None or row.user_id != user_id:
-            raise HistoryItemNotFoundError("Không tìm thấy lịch sử phân tích.")
+            raise HistoryItemNotFoundError("analysis.history_not_found")
 
         await self._face_analysis_repo.delete(analysis_id, user_id)
 

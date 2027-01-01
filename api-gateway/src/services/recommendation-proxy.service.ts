@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 
 /** Timeout of the chat call (an LLM reply is slower than the shared timeout). */
@@ -107,14 +108,14 @@ export class RecommendationProxyService {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       this.logger.error(`recommendation-service timed out on ${path}: ${error.message}`);
       return new HttpException(
-        'recommendation-service không phản hồi kịp thời',
+        localized('upstream.timeout', { service: 'recommendation-service' }),
         HttpStatus.GATEWAY_TIMEOUT,
       );
     }
 
     this.logger.error(`recommendation-service unreachable on ${path}: ${error.message}`);
     return new HttpException(
-      'Không thể kết nối tới recommendation-service',
+      localized('upstream.unavailable', { service: 'recommendation-service' }),
       HttpStatus.SERVICE_UNAVAILABLE,
     );
   }

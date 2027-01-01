@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { AuthenticatedUser } from '../auth/jwt.guard';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 
 type Headers = Record<string, string>;
@@ -220,14 +221,14 @@ export class EngagementProxyService {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       this.logger.error(`product-service timed out on ${path}: ${error.message}`);
       return new HttpException(
-        'product-service không phản hồi kịp thời',
+        localized('upstream.timeout', { service: 'product-service' }),
         HttpStatus.GATEWAY_TIMEOUT,
       );
     }
 
     this.logger.error(`product-service unreachable on ${path}: ${error.message}`);
     return new HttpException(
-      'Không thể kết nối tới product-service',
+      localized('upstream.unavailable', { service: 'product-service' }),
       HttpStatus.SERVICE_UNAVAILABLE,
     );
   }

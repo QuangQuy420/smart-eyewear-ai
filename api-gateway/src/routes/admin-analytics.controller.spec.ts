@@ -29,7 +29,7 @@ describe('Admin analytics controllers', () => {
   ];
 
   it.each(handlers)(
-    '%s is protected by JwtGuard + PermissionsGuard with order:manage (AC8, AC21)',
+    '%s is protected by JwtGuard + PermissionsGuard with order:manage',
     (_name, handler) => {
       expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual([
         JwtGuard,
@@ -40,7 +40,7 @@ describe('Admin analytics controllers', () => {
   );
 
   it.each(['getFaceShapeModelFile', 'getPreferenceModelFile'] as const)(
-    'AdminAiController.%s validates :version and :name, rejecting `..` with 400 (AC22)',
+    'AdminAiController.%s validates :version and :name, rejecting `..` with 400',
     (method) => {
       const args = Reflect.getMetadata(ROUTE_ARGS_METADATA, AdminAiController, method) as Record<
         string,
@@ -53,7 +53,7 @@ describe('Admin analytics controllers', () => {
 
       for (const pipe of [ModelVersionPipe, ModelReportFilePipe]) {
         expect(() => pipe.transform('..')).toThrow(BadRequestException);
-        expect(() => pipe.transform('../secret.png')).toThrow('Tham số đường dẫn không hợp lệ');
+        expect(() => pipe.transform('../secret.png')).toThrow('The path parameter is not valid');
       }
       expect(ModelVersionPipe.transform('v2-full-real-20261005-svm')).toBe(
         'v2-full-real-20261005-svm',

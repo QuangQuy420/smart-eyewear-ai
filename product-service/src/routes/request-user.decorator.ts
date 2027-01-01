@@ -5,8 +5,10 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { isUUID } from 'class-validator';
+import { localized } from '../common/i18n/translate';
 
-const DEFAULT_USER_NAME = 'Người dùng';
+/** Stored with the review, so it cannot depend on the language of the request. */
+const DEFAULT_USER_NAME = 'User';
 const MAX_USER_NAME_LENGTH = 100;
 
 /**
@@ -20,7 +22,7 @@ export const CurrentUserId = createParamDecorator(
       .getRequest<Request>()
       .header('x-user-id');
     if (!userId || !isUUID(userId)) {
-      throw new UnauthorizedException('Bạn cần đăng nhập');
+      throw new UnauthorizedException(localized('auth.required'));
     }
     return userId;
   },

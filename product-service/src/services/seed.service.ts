@@ -53,6 +53,7 @@ interface SeedProductInput {
   name: string;
   slug: string;
   description?: string | null;
+  description_vi?: string | null;
   brand: string;
   category: string;
   frame_shape: string;
@@ -92,7 +93,7 @@ const MIN_PRODUCTS = 10;
 /**
  * Loads `infra/seed/products.json` (brands/categories/products, each product nesting
  * its own variants[]/images[]) into `product_db`. Brands/categories/products/variants/
- * images are seeded (Q10), including face-shape tags and stock on each product/variant.
+ * images are seeded, including face-shape tags and stock on each product/variant.
  *
  * Idempotent by natural key so re-running (e.g. on every `docker compose up`) doesn't
  * duplicate rows: brand by `name`, category by `slug`, product by `sku`, variant by
@@ -288,6 +289,7 @@ export class SeedService {
       name: productInput.name,
       slug: productInput.slug,
       description: productInput.description ?? null,
+      descriptionVi: productInput.description_vi ?? null,
       faceShapes,
       frameShape,
       genderTarget,
@@ -304,7 +306,7 @@ export class SeedService {
     // Not a DB transaction (repositories don't expose one — see report on this
     // tradeoff), but a manual rollback: if any variant/image fails, delete the
     // just-created product rather than leaving a dangling row with partial/no
-    // variants or images (AC3 requires every seeded product to have both). Local
+    // variants or images (every seeded product must have both). Local
     // counters only get merged into `summary` once the whole product succeeds, so a
     // rolled-back product's rows aren't double-counted as "created".
     let variantsCreated = 0;

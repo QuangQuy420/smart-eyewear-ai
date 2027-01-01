@@ -41,9 +41,9 @@ describe('AdminAnalyticsProxyService', () => {
     };
   }
 
-  const envelope = { success: true, message: 'Thành công', data: { ok: true } };
+  const envelope = { success: true, message: 'Success', data: { ok: true } };
 
-  it('sends X-Internal-Key to face-processing GET /admin/model-info and returns the body unchanged (AC9)', async () => {
+  it('sends X-Internal-Key to face-processing GET /admin/model-info and returns the body unchanged', async () => {
     httpService.get.mockReturnValue(of(axiosResponse(envelope)));
 
     const result = await service.getFaceShapeModelInfo();
@@ -55,7 +55,7 @@ describe('AdminAnalyticsProxyService', () => {
     expect(result).toEqual(envelope);
   });
 
-  it('sends X-Internal-Key to recommendation GET /admin/model-info (AC9)', async () => {
+  it('sends X-Internal-Key to recommendation GET /admin/model-info', async () => {
     httpService.get.mockReturnValue(of(axiosResponse(envelope)));
 
     await service.getPreferenceModelInfo();
@@ -72,7 +72,7 @@ describe('AdminAnalyticsProxyService', () => {
     ['getTopProducts', RECOMMENDATION_SERVICE_URL, '/admin/analytics/top-products'],
     ['getFaceShapeDistribution', FACE_PROCESSING_SERVICE_URL, '/admin/analytics/face-shapes'],
   ] as const)(
-    '%s forwards the query params + X-Internal-Key to %s%s (AC9)',
+    '%s forwards the query params + X-Internal-Key to %s%s',
     async (method, baseUrl, path) => {
       httpService.get.mockReturnValue(of(axiosResponse(envelope)));
       const params = { from: '2026-09-01', to: '2026-09-30', source: 'all' };
@@ -87,10 +87,10 @@ describe('AdminAnalyticsProxyService', () => {
     },
   );
 
-  it('passes through an upstream 400 (bad date range) with the same status and body (AC11)', async () => {
+  it('passes through an upstream 400 (bad date range) with the same status and body', async () => {
     const errorEnvelope = {
       success: false,
-      message: 'Khoảng thời gian tối đa là 90 ngày',
+      message: 'The date range can be at most 90 days',
       error: { code: 'BAD_REQUEST', details: null },
     };
     const axiosError = {
@@ -112,7 +112,7 @@ describe('AdminAnalyticsProxyService', () => {
     ['listFaceShapeModels', FACE_PROCESSING_SERVICE_URL],
     ['listPreferenceModels', RECOMMENDATION_SERVICE_URL],
   ] as const)(
-    '%s sends X-Internal-Key to %s GET /admin/models and returns the body unchanged (AC21)',
+    '%s sends X-Internal-Key to %s GET /admin/models and returns the body unchanged',
     async (method, baseUrl) => {
       httpService.get.mockReturnValue(of(axiosResponse(envelope)));
 
@@ -130,7 +130,7 @@ describe('AdminAnalyticsProxyService', () => {
     ['activateFaceShapeModel', FACE_PROCESSING_SERVICE_URL],
     ['activatePreferenceModel', RECOMMENDATION_SERVICE_URL],
   ] as const)(
-    '%s PUTs the body to %s/admin/models/active with X-Internal-Key + X-User-Id (AC12, AC21)',
+    '%s PUTs the body to %s/admin/models/active with X-Internal-Key + X-User-Id',
     async (method, baseUrl) => {
       httpService.put.mockReturnValue(of(axiosResponse(envelope)));
       const body = { version: 'v2-full-real-20261005-svm' };
@@ -144,10 +144,10 @@ describe('AdminAnalyticsProxyService', () => {
     },
   );
 
-  it('passes through an upstream 400 on activate with the same status and body (AC12)', async () => {
+  it('passes through an upstream 400 on activate with the same status and body', async () => {
     const errorEnvelope = {
       success: false,
-      message: 'Phiên bản mô hình không hợp lệ',
+      message: 'The model version is not valid',
       error: { code: 'BAD_REQUEST', details: null },
     };
     const axiosError = {
@@ -165,7 +165,7 @@ describe('AdminAnalyticsProxyService', () => {
     });
   });
 
-  it('maps an upstream timeout to 504 with a Vietnamese message', async () => {
+  it('maps an upstream timeout to 504 with a clear message', async () => {
     const axiosError = {
       isAxiosError: true,
       code: 'ECONNABORTED',
@@ -175,7 +175,7 @@ describe('AdminAnalyticsProxyService', () => {
 
     await expect(service.getFaceShapeModelInfo()).rejects.toMatchObject({
       status: HttpStatus.GATEWAY_TIMEOUT,
-      response: 'face-processing-service không phản hồi kịp thời',
+      message: 'face-processing-service did not respond in time',
     });
   });
 });

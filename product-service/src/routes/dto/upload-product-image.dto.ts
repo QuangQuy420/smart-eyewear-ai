@@ -1,5 +1,6 @@
 import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { ImageKind } from '../../db/enums/image-kind.enum';
+import { validationText } from '../../common/i18n/localized-validation.pipe';
 
 export class UploadProductImageDto {
   @IsOptional()
@@ -7,6 +8,6 @@ export class UploadProductImageDto {
   variantId?: string;
 
   @IsOptional()
-  @IsEnum(ImageKind, { message: 'Loại ảnh không hợp lệ' })
+  @IsEnum(ImageKind, { message: validationText('image.kind') })
   kind?: ImageKind;
 }

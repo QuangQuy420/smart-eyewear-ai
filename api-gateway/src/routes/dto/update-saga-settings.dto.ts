@@ -2,8 +2,7 @@ import { IsInt, Max, Min } from 'class-validator';
 
 /**
  * Body for `PUT /api/admin/saga-settings`. Mirrors the bounds enforced by
- * order-service's `UpdateReconciliationSettingsRequest` (the source of
- * truth) — these decorators just reject obviously-bad input at the gateway
+ * order-service (the source of truth) — these decorators just reject obviously-bad input at the gateway
  * edge before it's forwarded downstream.
  */
 export class UpdateSagaSettingsDto {

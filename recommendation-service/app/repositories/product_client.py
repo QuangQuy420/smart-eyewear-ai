@@ -1,7 +1,7 @@
 """REST client to `product-service` — interface + `httpx`-backed implementation.
 
-Per coder.md §3, this is the ONLY layer that talks to product-service; handles
-timeouts/unreachability explicitly (raises a typed error) rather than letting a
+The only layer that talks to product-service; handles timeouts/unreachability
+explicitly (raises a typed error) rather than letting a
 downstream failure surface as an unhandled 500, mirroring how
 `face-processing-service`'s repositories isolate their own external-state access.
 """
@@ -15,6 +15,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import SERVICE_LANGUAGE_HEADERS, LocalizedError
 from app.core.request_id import request_id_headers
 from app.ml.features import MATERIAL_TYPES
 from app.repositories.catalog_cache import (
@@ -36,14 +37,14 @@ CATALOG_PAGE_SIZE = 100
 # Any Redis miss within this window reuses the last fetched catalog (lock waiters, a Redis
 # outage, or right after an invalidation) — adds <= 2 s staleness after a product event.
 # Without it, a Redis outage (every `get` misses, `set` is a no-op) would make every waiting
-# request run its own full fetch, one after another (AC8 allows 5 s).
+# request run its own full fetch, one after another.
 RECENT_CATALOG_FETCH_REUSE_SECONDS = 2.0
 # A failed catalog fetch is re-raised to callers for this long instead of each waiter
 # running its own timeout one after another while product-service is down.
 RECENT_CATALOG_FAILURE_REUSE_SECONDS = 2.0
 
 
-class ProductServiceError(Exception):
+class ProductServiceError(LocalizedError):
     """Base class for domain errors raised when talking to product-service."""
 
 
@@ -119,26 +120,24 @@ class HttpxProductServiceClient:
 
         try:
             async with httpx.AsyncClient(
-                base_url=self._base_url, timeout=self._timeout, headers=request_id_headers()
+                base_url=self._base_url,
+                timeout=self._timeout,
+                headers={**request_id_headers(), **SERVICE_LANGUAGE_HEADERS},
             ) as client:
                 response = await client.get("/products", params=params)
                 response.raise_for_status()
         except httpx.TimeoutException as exc:
-            raise ProductServiceTimeoutError(
-                "product-service không phản hồi kịp thời."
-            ) from exc
+            raise ProductServiceTimeoutError("product_service.timeout") from exc
         except httpx.HTTPStatusError as exc:
             # product-service responded but with an error status — treat as unavailable
             # for this service's purposes (there's no per-caller-input path that would
             # cause product-service to 4xx here; a well-formed faceShape/filters are
             # always valid query params).
             raise ProductServiceUnavailableError(
-                f"product-service trả về lỗi: {exc.response.status_code}."
+                "product_service.error_status", status=exc.response.status_code
             ) from exc
         except httpx.HTTPError as exc:
-            raise ProductServiceUnavailableError(
-                "Không thể kết nối tới product-service."
-            ) from exc
+            raise ProductServiceUnavailableError("product_service.unreachable") from exc
 
         # product-service wraps lists in the shared envelope `{success, message, data, meta}`.
         body = response.json()
@@ -160,7 +159,7 @@ class HttpxProductServiceClient:
                 if time.monotonic() - failed_at < RECENT_CATALOG_FAILURE_REUSE_SECONDS:
                     # A new instance each time — re-raising the stored one would chain
                     # tracebacks across requests.
-                    raise type(error)(*error.args)
+                    raise type(error)(error.message.key, **error.message.params)
             cached = await self._catalog_cache.get()
             if cached is not None:
                 return cached
@@ -183,7 +182,9 @@ class HttpxProductServiceClient:
         page, total_pages = 1, 1
         try:
             async with httpx.AsyncClient(
-                base_url=self._base_url, timeout=self._timeout, headers=request_id_headers()
+                base_url=self._base_url,
+                timeout=self._timeout,
+                headers={**request_id_headers(), **SERVICE_LANGUAGE_HEADERS},
             ) as client:
                 while page <= total_pages:
                     response = await client.get(
@@ -198,21 +199,17 @@ class HttpxProductServiceClient:
                     total_pages = int(body["meta"]["totalPages"])
                     page += 1
         except httpx.TimeoutException as exc:
-            raise ProductServiceTimeoutError(
-                "product-service không phản hồi kịp thời."
-            ) from exc
+            raise ProductServiceTimeoutError("product_service.timeout") from exc
         except httpx.HTTPStatusError as exc:
             raise ProductServiceUnavailableError(
-                f"product-service trả về lỗi: {exc.response.status_code}."
+                "product_service.error_status", status=exc.response.status_code
             ) from exc
         except httpx.HTTPError as exc:
-            raise ProductServiceUnavailableError(
-                "Không thể kết nối tới product-service."
-            ) from exc
+            raise ProductServiceUnavailableError("product_service.unreachable") from exc
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             # Malformed body: bad JSON, missing `data` / `meta`, bad `totalPages`, non-dict item.
             raise ProductServiceUnavailableError(
-                "product-service trả về dữ liệu không hợp lệ."
+                "product_service.invalid_response"
             ) from exc
 
         return list(products.values())

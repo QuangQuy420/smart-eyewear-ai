@@ -38,6 +38,7 @@ import { ProductVariant } from '../db/entities/product-variant.entity';
 import { ProductImage } from '../db/entities/product-image.entity';
 import { ProductStatus } from '../db/enums/product-status.enum';
 import { Paginated, paginated } from '../common/api-response';
+import { localized } from '../common/i18n/translate';
 
 /** Public reads see PUBLISHED products only unless the caller opts in (admin, via the gateway). */
 export interface ProductVisibilityOptions {
@@ -153,7 +154,7 @@ export class ProductsService {
     const product =
       await this.productRepository.findByIdWithBrandAndCategory(id);
     if (!product || !this.isVisible(product, includeAllStatuses)) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${id}`);
+      throw new NotFoundException(localized('product.notFound', { id }));
     }
 
     return this.toDetailResponseDto(product);
@@ -166,7 +167,7 @@ export class ProductsService {
     const product =
       await this.productRepository.findBySlugWithBrandAndCategory(slug);
     if (!product || !this.isVisible(product, includeAllStatuses)) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${slug}`);
+      throw new NotFoundException(localized('product.notFound', { id: slug }));
     }
 
     return this.toDetailResponseDto(product);
@@ -184,7 +185,7 @@ export class ProductsService {
       this.imageRepository.findByProductIds([product.id]),
     ]);
 
-    // stock (FR7) is only sourced here — order-service's single call point for pricing
+    // stock is only sourced here — order-service's single call point for pricing
     // (GET /products/:id) — not in findAll()/the catalog listing endpoint.
     const stockByVariantId =
       await this.inventoryRepository.findAvailableByVariantIds(
@@ -209,6 +210,7 @@ export class ProductsService {
         name: dto.name,
         slug,
         description: dto.description ?? null,
+        descriptionVi: dto.descriptionVi ?? null,
         faceFitNote: dto.faceFitNote ?? null,
         faceShapes: dto.faceShapes ?? [],
         frameShape: dto.frameShape,
@@ -228,9 +230,7 @@ export class ProductsService {
         error instanceof QueryFailedError &&
         (error.driverError as { code?: string }).code === '23505'
       ) {
-        throw new ConflictException(
-          'Sản phẩm trùng tên vừa được tạo cùng lúc, vui lòng thử lại.',
-        );
+        throw new ConflictException(localized('product.createdAtSameTime'));
       }
       throw error;
     }
@@ -243,7 +243,7 @@ export class ProductsService {
     const existing =
       await this.productRepository.findByIdWithBrandAndCategory(id);
     if (!existing) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${id}`);
+      throw new NotFoundException(localized('product.notFound', { id }));
     }
 
     if (dto.categoryId || dto.brandId) {
@@ -272,6 +272,8 @@ export class ProductsService {
       updateData.frameWidthMm = dto.frameWidthMm;
     if (dto.basePrice !== undefined) updateData.basePrice = dto.basePrice;
     if (dto.description !== undefined) updateData.description = dto.description;
+    if (dto.descriptionVi !== undefined)
+      updateData.descriptionVi = dto.descriptionVi;
     if (dto.faceFitNote !== undefined) updateData.faceFitNote = dto.faceFitNote;
     if (dto.faceShapes !== undefined) updateData.faceShapes = dto.faceShapes;
     if (dto.status !== undefined) updateData.status = dto.status;
@@ -292,7 +294,7 @@ export class ProductsService {
     const existing =
       await this.productRepository.findByIdWithBrandAndCategory(id);
     if (!existing) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${id}`);
+      throw new NotFoundException(localized('product.notFound', { id }));
     }
     await this.productRepository.softDelete(id);
 
@@ -302,7 +304,7 @@ export class ProductsService {
     });
   }
 
-  /** Throws `BadRequestException` (400) on an invalid/missing FK — AC8. */
+  /** Throws `BadRequestException` (400) on an invalid/missing FK. */
   private async assertCategoryAndBrandExist(
     categoryId: string,
     brandId: string,
@@ -312,10 +314,14 @@ export class ProductsService {
       this.brandRepository.findById(brandId),
     ]);
     if (!category) {
-      throw new BadRequestException(`categoryId ${categoryId} không tồn tại`);
+      throw new BadRequestException(
+        localized('product.categoryMissing', { id: categoryId }),
+      );
     }
     if (!brand) {
-      throw new BadRequestException(`brandId ${brandId} không tồn tại`);
+      throw new BadRequestException(
+        localized('product.brandMissing', { id: brandId }),
+      );
     }
   }
 
@@ -330,9 +336,7 @@ export class ProductsService {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
     if (base === '') {
-      throw new BadRequestException(
-        'Tên sản phẩm phải có ít nhất một chữ cái hoặc chữ số',
-      );
+      throw new BadRequestException(localized('product.nameWithoutLetter'));
     }
 
     let slug = base;
@@ -344,7 +348,7 @@ export class ProductsService {
     return slug;
   }
 
-  /** Short random unique code — SKU isn't exposed on the admin form (Q1). */
+  /** Short random unique code — SKU isn't exposed on the admin form. */
   private async generateUniqueSku(): Promise<string> {
     let sku: string;
     do {
@@ -371,6 +375,7 @@ export class ProductsService {
     dto.name = product.name;
     dto.slug = product.slug;
     dto.description = product.description;
+    dto.descriptionVi = product.descriptionVi;
     dto.faceFitNote = product.faceFitNote;
     dto.frameShape = product.frameShape;
     dto.genderTarget = product.genderTarget;

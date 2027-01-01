@@ -1,6 +1,3 @@
-/** Default `message` of every success envelope. */
-export const SUCCESS_MESSAGE = 'Thành công';
-
 /** Pagination block of a list response — `page` is 1-based. */
 export interface PageMeta {
   page: number;

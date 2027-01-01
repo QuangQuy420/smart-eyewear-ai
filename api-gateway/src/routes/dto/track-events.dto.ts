@@ -14,6 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { validationText } from '../../common/i18n/localized-validation.pipe';
 
 export const CLIENT_BEHAVIOR_EVENT_TYPES = ['VIEW', 'TRY_ON'] as const;
 export type ClientBehaviorEventType =
@@ -24,22 +25,22 @@ const FACE_SHAPES = ['ROUND', 'SQUARE', 'OVAL', 'HEART', 'DIAMOND', 'OBLONG'];
 /** Optional details for one event; unknown keys are stripped by the pipe. */
 export class TrackEventContextDto {
   @IsOptional()
-  @IsString({ message: 'sessionId phải là chuỗi' })
-  @MaxLength(64, { message: 'sessionId tối đa 64 ký tự' })
+  @IsString()
+  @MaxLength(64)
   sessionId?: string;
 
   @IsOptional()
-  @IsInt({ message: 'durationMs phải là số nguyên' })
-  @Min(0, { message: 'durationMs không được âm' })
-  @Max(3_600_000, { message: 'durationMs tối đa 3.600.000 ms' })
+  @IsInt()
+  @Min(0, { message: validationText('field.durationNegative') })
+  @Max(3_600_000, { message: validationText('field.durationMax') })
   durationMs?: number;
 
   @IsOptional()
-  @IsIn(FACE_SHAPES, { message: 'faceShape không hợp lệ' })
+  @IsIn(FACE_SHAPES, { message: validationText('field.faceShape') })
   faceShape?: string;
 
   @IsOptional()
-  @IsUUID(undefined, { message: 'variantId phải là UUID' })
+  @IsUUID()
   variantId?: string;
 }
 
@@ -49,21 +50,16 @@ export class TrackEventContextDto {
  * `userId` is never read from the body (it comes from the JWT).
  */
 export class TrackEventDto {
-  @IsUUID('4', { message: 'eventId phải là UUID v4' })
+  @IsUUID('4', { message: validationText('field.uuidV4') })
   eventId: string;
 
-  @IsIn(CLIENT_BEHAVIOR_EVENT_TYPES, {
-    message: 'eventType chỉ được là VIEW hoặc TRY_ON',
-  })
+  @IsIn(CLIENT_BEHAVIOR_EVENT_TYPES)
   eventType: ClientBehaviorEventType;
 
-  @IsUUID(undefined, { message: 'productId phải là UUID' })
+  @IsUUID()
   productId: string;
 
-  @IsISO8601(
-    { strict: true },
-    { message: 'occurredAt phải là thời gian ISO-8601' },
-  )
+  @IsISO8601({ strict: true })
   occurredAt: string;
 
   @IsOptional()
@@ -74,9 +70,9 @@ export class TrackEventDto {
 
 /** Body for `POST /api/events` — a batch of 1–20 events. */
 export class TrackEventsDto {
-  @IsArray({ message: 'events phải là một mảng' })
-  @ArrayMinSize(1, { message: 'Cần ít nhất 1 event' })
-  @ArrayMaxSize(20, { message: 'Tối đa 20 event mỗi lần gửi' })
+  @IsArray()
+  @ArrayMinSize(1, { message: validationText('field.eventsMin') })
+  @ArrayMaxSize(20, { message: validationText('field.eventsMax') })
   @ValidateNested({ each: true })
   @Type(() => TrackEventDto)
   events: TrackEventDto[];

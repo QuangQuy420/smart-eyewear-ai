@@ -42,7 +42,7 @@ describe('ProductsProxyService', () => {
     it('forwards to GET /products with the query params and returns the body', async () => {
       const body = {
         success: true,
-        message: 'Thành công',
+        message: 'Success',
         data: [{ id: '1', name: 'Aviator' }],
         meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
       };
@@ -60,7 +60,7 @@ describe('ProductsProxyService', () => {
 
   describe('getProductById', () => {
     it('forwards to GET /products/:id and returns the body', async () => {
-      const body = { success: true, message: 'Thành công', data: { id: '1', name: 'Aviator' } };
+      const body = { success: true, message: 'Success', data: { id: '1', name: 'Aviator' } };
       httpService.get.mockReturnValue(of(axiosResponse(body)));
 
       const result = await service.getProductById('1');
@@ -75,7 +75,7 @@ describe('ProductsProxyService', () => {
     it('passes through a downstream 404 envelope as an HttpException with the same status', async () => {
       const envelope = {
         success: false,
-        message: 'Không tìm thấy sản phẩm',
+        message: 'Product not found',
         error: { code: 'NOT_FOUND', details: null },
       };
       const axiosError = {
@@ -99,7 +99,7 @@ describe('ProductsProxyService', () => {
     it('forwards to GET /categories and returns the body', async () => {
       const body = {
         success: true,
-        message: 'Thành công',
+        message: 'Success',
         data: [{ id: '1', name: 'Sunglasses' }],
         meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
       };
@@ -128,7 +128,7 @@ describe('ProductsProxyService', () => {
     }
 
     it('appends kind to the multipart form when given and forwards to POST /products/:id/images', async () => {
-      const body = { success: true, message: 'Thành công', data: { id: 'img-1', kind: 'TRY_ON' } };
+      const body = { success: true, message: 'Success', data: { id: 'img-1', kind: 'TRY_ON' } };
       httpService.post.mockReturnValue(of(axiosResponse(body)));
 
       const result = await service.uploadProductImage('p1', file, undefined, 'TRY_ON');
@@ -164,7 +164,7 @@ describe('ProductsProxyService', () => {
 
       expect(error).toBeInstanceOf(HttpException);
       expect(error.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
-      expect(error.getResponse()).toContain('Không thể kết nối');
+      expect(error.message).toBe('Cannot connect to product-service');
     });
 
     it('maps a timeout to 504 Gateway Timeout', async () => {

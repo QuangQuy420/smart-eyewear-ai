@@ -3,7 +3,7 @@ changes, so the next recommendation reloads the catalog from product-service.
 
 Topology (declared here, idempotently, on every (re)connect — see
 `infra/contracts/product-events.md`), with the same arguments as product-service (exchange)
-and order-service (`RabbitMqConfig.java`, DLX/DLQ shared by both consumers):
+and order-service (DLX/DLQ shared by both consumers):
 - `product-events` topic exchange; this service's quorum queue
   `product-events.recommendation-service` is bound with `product.updated` and
   `product.deleted` (product-service publishes no `product.created`: new products appear

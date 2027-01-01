@@ -37,7 +37,7 @@ async def chat(
         return await service.chat(request)
     except (LlmTimeoutError, ProductServiceTimeoutError) as exc:
         raise HTTPException(
-            status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=exc.localized()
         ) from exc
     except (
         LlmNotConfiguredError,
@@ -45,7 +45,7 @@ async def chat(
         ProductServiceUnavailableError,
     ) as exc:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.localized()
         ) from exc
     except LlmBadResponseError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=exc.localized()) from exc

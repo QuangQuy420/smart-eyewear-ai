@@ -14,13 +14,11 @@ import { Product } from './product.entity';
 import { numericTransformer } from '../transformers/numeric.transformer';
 
 /**
- * `ps_product_variants` — see plan's Data model table.
- * Deviations from the literal ERD draft (Q11):
- *  - Adds `updated_at` and `deleted_at` (soft-delete), matching `ps_products` — Order
- *    Service FKs to a variant `id`, so a hard delete of a referenced variant would break
- *    order history.
- *  - Adds a unique index on `(product_id, color, size)` to prevent duplicate variants —
- *    partial (`deleted_at IS NULL`) so a soft-deleted variant can be re-created.
+ * `ps_product_variants`.
+ *  - Soft-deleted: orders in order-service keep a variant's `id`, so a hard delete would
+ *    break order history.
+ *  - `(product_id, color, size)` is unique among non-deleted rows only, so a soft-deleted
+ *    variant can be re-created.
  */
 @Entity('ps_product_variants')
 @Index(

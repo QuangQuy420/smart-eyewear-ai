@@ -12,7 +12,7 @@ Leakage rules (the caller decides `now`):
 - `Event` has no `context`, so `context.faceShape` can never reach a feature. No feature
   is derived from the face-shape model (AI 1); no feature name contains "face".
 
-Weights / labels / decay follow the thesis roadmap C4 (`EVENT_WEIGHTS`, `EVENT_LABELS`,
+Weights / labels / decay are fixed constants (`EVENT_WEIGHTS`, `EVENT_LABELS`,
 `TAU_DAYS`).
 """
 import math

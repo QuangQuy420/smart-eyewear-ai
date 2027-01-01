@@ -1,10 +1,11 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { LocalizedValidationPipe } from '../src/common/i18n/localized-validation.pipe';
 
 /**
- * Supertest integration tests for the three T10 endpoints (AC3), run against a real
+ * Supertest integration tests for the public catalog endpoints, run against a real
  * Postgres reachable via `DATABASE_URL` (same as the app), seeded by
  * `test/global-setup.ts` with a small, deterministic fixture: brand "E2E Test Brand",
  * category "E2E Test Category", and three products — two PUBLISHED (an AVIATOR and a
@@ -20,7 +21,7 @@ describe('product-service (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(
-      new ValidationPipe({
+      new LocalizedValidationPipe({
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
@@ -128,6 +129,23 @@ describe('product-service (e2e)', () => {
       expect(page1.body.data[0].id).not.toBe(page2.body.data[0].id);
     });
 
+    it('400s on an invalid filter value, in the language of the request', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/products')
+        .query({ limit: '1000' })
+        .set('Accept-Language', 'vi')
+        .expect(400);
+
+      expect(res.body).toEqual({
+        success: false,
+        message: 'limit tối đa là 100',
+        error: {
+          code: 'VALIDATION_FAILED',
+          details: ['limit tối đa là 100'],
+        },
+      });
+    });
+
     it('400s on an invalid enum filter value', async () => {
       await request(app.getHttpServer())
         .get('/products')
@@ -149,14 +167,24 @@ describe('product-service (e2e)', () => {
         .expect(200);
 
       expect(res.body.data.sku).toBe('E2E-AVI-001');
+      expect(res.body.data.description).toBe('Fixture product #1');
+      expect(res.body.data.descriptionVi).toBe('Sản phẩm mẫu số 1');
       expect(res.body.data.variants).toHaveLength(2);
       expect(res.body.data.images).toHaveLength(2);
     });
 
-    it('404s for a well-formed but non-existent id', async () => {
-      await request(app.getHttpServer())
-        .get('/products/00000000-0000-0000-0000-000000000000')
+    it('404s for a well-formed but non-existent id, in the language of the request', async () => {
+      const id = '00000000-0000-0000-0000-000000000000';
+      const english = await request(app.getHttpServer())
+        .get(`/products/${id}`)
         .expect(404);
+      const vietnamese = await request(app.getHttpServer())
+        .get(`/products/${id}`)
+        .set('Accept-Language', 'vi-VN,vi;q=0.9')
+        .expect(404);
+
+      expect(english.body.message).toBe(`Product ${id} was not found`);
+      expect(vietnamese.body.message).toBe(`Không tìm thấy sản phẩm ${id}`);
     });
 
     it('400s for a malformed id', async () => {

@@ -1,8 +1,8 @@
 /**
- * Frame shape taxonomy (kính gọng shapes) — used by `Product.frameShape`. Normalized so
- * `recommendation-service` can reuse this value directly (see product-service/README.md).
+ * Frame shape taxonomy — used by `Product.frameShape`. Normalized so
+ * `recommendation-service` can reuse this value directly.
  *
- * NOT the same taxonomy as `FaceShape` (khuôn mặt shapes) — do not conflate the two.
+ * NOT the same taxonomy as `FaceShape` — do not conflate the two.
  */
 export enum FrameShape {
   ROUND = 'ROUND',

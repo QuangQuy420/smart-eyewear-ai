@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import get_settings
+from app.core.i18n import http_message, translate, validation_message
 from app.core.request_id import RequestIdMiddleware, configure_logging
 from app.repositories.image_storage_repository import get_image_storage_repository
 from app.repositories.model_settings_repository import read_active_model_version
@@ -22,7 +23,7 @@ from app.services.face_classifier import initialize_classifier
 
 logger = logging.getLogger(__name__)
 
-# Generic `error.code` per HTTP status (see the envelope contract in the plan).
+# Generic `error.code` per HTTP status (see `infra/contracts/README.md`).
 _ERROR_CODES: dict[int, str] = {
     400: "BAD_REQUEST",
     401: "UNAUTHORIZED",
@@ -33,18 +34,6 @@ _ERROR_CODES: dict[int, str] = {
     503: "SERVICE_UNAVAILABLE",
     504: "GATEWAY_TIMEOUT",
     500: "INTERNAL_ERROR",
-}
-
-# Vietnamese fallback messages, used when an HTTPException carries only Starlette's
-# default English reason phrase (e.g. unknown route → "Not Found").
-_DEFAULT_MESSAGES: dict[int, str] = {
-    400: "Yêu cầu không hợp lệ.",
-    401: "Chưa xác thực.",
-    403: "Không có quyền truy cập.",
-    404: "Không tìm thấy tài nguyên.",
-    405: "Phương thức không được hỗ trợ.",
-    409: "Xung đột dữ liệu.",
-    500: "Lỗi hệ thống, vui lòng thử lại sau.",
 }
 
 configure_logging()
@@ -70,7 +59,8 @@ def _error_code(status_code: int) -> str:
 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-    """Covers our own `HTTPException`s and Starlette's (unknown route 404, 405)."""
+    """Covers our own `HTTPException`s and Starlette's (unknown route 404, 405), whose detail is
+    only the English reason phrase."""
     detail = exc.detail
     try:
         is_default_phrase = detail == HTTPStatus(exc.status_code).phrase
@@ -79,8 +69,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
     if isinstance(detail, str) and not is_default_phrase:
         message = detail
     else:
-        fallback = _DEFAULT_MESSAGES[500 if exc.status_code >= 500 else 400]
-        message = _DEFAULT_MESSAGES.get(exc.status_code, fallback)
+        message = http_message(exc.status_code)
     response = _error_response(exc.status_code, message, _error_code(exc.status_code))
     if exc.headers:
         response.headers.update(exc.headers)
@@ -96,12 +85,12 @@ async def validation_exception_handler(
     `details` is `[{field, message}]` — same shape as recommendation-service; raw
     `exc.errors()` is not echoed back (it contains the client's input)."""
     details = [
-        {"field": _error_field(error["loc"]), "message": error["msg"]}
+        {"field": _error_field(error["loc"]), "message": validation_message(error)}
         for error in exc.errors()
     ]
     return _error_response(
         status.HTTP_400_BAD_REQUEST,
-        "Dữ liệu không hợp lệ.",
+        translate("validation.failed"),
         "VALIDATION_FAILED",
         details,
     )
@@ -117,10 +106,10 @@ def _error_field(loc: tuple | list) -> str:
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    logger.exception("Lỗi không xử lý được khi gọi %s %s", request.method, request.url.path)
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
     return _error_response(
         status.HTTP_500_INTERNAL_SERVER_ERROR,
-        _DEFAULT_MESSAGES[500],
+        http_message(500),
         "INTERNAL_ERROR",
     )
 

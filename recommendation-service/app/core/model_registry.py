@@ -56,18 +56,18 @@ _activate_lock = asyncio.Lock()
 SettingsScope = Callable[[], AbstractAsyncContextManager[IModelSettingsRepository]]
 
 
-# Short Vietnamese reasons for the admin page (same wording as face-processing-service).
-REASON_MISSING_FILES = "thiếu tệp mô hình"
-REASON_BAD_CARD = "không đọc được model card"
-REASON_SCHEMA_MISMATCH = "lược đồ đặc trưng không khớp"
-REASON_INCOMPLETE_CARD = "model card thiếu thông tin bắt buộc"
-REASON_BAD_MODEL_FILE = "không nạp được tệp mô hình"
+# Message keys (`app/core/i18n.py`) of the short reasons shown on the admin page.
+REASON_MISSING_FILES = "model.reason.missing_files"
+REASON_BAD_CARD = "model.reason.bad_card"
+REASON_SCHEMA_MISMATCH = "model.reason.schema_mismatch"
+REASON_INCOMPLETE_CARD = "model.reason.incomplete_card"
+REASON_BAD_MODEL_FILE = "model.reason.bad_model_file"
 
 
 class ModelLoadError(Exception):
     """The configured preference model cannot be served (missing files / schema mismatch).
-    `str(exc)` is the English detail for logs; `reason` is a short Vietnamese text safe to show
-    to the admin (no paths)."""
+    `str(exc)` is the detail for logs; `reason` is the message key of a short text that is safe
+    to show to the admin (no paths)."""
 
     def __init__(self, message: str, reason: str = REASON_BAD_MODEL_FILE) -> None:
         super().__init__(message)

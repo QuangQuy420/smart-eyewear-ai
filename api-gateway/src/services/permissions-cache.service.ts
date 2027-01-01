@@ -5,6 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { localized } from '../common/i18n/translate';
 import { AppConfig } from '../config/configuration';
 import { RedisService } from './redis.service';
 import { UserAuthState, UsersProxyService } from './users-proxy.service';
@@ -84,7 +85,7 @@ export class PermissionsCacheService {
 
     if (Date.now() < this.unavailableUntil) {
       throw new HttpException(
-        'Không thể kết nối tới user-service',
+        localized('upstream.unavailable', { service: 'user-service' }),
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }

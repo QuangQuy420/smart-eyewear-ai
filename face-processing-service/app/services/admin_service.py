@@ -18,6 +18,7 @@ from fastapi import Depends
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import LocalizedError, Message
 from app.db.models import FaceShape, ModelSetting
 from app.repositories.face_analysis_repository import (
     IFaceAnalysisRepository,
@@ -55,13 +56,11 @@ from app.services.face_classifier import (
 ADMIN_TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 DEFAULT_RANGE_DAYS = 30
 MAX_RANGE_DAYS = 90
-# Dates so extreme that the range bounds overflow (e.g. `to=9999-12-31`, `to=0001-01-05`).
-_INVALID_RANGE_MESSAGE = "Khoảng thời gian không hợp lệ"
 
 
-class InvalidDateRangeError(Exception):
-    """`from` after `to`, or a range longer than `MAX_RANGE_DAYS` — carries the Vietnamese
-    message the router returns as 400."""
+class InvalidDateRangeError(LocalizedError):
+    """`from` after `to`, a range longer than `MAX_RANGE_DAYS`, or dates so extreme that the range
+    bounds overflow (e.g. `to=9999-12-31`) — the router returns 400."""
 
 
 logger = logging.getLogger(__name__)
@@ -74,24 +73,18 @@ _MODEL_CARD_FILE = "model_card.json"
 _MAX_REPORT_FILE_BYTES = 1024 * 1024
 # Rows of the report comparison table, in this order (missing ones skipped).
 _COMPARISON_ALGOS = ("rule_v0", "rule_v1_literature", "rule_v1_fitted", "svm", "rf", "xgb")
-_INVALID_VERSION_MESSAGE = "Tên phiên bản không hợp lệ"
-_INVALID_FILE_NAME_MESSAGE = "Tên tệp không hợp lệ"
-_VERSION_NOT_FOUND_MESSAGE = "Không tìm thấy phiên bản mô hình"
-_FILE_NOT_FOUND_MESSAGE = "Không tìm thấy tệp báo cáo"
-_FILE_TOO_LARGE_MESSAGE = "Tệp báo cáo quá lớn"
-_RULE_MODE_MESSAGE = "Service đang ở chế độ luật ngưỡng do cấu hình"
 
 
-class InvalidModelRequestError(Exception):
-    """Bad version / file name, oversized file, or a version that fails the load checks —
-    carries the Vietnamese message the router returns as 400."""
+class InvalidModelRequestError(LocalizedError):
+    """Bad version / file name, oversized file, or a version that fails the load checks — the
+    router returns 400."""
 
 
-class ModelNotFoundError(Exception):
+class ModelNotFoundError(LocalizedError):
     """Version folder, card or report file not found — the router returns 404."""
 
 
-class RuleModeError(Exception):
+class RuleModeError(LocalizedError):
     """`FACE_SHAPE_CLASSIFIER=rule`: the version cannot be switched — the router returns 409."""
 
 
@@ -130,7 +123,7 @@ class AdminService:
             # The DB driver converts to UTC; `0001-01-01 00:00+07` has no UTC value.
             start.astimezone(timezone.utc)
         except OverflowError as exc:
-            raise InvalidDateRangeError(_INVALID_RANGE_MESSAGE) from exc
+            raise InvalidDateRangeError("range.invalid") from exc
         counts = await self._repository.count_by_face_shape(start, end)
         items = [
             FaceShapeCount(faceShape=shape, count=counts.get(shape, 0)) for shape in FaceShape
@@ -151,11 +144,11 @@ def resolve_date_range(date_from: date | None, date_to: date | None) -> tuple[da
         try:
             date_from = date_to - timedelta(days=DEFAULT_RANGE_DAYS - 1)
         except OverflowError as exc:
-            raise InvalidDateRangeError(_INVALID_RANGE_MESSAGE) from exc
+            raise InvalidDateRangeError("range.invalid") from exc
     if date_from > date_to:
-        raise InvalidDateRangeError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc")
+        raise InvalidDateRangeError("range.from_after_to")
     if (date_to - date_from).days + 1 > MAX_RANGE_DAYS:
-        raise InvalidDateRangeError("Khoảng thời gian tối đa là 90 ngày")
+        raise InvalidDateRangeError("range.too_long", max_days=MAX_RANGE_DAYS)
     return date_from, date_to
 
 
@@ -216,17 +209,17 @@ class ModelVersionService:
     async def model_file(self, version: str, name: str) -> ModelFile:
         _validate_version(version)
         if not _FILE_NAME_PATTERN.fullmatch(name):
-            raise InvalidModelRequestError(_INVALID_FILE_NAME_MESSAGE)
+            raise InvalidModelRequestError("model.invalid_file_name")
         return await run_in_threadpool(_read_report_file, version, name)
 
     async def activate(self, version: str, updated_by: uuid.UUID) -> ModelList:
         """Load → persist → swap (see `face_classifier.activate`); the live model is unchanged
         on any failure. Returns the list after the change."""
         if self._settings.FACE_SHAPE_CLASSIFIER == "rule":
-            raise RuleModeError(_RULE_MODE_MESSAGE)
+            raise RuleModeError("model.rule_mode")
         _validate_version(version)
         if await run_in_threadpool(_read_card, version) is None:
-            raise ModelNotFoundError(_VERSION_NOT_FOUND_MESSAGE)
+            raise ModelNotFoundError("model.version_not_found")
         try:
             classifier = await face_classifier.activate(
                 version, self._settings_repository, updated_by
@@ -234,14 +227,16 @@ class ModelVersionService:
         except ModelLoadError as exc:
             # Full detail (paths, raw errors) stays in the log; the client gets a short reason.
             logger.warning("Cannot activate face-shape model %s: %s", version, exc)
-            raise InvalidModelRequestError(f"Không thể nạp phiên bản này: {exc.reason}") from exc
+            raise InvalidModelRequestError(
+                "model.load_failed", reason=Message(exc.reason)
+            ) from exc
         row = await self._settings_repository.get_active_model_version()
         return await run_in_threadpool(_build_model_list, classifier, row)
 
 
 def _validate_version(version: str) -> None:
     if not _VERSION_PATTERN.fullmatch(version):
-        raise InvalidModelRequestError(_INVALID_VERSION_MESSAGE)
+        raise InvalidModelRequestError("model.invalid_version")
 
 
 def _active_version(classifier: FaceShapeClassifier) -> str | None:
@@ -326,7 +321,7 @@ def _build_model_list(classifier: FaceShapeClassifier, row: ModelSetting | None)
 def _build_model_detail(version: str, active_version: str | None) -> FaceModelDetail:
     card = _read_card(version)
     if card is None:
-        raise ModelNotFoundError(_VERSION_NOT_FOUND_MESSAGE)
+        raise ModelNotFoundError("model.version_not_found")
     metrics = _card_metrics(card)
     summary = card.get("training_data_summary")
     summary = summary if isinstance(summary, dict) else {}
@@ -411,12 +406,12 @@ def _build_report(version: str) -> ModelReport | None:
 def _read_report_file(version: str, name: str) -> ModelFile:
     """`version` and `name` are already validated against their patterns."""
     if _read_card(version) is None:
-        raise ModelNotFoundError(_VERSION_NOT_FOUND_MESSAGE)
+        raise ModelNotFoundError("model.version_not_found")
     path = os.path.join(_report_dir(version), name)
     if not os.path.isfile(path):
-        raise ModelNotFoundError(_FILE_NOT_FOUND_MESSAGE)
+        raise ModelNotFoundError("model.file_not_found")
     if os.path.getsize(path) > _MAX_REPORT_FILE_BYTES:
-        raise InvalidModelRequestError(_FILE_TOO_LARGE_MESSAGE)
+        raise InvalidModelRequestError("model.file_too_large")
     with open(path, "rb") as f:
         data = f.read()
     return ModelFile(name=name, dataBase64=base64.b64encode(data).decode("ascii"))

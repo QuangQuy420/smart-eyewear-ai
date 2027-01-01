@@ -6,6 +6,7 @@ import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -13,6 +14,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import http_message, translate, validation_message
 from app.core.model_registry import ModelLoadError, load_preference_model
 from app.core.request_id import RequestIdMiddleware, configure_logging
 from app.db.session import get_engine
@@ -33,7 +35,7 @@ from app.services.interaction_ingest_service import InteractionIngestService
 
 logger = logging.getLogger(__name__)
 
-# Generic `error.code` per status when nothing more specific applies (plan's envelope contract).
+# Generic `error.code` per status when nothing more specific applies.
 _ERROR_CODE_BY_STATUS: dict[int, str] = {
     400: "BAD_REQUEST",
     401: "UNAUTHORIZED",
@@ -45,6 +47,7 @@ _ERROR_CODE_BY_STATUS: dict[int, str] = {
     504: "GATEWAY_TIMEOUT",
     500: "INTERNAL_ERROR",
 }
+_REASON_PHRASES: dict[int, str] = {status.value: status.phrase for status in HTTPStatus}
 
 # RabbitMQ's healthcheck can report "healthy" slightly before the AMQP listener accepts
 # connections — mirrors product-service's publisher (INITIAL_CONNECT_ATTEMPTS /
@@ -183,12 +186,17 @@ app.include_router(admin_router)
 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """Covers our own `HTTPException`s and Starlette's (unknown route 404, 405), whose detail is
+    only the English reason phrase."""
     code = _ERROR_CODE_BY_STATUS.get(
         exc.status_code, "INTERNAL_ERROR" if exc.status_code >= 500 else "BAD_REQUEST"
     )
+    message = str(exc.detail)
+    if exc.status_code in _REASON_PHRASES and message == _REASON_PHRASES[exc.status_code]:
+        message = http_message(exc.status_code)
     return JSONResponse(
         status_code=exc.status_code,
-        content=error_body(str(exc.detail), code),
+        content=error_body(message, code),
         headers=getattr(exc, "headers", None),
     )
 
@@ -200,13 +208,13 @@ async def validation_exception_handler(
     details = [
         {
             "field": ".".join(str(part) for part in error["loc"] if part != "body"),
-            "message": error["msg"],
+            "message": validation_message(error),
         }
         for error in exc.errors()
     ]
     return JSONResponse(
         status_code=400,
-        content=error_body("Dữ liệu không hợp lệ.", "VALIDATION_FAILED", details),
+        content=error_body(translate("validation.failed"), "VALIDATION_FAILED", details),
     )
 
 
@@ -215,5 +223,5 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=500,
-        content=error_body("Lỗi hệ thống, vui lòng thử lại sau.", "INTERNAL_ERROR"),
+        content=error_body(http_message(500), "INTERNAL_ERROR"),
     )

@@ -51,7 +51,7 @@ export interface IProductRepository {
   findBySlug(slug: string): Promise<Product | null>;
   create(data: Partial<Product>): Promise<Product>;
   update(id: string, data: Partial<Product>): Promise<Product>;
-  /** Soft delete — sets `deleted_at` via TypeORM's built-in `softDelete()` (AC4, NFR4). */
+  /** Soft delete — sets `deleted_at` via TypeORM's built-in `softDelete()`. */
   softDelete(id: string): Promise<void>;
   /** Hard delete — only used by the seed runner to roll back a partially-seeded product. */
   deleteById(id: string): Promise<void>;

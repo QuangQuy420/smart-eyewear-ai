@@ -21,6 +21,7 @@ import {
 } from '../repositories/tokens';
 import { ProductImage } from '../db/entities/product-image.entity';
 import { ImageKind } from '../db/enums/image-kind.enum';
+import { localized } from '../common/i18n/translate';
 
 export interface CreateProductImageInput {
   productId: string;
@@ -40,7 +41,7 @@ const MAX_VARIANT_IMAGES = 5;
 
 /**
  * Owns `ps_product_images` writes. `variant_id` and `product_id` are independent FKs in
- * the DB schema (Q11) — nothing stops assigning a variant that belongs to a different
+ * the DB schema — nothing stops assigning a variant that belongs to a different
  * product, so this service enforces that consistency at the application layer before
  * every create/update.
  */
@@ -99,9 +100,7 @@ export class ProductImagesService {
       return await this.imageRepository.createDemotingTryOn(data);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException(
-          'Ảnh thử kính đang được cập nhật đồng thời, vui lòng thử lại',
-        );
+        throw new ConflictException(localized('image.tryOnConflict'));
       }
       throw error;
     }
@@ -129,13 +128,15 @@ export class ProductImagesService {
     const product =
       await this.productRepository.findByIdWithBrandAndCategory(productId);
     if (!product) {
-      throw new NotFoundException(`Không tìm thấy sản phẩm ${productId}`);
+      throw new NotFoundException(
+        localized('product.notFound', { id: productId }),
+      );
     }
     if (variantId) {
       await this.assertVariantBelongsToProduct(productId, variantId);
     }
     if (kind === ImageKind.TRY_ON && !this.isPng(file)) {
-      throw new BadRequestException('Ảnh thử kính phải là PNG nền trong suốt');
+      throw new BadRequestException(localized('image.tryOnNotPng'));
     }
 
     const groupImages = (
@@ -146,9 +147,10 @@ export class ProductImagesService {
       variantId === null ? MAX_PRODUCT_IMAGES : MAX_VARIANT_IMAGES;
     if (groupImages.length >= maxCount) {
       throw new BadRequestException(
-        variantId === null
-          ? `Sản phẩm đã đạt giới hạn tối đa ${maxCount} ảnh`
-          : `Phiên bản đã đạt giới hạn tối đa ${maxCount} ảnh`,
+        localized(
+          variantId === null ? 'image.productLimit' : 'image.variantLimit',
+          { max: maxCount },
+        ),
       );
     }
 
@@ -261,7 +263,7 @@ export class ProductImagesService {
     const image = await this.imageRepository.findById(imageId);
     if (!image || image.productId !== productId) {
       throw new NotFoundException(
-        `Không tìm thấy ảnh ${imageId} của sản phẩm ${productId}`,
+        localized('image.notFound', { id: imageId, productId }),
       );
     }
     return image;
@@ -300,12 +302,16 @@ export class ProductImagesService {
     const variant = await this.variantRepository.findById(variantId);
     if (!variant) {
       throw new BadRequestException(
-        `ProductImage.variantId ${variantId} không tồn tại`,
+        localized('image.variantMissing', { id: variantId }),
       );
     }
     if (variant.productId !== productId) {
       throw new BadRequestException(
-        `ProductImage.variantId ${variantId} thuộc về sản phẩm ${variant.productId}, không phải ${productId}`,
+        localized('image.variantOfOtherProduct', {
+          id: variantId,
+          ownerId: variant.productId,
+          productId,
+        }),
       );
     }
   }

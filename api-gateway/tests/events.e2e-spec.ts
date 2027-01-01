@@ -64,7 +64,7 @@ describe('Behavior events (e2e)', () => {
     await app.close();
   });
 
-  it('without a token → 202 {accepted: 0} and nothing is published (AC2)', async () => {
+  it('without a token → 202 {accepted: 0} and nothing is published', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/events')
       .send({ events: [event()] })
@@ -74,7 +74,7 @@ describe('Behavior events (e2e)', () => {
     expect(publisher.publish).not.toHaveBeenCalled();
   });
 
-  it('with a valid token → 202 {accepted: 2}, publishes each event with the JWT userId and source "web"; body userId is ignored (AC1, AC4)', async () => {
+  it('with a valid token → 202 {accepted: 2}, publishes each event with the JWT userId and source "web"; body userId is ignored', async () => {
     const tryOn = event({
       eventId: '44444444-4444-4444-8444-444444444444',
       eventType: 'TRY_ON',
@@ -127,7 +127,7 @@ describe('Behavior events (e2e)', () => {
     expect(time).toBeLessThanOrEqual(Date.now() + 1000);
   });
 
-  it('rejects a batch of 21 events with 400 (AC3)', async () => {
+  it('rejects a batch of 21 events with 400', async () => {
     await request(app.getHttpServer())
       .post('/api/events')
       .set('Authorization', `Bearer ${token}`)
@@ -137,7 +137,7 @@ describe('Behavior events (e2e)', () => {
     expect(publisher.publish).not.toHaveBeenCalled();
   });
 
-  it('rejects eventType PURCHASE from the browser with 400 (AC3)', async () => {
+  it('rejects eventType PURCHASE from the browser with 400', async () => {
     await request(app.getHttpServer())
       .post('/api/events')
       .set('Authorization', `Bearer ${token}`)
