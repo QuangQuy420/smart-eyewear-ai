@@ -7,6 +7,7 @@ import json
 import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from app.core.config import Settings
 from app.core.model_registry import get_preference_model
 from app.db.models import BehaviorEventType
 from app.main import app
+from app.repositories.llm_call_repository import LlmUsageStats
 from app.services.admin_service import AdminService, get_admin_service
 
 client = TestClient(app)
@@ -44,6 +46,14 @@ class _FakeInteractionRepository:
         return [(_PRODUCT, 3)]
 
 
+class _FakeLlmCallRepository:
+    async def usage_by_day(self, start, end):
+        return []
+
+    async def usage_total(self, start, end):
+        return LlmUsageStats(calls=1, cost_usd=Decimal("0.00039000"), p95_latency_ms=900.0)
+
+
 class _FakeProductClient:
     async def list_catalog(self):
         return []
@@ -52,7 +62,9 @@ class _FakeProductClient:
 @pytest.fixture
 def repository():
     fake = _FakeInteractionRepository()
-    service = AdminService(fake, _FakeProductClient(), _SETTINGS, None)
+    service = AdminService(
+        fake, _FakeProductClient(), _SETTINGS, None, llm_calls=_FakeLlmCallRepository()
+    )
     app.dependency_overrides[get_admin_service] = lambda: service
     yield fake
     app.dependency_overrides.clear()
@@ -66,6 +78,7 @@ def repository():
         "/admin/analytics/events/daily",
         "/admin/analytics/funnel",
         "/admin/analytics/top-products",
+        "/admin/analytics/llm-usage",
     ],
 )
 def test_admin_endpoint_without_valid_key_is_forbidden(repository, headers, path) -> None:
@@ -238,7 +251,12 @@ def settings_scope(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(model_registry, "_loaded_version", None)
     scope = _FakeSettingsScope()
     service = AdminService(
-        _FakeInteractionRepository(), _FakeProductClient(), _SETTINGS, None, settings_scope=scope
+        _FakeInteractionRepository(),
+        _FakeProductClient(),
+        _SETTINGS,
+        None,
+        llm_calls=_FakeLlmCallRepository(),
+        settings_scope=scope,
     )
     app.dependency_overrides[get_admin_service] = lambda: service
     yield scope
@@ -315,3 +333,23 @@ def test_activate_of_a_broken_version_is_bad_request_and_keeps_the_live_model(
     assert body["error"]["code"] == "BAD_REQUEST"
     assert get_preference_model() is None
     assert settings_scope.upserts == []
+
+
+def test_llm_usage_sends_the_cost_as_a_number(repository) -> None:
+    response = client.get(
+        "/admin/analytics/llm-usage", params={"from": "2026-09-01", "to": "2026-09-02"}, headers=_KEY
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert (data["from"], data["to"]) == ("2026-09-01", "2026-09-02")
+    assert data["totals"]["costUsd"] == 0.00039
+    assert [day["date"] for day in data["days"]] == ["2026-09-01", "2026-09-02"]
+
+
+def test_llm_usage_with_a_reversed_range_is_400(repository) -> None:
+    response = client.get(
+        "/admin/analytics/llm-usage", params={"from": "2026-09-02", "to": "2026-09-01"}, headers=_KEY
+    )
+
+    assert response.status_code == 400

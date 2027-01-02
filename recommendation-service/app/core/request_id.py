@@ -33,12 +33,16 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default=_NO_REQUEST_I
 access_logger = logging.getLogger("app.access")
 
 
+def current_request_id() -> str | None:
+    """The id of the current request, or `None` outside a request."""
+    request_id = request_id_var.get()
+    return None if request_id == _NO_REQUEST_ID else request_id
+
+
 def request_id_headers() -> dict[str, str]:
     """`{"X-Request-Id": <id>}` for an outgoing call, or `{}` outside a request."""
-    request_id = request_id_var.get()
-    if request_id == _NO_REQUEST_ID:
-        return {}
-    return {REQUEST_ID_HEADER: request_id}
+    request_id = current_request_id()
+    return {} if request_id is None else {REQUEST_ID_HEADER: request_id}
 
 
 class _RequestIdFilter(logging.Filter):

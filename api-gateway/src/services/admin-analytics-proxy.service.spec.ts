@@ -70,6 +70,7 @@ describe('AdminAnalyticsProxyService', () => {
     ['getDailyEvents', RECOMMENDATION_SERVICE_URL, '/admin/analytics/events/daily'],
     ['getFunnel', RECOMMENDATION_SERVICE_URL, '/admin/analytics/funnel'],
     ['getTopProducts', RECOMMENDATION_SERVICE_URL, '/admin/analytics/top-products'],
+    ['getLlmUsage', RECOMMENDATION_SERVICE_URL, '/admin/analytics/llm-usage'],
     ['getFaceShapeDistribution', FACE_PROCESSING_SERVICE_URL, '/admin/analytics/face-shapes'],
   ] as const)(
     '%s forwards the query params + X-Internal-Key to %s%s',

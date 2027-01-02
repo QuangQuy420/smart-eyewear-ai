@@ -11,10 +11,14 @@ their scores, the weights and model used) for later offline evaluation.
 
 `ModelSetting` is a small key/value table; `active_model_version` holds the preference model
 chosen on the admin "Model AI" page (wins over `PREFERENCE_MODEL_VERSION` at startup).
+
+`LlmCall` has one row per Gemini call of `POST /chat` (tokens, time, cost) for the admin "AI usage"
+page. It never holds chat text or a user id.
 """
 import enum
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -23,6 +27,8 @@ from sqlalchemy import (
     Float,
     Identity,
     Index,
+    Integer,
+    Numeric,
     String,
     Text,
     func,
@@ -111,3 +117,38 @@ class ModelSetting(Base):
     )
     # Admin `userId` of the last change (from `X-User-Id`); plain UUID, no cross-DB FK.
     updated_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+
+
+class LlmCallStatus(str, enum.Enum):
+    OK = "OK"
+    # Status 200, but no usable text or JSON (blocked, cut off, wrong format).
+    BAD_ANSWER = "BAD_ANSWER"
+    # Another error status, e.g. 400 or 401 for a wrong key, 500.
+    HTTP_ERROR = "HTTP_ERROR"
+    TIMEOUT = "TIMEOUT"
+    # Network error, or 429 (quota).
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+class LlmCall(Base):
+    __tablename__ = "llm_calls"
+    __table_args__ = (Index("ix_llm_calls_created_at", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    model: Mapped[str] = mapped_column(String(128), nullable=False)
+    # An `LlmCallStatus` value. Plain text, so a new status needs no migration.
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    finish_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # A count is null when Gemini did not send it.
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cached_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    thinking_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Saved with the prices of that moment, so a later price change leaves old rows right.
+    # Null = not known (no prices set or no usage data), which is not the same as free.
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 8), nullable=True)

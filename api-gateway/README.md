@@ -44,7 +44,7 @@ permissions, applies rate-limiting and gives every request an `X-Request-Id`.
 ### Admin AI & analytics
 Every route needs JWT + permission `order:manage` (no dedicated permission yet) and is
 forwarded with `X-Internal-Key: <INTERNAL_API_KEY>` (same value as in both Python services).
-On the four `/api/admin/analytics/*` routes the query is validated here: a param not listed
+On the five `/api/admin/analytics/*` routes the query is validated here: a param not listed
 below, a bad format, or a value out of range → **400** `VALIDATION_FAILED`. The
 `/api/admin/ai/*` routes take no query and ignore extra params. Only the params the caller sent are forwarded (defaults,
 `from <= to` and the 90-day limit are checked upstream; their 400 is passed through).
@@ -68,6 +68,7 @@ unchanged; upstream 400 / 404 / 409 are passed through too.
 | `GET /api/admin/analytics/events/daily` | recommendation `GET /admin/analytics/events/daily` | `from`, `to`, `source` |
 | `GET /api/admin/analytics/funnel` | recommendation `GET /admin/analytics/funnel` | `from`, `to`, `source` |
 | `GET /api/admin/analytics/top-products` | recommendation `GET /admin/analytics/top-products` | `from`, `to`, `source`, `eventType`, `limit` |
+| `GET /api/admin/analytics/llm-usage` | recommendation `GET /admin/analytics/llm-usage` | `from`, `to` |
 | `GET /api/admin/analytics/face-shapes` | face-processing `GET /admin/analytics/face-shapes` | `from`, `to` |
 
 `from` / `to`: `YYYY-MM-DD`; `source`: `real` \| `simulator` \| `all`; `eventType`: `VIEW` \|

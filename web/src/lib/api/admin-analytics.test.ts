@@ -9,6 +9,7 @@ import {
   getFaceShapeModelInfo,
   getFaceShapeModels,
   getFunnel,
+  getLlmUsage,
   getPreferenceModelDetail,
   getPreferenceModelFile,
   getPreferenceModelInfo,
@@ -104,6 +105,14 @@ describe("admin-analytics api client", () => {
     await getFaceShapeDistribution("t", { ...range, source: "real" } as typeof range);
     const url = calledUrl(mockFetch);
     expect(url.pathname).toBe("/api/admin/analytics/face-shapes");
+    expect(Object.fromEntries(url.searchParams)).toEqual(range);
+  });
+
+  it("GETs the AI usage with only the range", async () => {
+    const mockFetch = mockOk({ days: [] });
+    await getLlmUsage("t", { ...range, source: "real" } as typeof range);
+    const url = calledUrl(mockFetch);
+    expect(url.pathname).toBe("/api/admin/analytics/llm-usage");
     expect(Object.fromEntries(url.searchParams)).toEqual(range);
   });
 

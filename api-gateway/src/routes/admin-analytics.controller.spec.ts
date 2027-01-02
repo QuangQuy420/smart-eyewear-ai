@@ -25,6 +25,7 @@ describe('Admin analytics controllers', () => {
     ['AdminAnalyticsController.getDailyEvents', AdminAnalyticsController.prototype.getDailyEvents],
     ['AdminAnalyticsController.getFunnel', AdminAnalyticsController.prototype.getFunnel],
     ['AdminAnalyticsController.getTopProducts', AdminAnalyticsController.prototype.getTopProducts],
+    ['AdminAnalyticsController.getLlmUsage', AdminAnalyticsController.prototype.getLlmUsage],
     ['AdminAnalyticsController.getFaceShapes', AdminAnalyticsController.prototype.getFaceShapes],
   ];
 

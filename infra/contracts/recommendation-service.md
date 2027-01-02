@@ -121,8 +121,11 @@ gateway forwards the query string and sets `X-User-Id` from the token.
 
 AI eyewear consultant (Gemini API). Gateway: `POST /api/chat` — public, **optional** JWT
 (`OptionalJwtGuard`), rate tier `chat` (`RATE_LIMIT_CHAT`, default 10 per 60 s; guests behind
-Docker share one bucket), 30 s gateway timeout. No user data is used; nothing is stored (the web
-sends the recent history on every call).
+Docker share one bucket), 30 s gateway timeout. No user data is used and no chat text is stored (the
+web sends the recent history on every call). Each Gemini call, good or failed, writes one row to
+`recommendation_db.llm_calls`: model, status (`OK`, `BAD_ANSWER`, `HTTP_ERROR`, `TIMEOUT`,
+`UNAVAILABLE`), finish reason, token counts, time and cost, with no user id. The write is best effort
+(at most 1 s, a failure is logged and never returned).
 
 ```jsonc
 // request
@@ -147,9 +150,15 @@ sends the recent history on every call).
 
 `ChatProductDto` = the card fields of `RecommendedProductDto` (no scores, `reasons`,
 `faceShapes`). The prompt lists the first `CHAT_CATALOG_MAX_PRODUCTS` (200) products of the
-cached catalog; the model must answer JSON `{"reply", "productIds"}`, and ids not in that list
-are dropped (duplicates too) before the response is built. `reply` is in the language of the
-customer's last message; when that is unclear (e.g. only a number), in the request language.
+cached catalog; the model must answer JSON `{"replyLanguage", "maxPrice", "faceShape",
+"wantedFrameShapes", "reply", "skus"}`. The request has a JSON Schema that allows only the SKUs of that
+list. Before the response is built, the service drops other SKUs, duplicates, products above `maxPrice`,
+and products that do not suit `faceShape` (by their own tags or the face-shape hints) unless the customer
+asked for that frame shape. A missing or implausible value means no filter. When these
+filters drop every product the model named, `products` is empty and a fixed text replaces `reply`. Only
+`reply` and `products` leave the service. `reply` is in the language of the customer's last message; when
+that is unclear (e.g. only a number), in the request language. The fixed text is English or Vietnamese:
+for any other language it is in the request language.
 
 Errors (standard error envelope):
 
@@ -157,7 +166,7 @@ Errors (standard error envelope):
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | bad body (no / > 20 messages, empty or > 1000-char content, unknown role, last message not from the user) |
 | 503 | `SERVICE_UNAVAILABLE` | `GEMINI_API_KEY` or `GEMINI_MODEL` empty (chat disabled), Gemini unreachable, Gemini 429 (quota), product-service unavailable |
-| 502 | `EXTERNAL_SERVICE_ERROR` | Gemini returned another error status, no text (e.g. blocked), or text that is not a JSON object with a `reply` string |
+| 502 | `EXTERNAL_SERVICE_ERROR` | Gemini returned another error status, no text (e.g. blocked), an answer cut off at `GEMINI_MAX_OUTPUT_TOKENS` (512), or text that is not a JSON object with a `reply` string |
 | 504 | `GATEWAY_TIMEOUT` | Gemini timed out (`GEMINI_TIMEOUT_SECONDS`, 20 s) or product-service timed out on a cold catalog cache |
 | 429 | (gateway) | gateway throttle, tier `chat` |
 
@@ -165,7 +174,7 @@ Errors (standard error envelope):
 
 Admin views and the model versions of the "Model AI" page. Gateway:
 `/api/admin/ai/preference-model`, `/api/admin/ai/preference-models*` and
-`/api/admin/analytics/{events/daily,funnel,top-products}` (JWT + `order:manage`, see
+`/api/admin/analytics/{events/daily,funnel,top-products,llm-usage}` (JWT + `order:manage`, see
 `api-gateway/README.md`).
 
 | | |
@@ -174,7 +183,7 @@ Admin views and the model versions of the "Model AI" page. Gateway:
 | Query `from`, `to` | `YYYY-MM-DD`, both inclusive, calendar days in **`Asia/Ho_Chi_Minh`**. Default `to` = today there, `from` = `to` − 29 days (30 days). Rows match `start of from ≤ occurred_at < start of (to + 1 day)` in that zone |
 | Query `source` | `real` (default: every source except `simulator`) \| `simulator` \| `all` |
 
-- Analytics cover only the 5 funnel types `VIEW`, `TRY_ON`, `LIKE`, `ADD_TO_CART`, `PURCHASE`
+- Behavior analytics cover only the 5 funnel types `VIEW`, `TRY_ON`, `LIKE`, `ADD_TO_CART`, `PURCHASE`
   (`UNLIKE` is left out).
 - **400** `BAD_REQUEST` — `from > to` → `"The start date must be on or before the end date."`;
   range longer than 90 days → `"The date range can be at most 90 days."`; an extreme date whose
@@ -332,14 +341,34 @@ One entry per day of the range, ascending; every day has all 5 keys (0 when no e
   than `ADMIN_CATALOG_TIMEOUT_SECONDS` (2 s) → these three are `null` (warning logged, still
   **200**).
 
+### `GET /admin/analytics/llm-usage?from=&to=`
+
+Usage of the AI chat, from `llm_calls`. No `source` filter.
+
+```jsonc
+{ "from": "2026-12-04", "to": "2027-01-02",
+  "totals": { "calls": 5, "failedCalls": 1,       // failed = every status other than OK
+              "promptTokens": 16000, "cachedTokens": 4000,   // cached is part of prompt
+              "thinkingTokens": 200, "outputTokens": 600,    // thinking is billed as output
+              "avgTokensPerCall": 4200,           // input + thinking + output, over calls with token data; or null
+              "cachedShare": 0.25,                // cached / prompt; null without input tokens
+              "costUsd": 0.00156,                 // see below
+              "callsWithoutCost": 1, "p95LatencyMs": 16080 },  // p95 over all calls; null without calls
+  "days": [ { "date": "2026-12-04", /* same fields */ } ] }
+```
+
+- One entry per day of the range, ascending; a day without calls has zeros (and nulls as above).
+- `costUsd` = sum of the known costs, in US dollars. `0` without calls; `null` when there are calls
+  but none has a known cost (a price setting is missing, or Gemini sent no token counts).
+
 ## Downstream calls
 
 | Callee | Call | Used for |
 |---|---|---|
 | product-service | `GET /products?page=n&limit=100` (all pages; cached in Redis, see below) | candidate catalog; admin top-products names |
 | face-processing-service | `GET /internal/users/{userId}/latest-analysis`, `GET /internal/analyses/{analysisId}?userId=` (`X-Internal-Key`) — see `face-processing-service.md` | face-shape probabilities |
-| `recommendation_db` | `interactions` (read), `recommendation_impressions` (write), `model_settings` (read / write) | behavior history, popularity, impression log, admin-chosen preference model |
-| Gemini API (external, Google) | `POST {GEMINI_BASE_URL}/models/{GEMINI_MODEL}:generateContent` (`x-goog-api-key` header, JSON output) | `POST /chat` reply + product ids |
+| `recommendation_db` | `interactions` (read), `recommendation_impressions` (write), `model_settings` (read / write), `llm_calls` (read / write) | behavior history, popularity, impression log, admin-chosen preference model, AI chat usage |
+| Gemini API (external, Google) | `POST {GEMINI_BASE_URL}/models/{GEMINI_MODEL}:generateContent` (`x-goog-api-key` header, JSON output) | `POST /chat` reply + product SKUs |
 
 Every outgoing call to the internal services carries the incoming `X-Request-Id` (see
 `README.md`) and `Accept-Language: en`, because their

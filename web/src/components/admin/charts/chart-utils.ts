@@ -62,13 +62,26 @@ export function seriesTotals(days: DailyEventCount[]): Record<FunnelEventType, n
 // 1) that covers `max`, aiming for about `targetSteps` steps — only as many ticks as needed, so
 // small or awkward maxima do not leave the plot mostly empty. [0, 1] when max is 0.
 export function niceTicks(max: number, targetSteps = 4): number[] {
+  return ticksUpTo(max, Math.max(1, Math.round(niceStep(max, targetSteps))));
+}
+
+// Same, but the step can be below 1 — for amounts such as $0.02.
+export function niceDecimalTicks(max: number, targetSteps = 4): number[] {
+  return ticksUpTo(max, niceStep(max, targetSteps));
+}
+
+function niceStep(max: number, targetSteps: number): number {
   const rawStep = max > 0 ? max / targetSteps : 1;
   const magnitude = 10 ** Math.floor(Math.log10(rawStep));
   const normalized = rawStep / magnitude;
   const niceNormalized = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
-  const step = Math.max(1, Math.round(niceNormalized * magnitude));
-  const count = Math.max(1, Math.ceil(max / step));
-  return Array.from({ length: count + 1 }, (_, index) => index * step);
+  return niceNormalized * magnitude;
+}
+
+// The tiny tolerance and the rounding hide float noise (0.3 / 0.1 = 2.9999…, 3 * 0.1 = 0.3000…4).
+function ticksUpTo(max: number, step: number): number[] {
+  const count = Math.max(1, Math.ceil(max / step - 1e-9));
+  return Array.from({ length: count + 1 }, (_, index) => Number((index * step).toPrecision(12)));
 }
 
 export interface ChartFormatters {

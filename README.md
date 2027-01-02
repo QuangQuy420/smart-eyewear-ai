@@ -123,7 +123,8 @@ service and the known limitations. HTTP and event contracts are in
 ## Next steps
 
 - Turn the chat into an agent that calls the shop's own services as tools (search, cart, orders).
-- Add retrieval and an evaluation set for the chat, with cost and latency tracking.
+- Add retrieval to the chat, so that only matching products go into the prompt. The catalog table is most
+  of the input today. The evaluation set and the cost tracking are ready to measure it.
 - Compare the geometric classifier with a fine-tuned vision model.
 
 ## Credits

@@ -15,6 +15,11 @@ describe("admin-access", () => {
     expect(canOpenAdminPath(productManager, "/admin/brands")).toBe(false);
   });
 
+  it("opens the AI usage page only with order:manage", () => {
+    expect(canOpenAdminPath(["order:manage"], "/admin/ai-usage")).toBe(true);
+    expect(canOpenAdminPath(productManager, "/admin/ai-usage")).toBe(false);
+  });
+
   it("requires every listed permission for a page (users needs user:manage-roles and role:manage)", () => {
     expect(canOpenAdminPath(["user:manage-roles"], "/admin/users")).toBe(false);
     expect(canOpenAdminPath(["user:manage-roles", "role:manage"], "/admin/users")).toBe(true);

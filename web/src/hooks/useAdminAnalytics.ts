@@ -53,7 +53,7 @@ function toLocalIsoDate(date: Date): string {
 }
 
 // The last `days` calendar days including today: 90 days is exactly 90 calendar days (the API max).
-function rangeOfLastDays(days: number): { from: string; to: string } {
+export function rangeOfLastDays(days: number): { from: string; to: string } {
   const to = new Date();
   const from = new Date(to.getFullYear(), to.getMonth(), to.getDate() - (days - 1));
   return { from: toLocalIsoDate(from), to: toLocalIsoDate(to) };

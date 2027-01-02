@@ -3,6 +3,7 @@ import {
   createChartFormatters,
   eventTypeColorVar,
   maxDayTotal,
+  niceDecimalTicks,
   niceTicks,
   seriesTotals,
   shareOf,
@@ -46,6 +47,14 @@ describe("chart-utils", () => {
     expect(niceTicks(3)).toEqual([0, 1, 2, 3]);
     expect(niceTicks(1)).toEqual([0, 1]);
     expect(niceTicks(0)).toEqual([0, 1]);
+  });
+
+  it("returns ticks below 1 for small amounts, without float noise", () => {
+    expect(niceDecimalTicks(0.02)).toEqual([0, 0.005, 0.01, 0.015, 0.02]);
+    expect(niceDecimalTicks(0.0004)).toEqual([0, 0.0001, 0.0002, 0.0003, 0.0004]);
+    expect(niceDecimalTicks(0.3)).toEqual([0, 0.1, 0.2, 0.3]);
+    expect(niceDecimalTicks(25)).toEqual([0, 10, 20, 30]);
+    expect(niceDecimalTicks(0)).toEqual([0, 1]);
   });
 
   it("gives each event type its own series color", () => {

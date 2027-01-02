@@ -1,9 +1,9 @@
-"""Admin use-cases: preference model info and behavior analytics (read-only), plus
+"""Admin use-cases: preference model info, behavior and AI usage analytics (read-only), plus
 the model versions of the "Model AI" page (list, detail, report file, switch the live model).
 
 Date ranges are calendar days in `Asia/Ho_Chi_Minh`, both ends inclusive: `to` defaults to
 today there, `from` to `to` − 29 days, at most `MAX_RANGE_DAYS` days. Every count is
-aggregated in SQL by `IInteractionRepository`; this layer zero-fills, orders and enriches.
+aggregated in SQL by the repositories; this layer zero-fills, orders and enriches.
 UNLIKE is not part of the admin analytics (only the 5 funnel types).
 
 Model versions are the folders of `models/preference/` (`model_registry.MODELS_DIR`, read at
@@ -41,6 +41,11 @@ from app.repositories.interaction_repository import (
     IInteractionRepository,
     get_interaction_repository,
 )
+from app.repositories.llm_call_repository import (
+    ILlmCallRepository,
+    LlmUsageStats,
+    get_llm_call_repository,
+)
 from app.repositories.model_settings_repository import (
     ACTIVE_MODEL_VERSION_KEY,
     model_settings_repository_scope,
@@ -57,6 +62,9 @@ from app.schemas.admin import (
     FunnelEventType,
     FunnelStepDto,
     HeadlineMetricDto,
+    LlmUsageDayDto,
+    LlmUsageDto,
+    LlmUsageStatsDto,
     MetricCiDto,
     ModelListDto,
     ModelVersionItemDto,
@@ -143,6 +151,7 @@ class AdminService:
         settings: Settings,
         preference_model: PreferenceModel | None,
         *,
+        llm_calls: ILlmCallRepository,
         settings_scope: SettingsScope = model_settings_repository_scope,
     ) -> None:
         self._repository = repository
@@ -150,6 +159,7 @@ class AdminService:
         self._settings = settings
         self._preference_model = preference_model
         self._settings_scope = settings_scope
+        self._llm_calls = llm_calls
 
     def model_info(self) -> PreferenceModelInfoDto:
         weights = {
@@ -348,6 +358,22 @@ class AdminService:
             items=[_to_top_product(product_id, count, catalog) for product_id, count in rows],
         )
 
+    async def llm_usage(self, date_from: date | None, date_to: date | None) -> LlmUsageDto:
+        date_from, date_to = _resolve_range(date_from, date_to)
+        start, end = _window(date_from, date_to)
+        by_day = dict(await self._llm_calls.usage_by_day(start, end))
+        totals = await self._llm_calls.usage_total(start, end)
+        days = [date_from + timedelta(days=n) for n in range((date_to - date_from).days + 1)]
+        return LlmUsageDto(
+            date_from=date_from,
+            date_to=date_to,
+            totals=LlmUsageStatsDto(**_usage_fields(totals)),
+            days=[
+                LlmUsageDayDto(date=day, **_usage_fields(by_day.get(day, LlmUsageStats())))
+                for day in days
+            ],
+        )
+
     async def _catalog_by_id(self) -> dict[str, CatalogProductDto]:
         """Published catalog keyed by product id; empty when the catalog cannot be read
         within `ADMIN_CATALOG_TIMEOUT_SECONDS` or fails in any way (names are optional: the
@@ -399,6 +425,28 @@ def _window(date_from: date, date_to: date) -> tuple[datetime, datetime]:
         return start.astimezone(UTC), end.astimezone(UTC)
     except OverflowError as exc:
         raise InvalidDateRangeError("range.invalid") from exc
+
+
+def _usage_fields(stats: LlmUsageStats) -> dict[str, Any]:
+    """`LlmUsageStatsDto` fields of `stats`. An unknown cost stays null: 0 would look free."""
+    tokens = stats.prompt_tokens + stats.thinking_tokens + stats.output_tokens
+    if stats.calls == 0:
+        cost: float | None = 0.0
+    else:
+        cost = float(stats.cost_usd) if stats.cost_usd is not None else None
+    return {
+        "calls": stats.calls,
+        "failedCalls": stats.failed_calls,
+        "promptTokens": stats.prompt_tokens,
+        "cachedTokens": stats.cached_tokens,
+        "thinkingTokens": stats.thinking_tokens,
+        "outputTokens": stats.output_tokens,
+        "avgTokensPerCall": tokens / stats.calls_with_tokens if stats.calls_with_tokens else None,
+        "cachedShare": stats.cached_tokens / stats.prompt_tokens if stats.prompt_tokens else None,
+        "costUsd": cost,
+        "callsWithoutCost": stats.calls_without_cost,
+        "p95LatencyMs": stats.p95_latency_ms,
+    }
 
 
 def _metric_mean(test_metrics: dict[str, Any], key: str) -> float | None:
@@ -569,6 +617,9 @@ def get_admin_service(
     repository: IInteractionRepository = Depends(get_interaction_repository),
     product_client: IProductServiceClient = Depends(get_product_service_client),
     settings: Settings = Depends(get_settings),
+    llm_calls: ILlmCallRepository = Depends(get_llm_call_repository),
 ) -> AdminService:
-    """FastAPI `Depends` provider — request-scoped repository + process-wide client/model."""
-    return AdminService(repository, product_client, settings, get_preference_model())
+    """FastAPI `Depends` provider — request-scoped repositories + process-wide client/model."""
+    return AdminService(
+        repository, product_client, settings, get_preference_model(), llm_calls=llm_calls
+    )

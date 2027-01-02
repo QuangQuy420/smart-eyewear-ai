@@ -8,6 +8,7 @@ module-level singleton, so tests can override it. Mirrors
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -86,6 +87,14 @@ class Settings(BaseSettings):
     GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
     # Kept below the gateway's 30 s chat timeout so a slow model answers 504 from here.
     GEMINI_TIMEOUT_SECONDS: float = 20.0
+    # Most tokens one answer may use. Thinking tokens count too, so a thinking model needs more. An
+    # answer that reaches it is cut off and becomes a 502. The largest eval answer had 205.
+    GEMINI_MAX_OUTPUT_TOKENS: int = Field(default=512, gt=0)
+    # US dollars per 1 million tokens of GEMINI_MODEL, used to save the cost of each call in
+    # `llm_calls`. Any price missing → the cost is saved as null (unknown), never 0.
+    GEMINI_PRICE_INPUT: float | None = Field(default=None, ge=0)
+    GEMINI_PRICE_CACHED: float | None = Field(default=None, ge=0)
+    GEMINI_PRICE_OUTPUT: float | None = Field(default=None, ge=0)
     # At most this many catalog products go into the prompt's catalog table.
     CHAT_CATALOG_MAX_PRODUCTS: int = 200
     # At most this many products are returned with one chat reply.

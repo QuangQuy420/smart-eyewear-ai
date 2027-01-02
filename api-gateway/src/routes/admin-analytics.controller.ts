@@ -220,7 +220,7 @@ export class AdminAiController {
 
 /**
  * Thin controller: delegates to `AdminAnalyticsProxyService`. Read-only
- * behavior statistics (recommendation-service) and the face-shape
+ * behavior and AI usage statistics (recommendation-service) and the face-shape
  * distribution (face-processing-service), same `order:manage` convention
  * as `AdminAiController` above. Query params are validated here; the date
  * range rules (max 90 days, `from <= to`) are enforced upstream.
@@ -271,6 +271,20 @@ export class AdminAnalyticsController {
   @UsePipes(queryValidationPipe)
   getTopProducts(@Query() query: TopProductsQueryDto): Promise<unknown> {
     return this.adminAnalyticsProxyService.getTopProducts(definedParams(query));
+  }
+
+  /**
+   * `GET /api/admin/analytics/llm-usage` — returns calls, tokens, cost and time
+   * of the AI chat, in total and per day. Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key`.
+   * Query: `from`, `to`.
+   */
+  @Get('llm-usage')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  @UsePipes(queryValidationPipe)
+  getLlmUsage(@Query() query: AnalyticsRangeQueryDto): Promise<unknown> {
+    return this.adminAnalyticsProxyService.getLlmUsage(definedParams(query));
   }
 
   /**

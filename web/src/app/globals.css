@@ -4950,6 +4950,16 @@ main {
   grid-template-columns: 32px 56px minmax(0, 1fr) 90px;
 }
 
+/* Admin "AI usage" page: the table scrolls sideways in its box on a narrow screen. */
+.admin-table--ai-usage {
+  min-width: 820px;
+}
+
+.admin-table__row--ai-usage {
+  grid-template-columns: 1.3fr repeat(7, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+
 /* Admin charts — plain SVG/CSS, no chart library. Series colors are
    fixed per event type (VIEW, TRY_ON, LIKE, ADD_TO_CART, PURCHASE → 1..5) and were checked for
    color-blind separation; the legend carries the label + total so color is never the only cue. */

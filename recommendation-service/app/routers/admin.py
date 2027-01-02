@@ -19,6 +19,7 @@ from app.schemas.admin import (
     DailyEventsDto,
     FunnelDto,
     FunnelEventType,
+    LlmUsageDto,
     ModelListDto,
     PreferenceModelDetailDto,
     PreferenceModelInfoDto,
@@ -164,5 +165,20 @@ async def top_products(
     `rec:catalog:v1` for names; names are null when the catalog is slow or down."""
     try:
         return ok(await service.top_products(event_type, date_from, date_to, source, limit))
+    except InvalidDateRangeError as exc:
+        raise _bad_range(exc) from exc
+
+
+@router.get("/analytics/llm-usage", response_model=ApiResponse[LlmUsageDto])
+async def llm_usage(
+    date_from: date | None = Query(default=None, alias="from"),
+    date_to: date | None = Query(default=None, alias="to"),
+    service: AdminService = Depends(get_admin_service),
+) -> ApiResponse[LlmUsageDto]:
+    """`GET /admin/analytics/llm-usage` — calls, tokens, cost and p95 time of the AI chat, in
+    total and per day. Access: internal (`X-Internal-Key`). Reads: `llm_calls`.
+    Same date range rules as daily events."""
+    try:
+        return ok(await service.llm_usage(date_from, date_to))
     except InvalidDateRangeError as exc:
         raise _bad_range(exc) from exc

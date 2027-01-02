@@ -113,6 +113,7 @@ export {
   getFaceShapeModelInfo,
   getFaceShapeModels,
   getFunnel,
+  getLlmUsage,
   getPreferenceModelDetail,
   getPreferenceModelFile,
   getPreferenceModelInfo,

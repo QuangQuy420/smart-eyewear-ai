@@ -167,6 +167,38 @@ class AnalyticsRangeDto(BaseModel):
     source: AnalyticsSource
 
 
+class LlmUsageStatsDto(BaseModel):
+    calls: int
+    # Every status other than `OK`.
+    failedCalls: int
+    promptTokens: int
+    # Part of `promptTokens`.
+    cachedTokens: int
+    # Billed as output, but not part of `outputTokens`.
+    thinkingTokens: int
+    outputTokens: int
+    # (input + thinking + output) / calls with token data; null without such calls.
+    avgTokensPerCall: float | None
+    # cached / input tokens, 0..1; null without input tokens.
+    cachedShare: float | None
+    # Sum of the known costs: 0 without calls, null when there are calls but no cost is known.
+    # A float, because Pydantic writes `Decimal` as a JSON string.
+    costUsd: float | None
+    callsWithoutCost: int
+    p95LatencyMs: float | None
+
+
+class LlmUsageDayDto(LlmUsageStatsDto):
+    date: dt.date
+
+
+class LlmUsageDto(BaseModel):
+    date_from: dt.date = Field(serialization_alias="from")
+    date_to: dt.date = Field(serialization_alias="to")
+    totals: LlmUsageStatsDto
+    days: list[LlmUsageDayDto]
+
+
 class DailyEventCountsDto(BaseModel):
     date: dt.date
     # One key per funnel event type, zeros filled.

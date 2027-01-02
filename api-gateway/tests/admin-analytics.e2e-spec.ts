@@ -38,6 +38,7 @@ describe('Admin AI + analytics (e2e)', () => {
       getDailyEvents: jest.fn().mockResolvedValue(data),
       getFunnel: jest.fn().mockResolvedValue(data),
       getTopProducts: jest.fn().mockResolvedValue(data),
+      getLlmUsage: jest.fn().mockResolvedValue(data),
       getFaceShapeDistribution: jest.fn().mockResolvedValue(data),
     };
 
@@ -84,7 +85,11 @@ describe('Admin AI + analytics (e2e)', () => {
     },
   );
 
-  it.each(['/api/admin/ai/preference-model', '/api/admin/analytics/top-products'])(
+  it.each([
+    '/api/admin/ai/preference-model',
+    '/api/admin/analytics/top-products',
+    '/api/admin/analytics/llm-usage',
+  ])(
     'GET %s with a token lacking order:manage → 403',
     async (path) => {
       permissions.getPermissions.mockResolvedValue(['product:manage']);
@@ -113,6 +118,19 @@ describe('Admin AI + analytics (e2e)', () => {
       source: 'all',
       limit: 5,
     });
+  });
+
+  it('llm-usage forwards the range and refuses an unknown param', async () => {
+    const get = (query: Record<string, string>) =>
+      request(app.getHttpServer())
+        .get('/api/admin/analytics/llm-usage')
+        .query(query)
+        .set('Authorization', `Bearer ${token}`);
+
+    await get({ from: '2026-09-01', to: '2026-09-30' }).expect(200);
+    await get({ source: 'all' }).expect(400);
+
+    expect(proxy.getLlmUsage.mock.calls).toEqual([[{ from: '2026-09-01', to: '2026-09-30' }]]);
   });
 
   it('limit=100 → 400 and nothing is forwarded upstream', async () => {

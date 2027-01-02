@@ -159,6 +159,15 @@ export class AdminAnalyticsProxyService {
     );
   }
 
+  getLlmUsage(params: Record<string, unknown>): Promise<unknown> {
+    return this.forwardGet(
+      this.recommendationServiceUrl,
+      RECOMMENDATION_SERVICE,
+      '/admin/analytics/llm-usage',
+      params,
+    );
+  }
+
   getFaceShapeDistribution(params: Record<string, unknown>): Promise<unknown> {
     return this.forwardGet(
       this.faceProcessingServiceUrl,
