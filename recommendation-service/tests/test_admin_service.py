@@ -10,6 +10,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, time
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
@@ -20,6 +21,7 @@ import pytest
 from app.core import model_registry
 from app.core.config import Settings
 from app.db.models import BehaviorEventType
+from app.repositories.llm_call_repository import LlmUsageStats
 from app.repositories.product_client import ProductServiceUnavailableError
 from app.schemas.recommend import BrandSummaryDto, CatalogProductDto, ProductImageDto
 from app.services.admin_service import AdminService, InvalidDateRangeError
@@ -88,12 +90,28 @@ def _image(url: str, is_thumbnail: bool) -> ProductImageDto:
     )
 
 
-def _service(repository=None, client=None, model=None) -> AdminService:
+class FakeLlmCallRepository:
+    def __init__(self, days=(), total: LlmUsageStats = LlmUsageStats()):
+        self._days = list(days)
+        self._total = total
+        self.windows: list[tuple[datetime, datetime]] = []
+
+    async def usage_by_day(self, start, end):
+        self.windows.append((start, end))
+        return self._days
+
+    async def usage_total(self, start, end):
+        self.windows.append((start, end))
+        return self._total
+
+
+def _service(repository=None, client=None, model=None, llm_calls=None) -> AdminService:
     return AdminService(
         repository or FakeInteractionRepository(),
         client or FakeProductClient(),
         _SETTINGS,
         model,
+        llm_calls=llm_calls or FakeLlmCallRepository(),
     )
 
 
@@ -380,6 +398,7 @@ def _model_service(model=None, row: str | None = None) -> AdminService:
         FakeProductClient(),
         _SETTINGS,
         model,
+        llm_calls=FakeLlmCallRepository(),
         settings_scope=FakeSettingsScope(row),
     )
 
@@ -474,3 +493,39 @@ def test_model_detail_maps_card_metrics_with_ci_and_report_comparison(
         ("xgbrank", 0.38, 0.24, pytest.approx(0.46), True),
     ]
     assert [image.name for image in detail.report.images] == ["metrics_bar.png", "reliability.png"]
+
+
+def test_llm_usage_fills_empty_days_and_keeps_an_unknown_cost_null() -> None:
+    priced = LlmUsageStats(
+        calls=4,
+        failed_calls=1,
+        calls_with_tokens=2,
+        prompt_tokens=8000,
+        cached_tokens=2000,
+        thinking_tokens=100,
+        output_tokens=300,
+        cost_usd=Decimal("0.00123456"),
+        calls_without_cost=2,
+        p95_latency_ms=2100.5,
+    )
+    unpriced = LlmUsageStats(calls=1, failed_calls=1, calls_without_cost=1, p95_latency_ms=900.0)
+    repository = FakeLlmCallRepository(
+        days=[(date(2026, 9, 1), priced), (date(2026, 9, 3), unpriced)], total=priced
+    )
+
+    usage = asyncio.run(
+        _service(llm_calls=repository).llm_usage(date(2026, 9, 1), date(2026, 9, 3))
+    )
+
+    assert [day.date for day in usage.days] == [date(2026, 9, n) for n in (1, 2, 3)]
+    first, empty, without_cost = usage.days
+    assert first.avgTokensPerCall == 4200  # 8400 tokens / the 2 calls that have token data
+    assert first.cachedShare == 0.25
+    assert first.costUsd == 0.00123456
+    assert (empty.calls, empty.costUsd, empty.p95LatencyMs) == (0, 0, None)
+    assert (empty.avgTokensPerCall, empty.cachedShare) == (None, None)
+    assert (without_cost.calls, without_cost.costUsd) == (1, None)
+    assert usage.totals.p95LatencyMs == 2100.5
+    # Vietnam days: 00:00 in UTC+7 is 17:00 UTC of the day before.
+    window = (datetime(2026, 8, 31, 17, tzinfo=UTC), datetime(2026, 9, 3, 17, tzinfo=UTC))
+    assert repository.windows == [window, window]

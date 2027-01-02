@@ -1,4 +1,4 @@
-// Admin "AI models" and "User behavior" calls. Calls api-gateway's
+// Admin "AI models", "AI usage" and "User behavior" calls. Calls api-gateway's
 // admin-analytics.controller.ts (@Controller('api/admin/ai') / ('api/admin/analytics')), which
 // requires `order:manage` and forwards to face-processing-service / recommendation-service
 // /admin/*. The gateway DTOs use forbidNonWhitelisted, so each function sends ONLY the query
@@ -14,6 +14,7 @@ import type {
   FaceShapeModelInfo,
   FaceShapeModelList,
   Funnel,
+  LlmUsage,
   ModelReportFile,
   PreferenceModelDetail,
   PreferenceModelInfo,
@@ -143,6 +144,11 @@ export function getTopProducts(token: string, params: TopProductsParams = {}): P
   if (params.eventType) query.set("eventType", params.eventType);
   if (params.limit !== undefined) query.set("limit", String(params.limit));
   return adminGet<TopProducts>(token, withQuery("/admin/analytics/top-products", query));
+}
+
+// Tokens, cost and time of the AI chat. No `source` filter: every row is a real call.
+export function getLlmUsage(token: string, params: AnalyticsRangeParams = {}): Promise<LlmUsage> {
+  return adminGet<LlmUsage>(token, withQuery("/admin/analytics/llm-usage", rangeQuery(params)));
 }
 
 // Face-shape distribution has no `source` filter (face analyses are not behavior events).

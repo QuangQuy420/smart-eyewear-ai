@@ -31,6 +31,7 @@
     "roles": "Vai trò",
     "settings": "Cài đặt",
     "aiModels": "Model AI",
+    "aiUsage": "Sử dụng AI",
     "analytics": "Hành vi người dùng",
     "brands": "Thương hiệu",
     "categories": "Danh mục"
@@ -427,6 +428,29 @@
     "removedProduct": "Sản phẩm đã gỡ",
     "faceShapes": "Phân bố dáng mặt",
     "faceShapesNote": "Tính từ {value} lần phân tích khuôn mặt trong khoảng thời gian đã chọn. Bộ lọc nguồn dữ liệu không áp dụng cho biểu đồ này."
+  },
+  "aiUsage": {
+    "title": "Sử dụng AI",
+    "loading": "Đang tải dữ liệu sử dụng AI...",
+    "loadFailed": "Không thể tải dữ liệu sử dụng AI.",
+    "totalCost": "Tổng chi phí",
+    "calls": "Lượt gọi",
+    "failedCalls": "Lượt lỗi",
+    "avgTokens": "Token trung bình mỗi lượt",
+    "cachedShare": "Input đọc từ cache",
+    "p95": "Thời gian p95",
+    "seconds": "{value} giây",
+    "costUnknown": "Chưa rõ",
+    "withoutCost": "{value} lượt gọi chưa có chi phí, vì chưa cài giá hoặc dịch vụ AI không gửi số token. Tổng chi phí không gồm các lượt này.",
+    "costPerDay": "Chi phí theo ngày",
+    "cost": "Chi phí",
+    "chartLabel": "Biểu đồ chi phí AI theo ngày từ {from} đến {to}, tổng {total}",
+    "perDay": "Chi tiết theo ngày",
+    "perDayNote": "Chỉ liệt kê những ngày có lượt gọi. Output đã gồm token suy nghĩ. Thời gian p95: 95% lượt gọi nhanh bằng hoặc hơn mức này.",
+    "day": "Ngày",
+    "inputTokens": "Token input",
+    "cachedTokens": "Từ cache",
+    "outputTokens": "Token output"
   },
   "aiModels": {
     "title": "Model AI",

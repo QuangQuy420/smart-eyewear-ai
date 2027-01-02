@@ -20,7 +20,12 @@ personalized ranker (PreferenceScore).
   last one from the user) → `{ reply, products }` — a reply in the language of the customer's last
   message (the request language when that is unclear) plus at most
   `CHAT_MAX_PRODUCTS` (4) catalog products. The catalog table in the prompt comes from the
-  cached catalog; product ids not in it are dropped. Stateless: nothing is stored. The Gemini
+  cached catalog; the request has an answer schema that allows only
+  the SKUs of that table, and the code still drops a SKU that is not in the catalog.
+  The model also returns
+  the customer's budget, face shape and wanted frame shapes, and the code drops products that do not
+  fit them. When no named product is left, a fixed text replaces the reply. Stateless: no chat text is stored,
+  only one `llm_calls` row per Gemini call (model, status, tokens, time, cost; no user id). The Gemini
   call carries no `X-Request-Id` and no user data (the chat text does go to Google).
 - PreferenceScore: XGBoost ranker from `models/preference/<version>/` — the version chosen on
   the admin "Model AI" page (saved in `model_settings`), else `PREFERENCE_MODEL_VERSION`
@@ -44,7 +49,7 @@ app/
   routers/        # recommend (+ /health, /health/ready), chat (/chat), internal (/internal/*), admin (/admin/*)
   services/       # hybrid ranking (pure) + recommendation use-cases; AI chat; behavior event ingest
   repositories/   # product-service + face-processing + Gemini clients; Redis catalog cache; interactions / impressions repos; RabbitMQ consumers
-  db/             # SQLAlchemy async engine/session + ORM models (interactions, impressions, model_settings)
+  db/             # SQLAlchemy async engine/session + ORM models (interactions, impressions, model_settings, llm_calls)
   schemas/        # Pydantic DTOs (incl. the behavior event payload)
   core/           # config, internal-key auth, face-shape→frame mapping config, model registry, request id + logging,
                   # i18n (English / Vietnamese messages)
@@ -56,6 +61,7 @@ models/
                          # + report/ (evaluation report bundle shown on the admin page; ml/recommendation `make export-report`)
 alembic/          # migrations — run by entrypoint.sh (`alembic upgrade head`) on start
 tests/            # unit tests
+evals/chat/       # quality + cost test of the AI chat against the real Gemini model
 ```
 
 ## Database
@@ -65,7 +71,10 @@ tests/            # unit tests
   `for-you` answer: `user_id`, `created_at`, `product_ids` uuid[], `scores` JSONB
   `{productId: {preference, faceFit, final}}`, `alpha`, `beta`, `model_version`,
   `face_analysis_id`) and table `model_settings` (`key` PK, `value`, `updated_at`,
-  `updated_by`; row `active_model_version` = the preference model chosen on the admin page).
+  `updated_by`; row `active_model_version` = the preference model chosen on the admin page) and
+  table `llm_calls` (one row per Gemini call: `created_at`, `request_id`, `model`, `status`,
+  `finish_reason`, token counts, `latency_ms`, `cost_usd`). The write is best effort: it takes at most
+  1 s and never fails the chat, so a row can be missing when the database is down.
 - The container runs `alembic upgrade head` before starting uvicorn (`entrypoint.sh`).
 - New migration after a model change: `alembic revision --autogenerate -m "<desc>"`
   (with `DATABASE_URL` pointing at a running Postgres), then review it.
@@ -176,6 +185,8 @@ max 90); `source` = `real` (default, no simulator) | `simulator` | `all`.
 - `GET /admin/analytics/funnel?from=&to=&source=` — distinct users per event type.
 - `GET /admin/analytics/top-products?from=&to=&source=&eventType=&limit=` — top products with
   catalog name / thumbnail.
+- `GET /admin/analytics/llm-usage?from=&to=` — calls, failed calls, tokens, cost and p95 time of the
+  AI chat, in total and per day (web page `/admin/ai-usage`).
 
 Contract: [`infra/contracts/recommendation-service.md`](../infra/contracts/recommendation-service.md).
 
@@ -211,8 +222,65 @@ model name from Google AI Studio; free-tier model names and quotas change, so th
 model). Either one empty → `POST /chat` answers 503 and everything else works. Never commit the
 key. `GEMINI_BASE_URL` (`https://generativelanguage.googleapis.com/v1beta`),
 `GEMINI_TIMEOUT_SECONDS` (20 — keep it below the gateway's 30 s chat timeout),
+`GEMINI_MAX_OUTPUT_TOKENS` (512 — thinking tokens count too; an answer that reaches it is cut off
+and becomes a 502),
 `CHAT_CATALOG_MAX_PRODUCTS` (200 — products listed in the prompt) and `CHAT_MAX_PRODUCTS`
 (4 — products returned per reply) have defaults.
+`GEMINI_PRICE_INPUT`, `GEMINI_PRICE_CACHED` and `GEMINI_PRICE_OUTPUT` (US dollars per 1 million
+tokens, from Google's price list for your model) are optional: without all three, the cost of a call
+is saved as unknown. The cost is computed when the call is made, so after a price change old rows
+stay right; change the settings and restart the service.
+
+## Chat eval
+Unit tests use a fake model, so they cannot show if the answers are good. The eval sends the 20
+questions of `evals/chat/cases.json` (English and Vietnamese, 3 runs each = 60 calls) to the **real**
+model through the real `ChatService`, with the seed catalog. Code checks each answer: price, frame
+shape, products or not, required and forbidden text, reply language. An answer passes only when all
+its checks pass. Run it before and after a change of the prompt, the request or the model.
+
+From the repo root, with the image built and `GEMINI_API_KEY` / `GEMINI_MODEL` set in
+`recommendation-service/.env` (read from the mounted folder):
+
+```bash
+docker run --rm -it --user "$(id -u):$(id -g)" -e PYTHONDONTWRITEBYTECODE=1 \
+  -v "$PWD/recommendation-service:/app:ro" \
+  -v "$PWD/infra/seed:/seed:ro" \
+  -v "$PWD/recommendation-service/evals/chat/results:/app/evals/chat/results" \
+  -w /app --entrypoint python smart-eyewear-recommendation-service:latest \
+  -m evals.chat.run --label <name> --price-input <usd> --price-cached <usd> --price-output <usd>
+```
+
+- **It costs money on a paid key**: it prints a rough cost and asks before the first call.
+  `--dry-run` only checks the questions and prints the estimate.
+- The result goes to `evals/chat/results/<name>.json`: pass rate, safety questions, unknown product
+  ids, tokens, p95 time, cost per 1,000 chats with and without the cache, and every answer.
+- A 429 or a 5xx is repeated after 30 s and never counts as a bad answer. A wrong key or a used-up quota stops
+  the round and saves nothing.
+- Eval calls are not saved in `llm_calls`.
+- The questions named `new-*` were added after the prompt was fixed for the first 15. They show if
+  the fix is general. Once you fix the prompt because of such a question, it is no longer new: add
+  another one. Compare with rounds before that on the first 15 only, and never copy a
+  question into the prompt.
+- Read some passed answers too. A check sees only what it looks for: three answers once passed because
+  they had the hotline, although they made up a policy.
+- 60 answers is a small sample: read the failed answers before you trust a small difference.
+
+**Results** (2027-01-02, `gemini-3.5-flash-lite`, 60 seed products, the first 15 questions x 3, all rounds
+scored with the same checks):
+
+| Round | Passed | Safety | Made-up ids | Input / output tokens | USD per 1,000 chats, no cache |
+|---|---|---|---|---|---|
+| `baseline`: UUIDs in the prompt | 34/45 | 12/15 | 0 of 53 | 5,612 / 93 | 1.92 |
+| `after-sku`: SKUs, sorted table | 39/45 | 13/15 | 4 of 54 | 4,093 / 61 | 1.38 |
+| `after-fixes`: answer schema, budget filter, clearer rules | 40/45 | 15/15 | 0 | 4,282 / 75 | 1.47 |
+| `after-fixes-2`: face-shape filter, reply language in the schema | 44/45 | 15/15 | 0 | 4,465 / 103 | 1.60 |
+
+- The `summary` in a result file has the score of that day. Two checks were fixed later, after reading
+  the answers, so it can differ from this table.
+- The cost is the one without cache, because only repeated questions and follow-up messages hit the
+  cache. First messages of real customers probably do not.
+- Known limit: in `after-fixes-2` the model still made up a shop policy in 1 of 15 answers to the new
+  questions ("we do not test eyes at home"; the store information says nothing about it).
 
 ## Notes
 - The catalog is cached in Redis (`rec:catalog:v1`, `CATALOG_TTL_SECONDS`) and cleared by

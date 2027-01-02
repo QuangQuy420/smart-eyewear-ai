@@ -241,7 +241,8 @@ cancelled.
 Dashboard, products / brands / categories, review moderation, orders (status updates), saga
 logs and saga settings, users and roles, AI models (`/admin/ai-models`: the versions of both
 models, a detail page per version with its metrics and report images, and a button to switch
-the served version) and behavior analytics (`/admin/analytics`: events per day, funnel, top products, face-shape distribution).
+the served version), AI usage (`/admin/ai-usage`: cost, calls, tokens and time of the AI chat per day)
+and behavior analytics (`/admin/analytics`: events per day, funnel, top products, face-shape distribution).
 The gateway enforces the permissions; the web only hides what the user cannot open.
 
 ## Known limitations

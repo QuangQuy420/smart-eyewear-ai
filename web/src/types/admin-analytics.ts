@@ -1,4 +1,4 @@
-// Admin "AI models" and "User behavior" pages. Shapes mirror the
+// Admin "AI models", "AI usage" and "User behavior" pages. Shapes mirror the
 // `data` of api-gateway's /api/admin/ai/* and /api/admin/analytics/* routes, which pass the
 // face-processing-service / recommendation-service /admin/* responses through unchanged.
 
@@ -314,4 +314,31 @@ export interface FaceShapeCount {
 export interface FaceShapeDistribution extends AnalyticsRange {
   total: number;
   items: FaceShapeCount[];
+}
+
+export interface LlmUsageStats {
+  calls: number;
+  failedCalls: number;
+  promptTokens: number;
+  // Part of promptTokens.
+  cachedTokens: number;
+  // Billed as output, but not part of outputTokens.
+  thinkingTokens: number;
+  outputTokens: number;
+  avgTokensPerCall: number | null;
+  cachedShare: number | null; // 0..1
+  // Sum of the known costs in US dollars. null = there are calls but no cost is known (not free).
+  costUsd: number | null;
+  callsWithoutCost: number;
+  p95LatencyMs: number | null;
+}
+
+export interface LlmUsageDay extends LlmUsageStats {
+  date: string; // YYYY-MM-DD
+}
+
+// One entry per day of the range, ascending, zeros filled.
+export interface LlmUsage extends AnalyticsRange {
+  totals: LlmUsageStats;
+  days: LlmUsageDay[];
 }

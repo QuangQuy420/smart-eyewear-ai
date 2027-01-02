@@ -31,7 +31,7 @@ async def chat(
     """`POST /chat` — one AI consultant reply + up to `CHAT_MAX_PRODUCTS` catalog products.
     Access: anonymous (gateway `OptionalJwtGuard`; no user data is used). Reads: catalog via
     Redis `rec:catalog:v1` (product-service on a miss). Calls: Gemini `generateContent`
-    (no `X-Request-Id`). Stores nothing. 503 chat not configured / Gemini unreachable or 429,
+    (no `X-Request-Id`). Writes one `llm_calls` row per call (usage numbers, no chat text). 503 chat not configured / Gemini unreachable or 429,
     504 Gemini or product-service timeout, 502 other Gemini error or bad answer."""
     try:
         return await service.chat(request)

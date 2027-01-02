@@ -31,6 +31,7 @@
     "roles": "Roles",
     "settings": "Settings",
     "aiModels": "AI models",
+    "aiUsage": "AI usage",
     "analytics": "User behavior",
     "brands": "Brands",
     "categories": "Categories"
@@ -427,6 +428,29 @@
     "removedProduct": "Removed product",
     "faceShapes": "Face shape distribution",
     "faceShapesNote": "Based on {count, plural, one {{value} face analysis} other {{value} face analyses}} in the chosen period. The data source filter does not apply to this chart."
+  },
+  "aiUsage": {
+    "title": "AI usage",
+    "loading": "Loading AI usage...",
+    "loadFailed": "Cannot load the AI usage data.",
+    "totalCost": "Total cost",
+    "calls": "Calls",
+    "failedCalls": "Failed calls",
+    "avgTokens": "Average tokens per call",
+    "cachedShare": "Input read from cache",
+    "p95": "p95 time",
+    "seconds": "{value} s",
+    "costUnknown": "Not known",
+    "withoutCost": "{count, plural, one {{value} call has} other {{value} calls have}} no cost, because the price was not set or the AI service sent no token data. The total does not include {count, plural, one {it} other {them}}.",
+    "costPerDay": "Cost per day",
+    "cost": "Cost",
+    "chartLabel": "Chart of the AI cost per day from {from} to {to}, {total} in total",
+    "perDay": "Details per day",
+    "perDayNote": "Only days with calls are listed. Output includes the thinking tokens. p95 time: 95% of the calls were this fast or faster.",
+    "day": "Day",
+    "inputTokens": "Input tokens",
+    "cachedTokens": "From cache",
+    "outputTokens": "Output tokens"
   },
   "aiModels": {
     "title": "AI models",

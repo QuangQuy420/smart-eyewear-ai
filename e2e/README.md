@@ -11,7 +11,7 @@ MinIO are the ones from `infra/docker-compose.yml`.
 | `setup` | `tests/auth.setup.ts` | Registers a new customer and logs in through the UI; saves the session to `.auth/customer.json`. |
 | `chromium` | `tests/purchase-flow.spec.ts` | Product page → add to cart → cart → checkout → the saga confirms the order ("Confirmed", fails at once on "Cancelled") → the order page switches to Vietnamese and back → 5-star review → home page shows "For you". |
 | `chromium` | `tests/face-and-tryon.spec.ts` | Upload `fixtures/face.png` → face shape + confidence → recommended frames → try-on with `?debug=1`. Passes only when the web sends a real `POST /api/events` with `"TRY_ON"` (sent after 3 s of face tracking) and the debug panel shows a positive FPS. |
-| `chromium` | `tests/admin.spec.ts` | Admin login → `/admin/ai-models` (exactly 2 model cards, each with a "Version" stat tile; the cards also hold the versions tables) → `/admin/analytics` (charts or the empty-state text, no error). |
+| `chromium` | `tests/admin.spec.ts` | Admin login → `/admin/ai-models` (exactly 2 model cards, each with a "Version" stat tile; the cards also hold the versions tables) → `/admin/ai-usage` (both sections, no error) → `/admin/analytics` (charts or the empty-state text, no error). |
 | `resilience` | `tests/resilience.spec.ts` | (a) Two concurrent checkouts with the same `Idempotency-Key` return the same `orderId`; a third one has `Idempotent-Replayed: true`. (b) `docker compose stop rabbitmq` → checkout still returns 201 and the order stays `PENDING` → `start rabbitmq` → the order becomes `CONFIRMED` within 180 s (the time is printed). |
 
 ## Run

@@ -1,6 +1,6 @@
 """Pydantic request/response DTOs for `POST /chat` (AI eyewear consultant).
 
-The chat is stateless: the web sends the recent history on every call and nothing is stored.
+The chat is stateless: the web sends the recent history on every call and no chat text is stored.
 `ChatProductDto` has the card fields of `RecommendedProductDto` (same names and nesting),
 without the ranking scores / reasons.
 """

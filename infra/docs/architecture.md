@@ -34,7 +34,7 @@ recommendation and virtual try-on. It runs **locally only** via Docker Compose.
 | order-service            | Python + FastAPI | Postgres `order_db` + Redis (carts) |
 | payment-service          | NestJS + TypeScript | Postgres `payment_db` (driven by RabbitMQ and the SePay webhook) |
 | face-processing-service  | Python + FastAPI + MediaPipe | Postgres `face_processing_db` (photo processed in memory, never stored) |
-| recommendation-service   | Python + FastAPI + XGBoost | Postgres `recommendation_db` (behavior events, impressions) + Redis (catalog cache `rec:catalog:v1`, TTL 300 s) |
+| recommendation-service   | Python + FastAPI + XGBoost | Postgres `recommendation_db` (behavior events, impressions, AI chat usage) + Redis (catalog cache `rec:catalog:v1`, TTL 300 s) |
 | web                      | Next.js + TypeScript | — (MediaPipe + AR try-on run in the browser) |
 
 Shared infrastructure in `infra/docker-compose.yml`: `postgres`, `pgbouncer`, `redis`, `minio`,
@@ -49,7 +49,7 @@ correctness — ADR 0005).
 - **Routing** — `/api/*` to the owning service: products / categories / brands / wishlist /
   reviews → product-service; auth / users / roles / permissions → user-service; cart / orders /
   admin orders + saga logs → order-service; face analysis → face-processing-service;
-  recommendations and the AI chat (`POST /api/chat`) → recommendation-service; admin AI models + behavior analytics
+  recommendations and the AI chat (`POST /api/chat`) → recommendation-service; admin AI models, AI usage + behavior analytics
   (`/api/admin/ai/*`, `/api/admin/analytics/*`, permission `order:manage`) →
   face-processing-service / recommendation-service `/admin/*` with `X-Internal-Key`.
   `POST /api/events` publishes behavior events to

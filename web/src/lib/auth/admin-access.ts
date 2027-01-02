@@ -28,6 +28,7 @@ export const ADMIN_PAGES: AdminPage[] = [
   { labelKey: "roles", href: "/admin/roles", permissions: ["role:manage"] },
   { labelKey: "settings", href: "/admin/settings", permissions: ["saga-settings:manage"] },
   { labelKey: "aiModels", href: "/admin/ai-models", permissions: ["order:manage"] },
+  { labelKey: "aiUsage", href: "/admin/ai-usage", permissions: ["order:manage"] },
   { labelKey: "analytics", href: "/admin/analytics", permissions: ["order:manage"] },
   { labelKey: "brands", href: "/admin/brands", permissions: ["catalog:manage"] },
   { labelKey: "categories", href: "/admin/categories", permissions: ["catalog:manage"] },
